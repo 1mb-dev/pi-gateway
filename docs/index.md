@@ -7,37 +7,26 @@ has_children: false
 
 # Pi Gateway Documentation
 
-Secure remote access gateway for Raspberry Pi. SSH + VPN setup in under 10 minutes.
+> **Not working yet.** `setup.sh` stops at its first phase, before it changes anything, so Pi Gateway cannot complete an install. Reproduced on bash 5.2; not yet run on a Pi. CI does not run a real install.
+
+Setup scripts for a Raspberry Pi remote access gateway: SSH, VPN, firewall.
 
 ## Quick Links
 
-- **[Quick Start]({{ site.baseurl }}/getting-started/)** — Get running in 15 minutes
-- **[Setup Guide]({{ site.baseurl }}/getting-started/setup/)** — Step-by-step installation
-- **[Guides]({{ site.baseurl }}/guides/)** — Task-focused documentation
-- **[Operations]({{ site.baseurl }}/operations/)** — Daily management and troubleshooting
-- **[Development]({{ site.baseurl }}/development/)** — Contributing and extending
+- **[Quick Start]({{ site.baseurl }}/getting-started/)**: Installation
+- **[Setup Guide]({{ site.baseurl }}/getting-started/setup/)**: Step-by-step installation
+- **[Guides]({{ site.baseurl }}/guides/)**: Task-focused documentation
+- **[Operations]({{ site.baseurl }}/operations/)**: Daily management and troubleshooting
+- **[Development]({{ site.baseurl }}/development/)**: Contributing and extending
 
 ## What is Pi Gateway?
 
-Pi Gateway transforms your Raspberry Pi into a hardened, secure remote access gateway with:
+Pi Gateway is meant to set up a Raspberry Pi as a remote access gateway with:
 
-- **SSH hardening** — Key-based authentication, fail2ban protection
-- **WireGuard VPN** — Encrypted remote access to home network
-- **Firewall protection** — UFW with secure defaults
-- **System hardening** — Security best practices applied
-
-## Installation
-
-```bash
-curl -sSL https://raw.githubusercontent.com/1mb-dev/pi-gateway/main/scripts/quick-install.sh | bash
-```
-
-## Features
-
-- ✅ 40/40 tests passing (100%)
-- ✅ Security hardening verified
-- ✅ Docker/QEMU tested
-- ✅ Production ready
+- **SSH hardening**: Key-based authentication, fail2ban protection
+- **WireGuard VPN**: Encrypted remote access to home network
+- **Firewall protection**: UFW with secure defaults
+- **System hardening**: Security best practices applied
 
 ## Requirements
 
@@ -96,6 +85,6 @@ curl -sSL https://raw.githubusercontent.com/1mb-dev/pi-gateway/main/scripts/quic
 
 ---
 
-**Latest Version:** v1.4.0
+**Version:** v1.4.0
 **License:** MIT
 **GitHub:** [1mb-dev/pi-gateway](https://github.com/1mb-dev/pi-gateway)

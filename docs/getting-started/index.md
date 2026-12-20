@@ -11,9 +11,9 @@ Installation, setup, and first steps with Pi Gateway.
 
 Choose your installation method:
 
-- **[Quick Start]({{ site.baseurl }}/getting-started/quick-start/)** — One-command installation (15 minutes)
-- **[Manual Setup]({{ site.baseurl }}/getting-started/setup/)** — Detailed step-by-step guide
-- **[Example Guides]({{ site.baseurl }}/getting-started/examples/)** — Problem-oriented setup guides
+- **[Quick Start]({{ site.baseurl }}/getting-started/quick-start/)**: What setup is meant to do
+- **[Manual Setup]({{ site.baseurl }}/getting-started/setup/)**: Detailed step-by-step guide
+- **[Example Guides]({{ site.baseurl }}/getting-started/examples/)**: Problem-oriented setup guides
 
 After installation, follow the example guides for your specific use case.
 
@@ -34,10 +34,10 @@ After installation, follow the example guides for your specific use case.
 
 After completing setup, you'll have:
 
-- ✅ **SSH Access** — Secure remote shell to your Pi
-- ✅ **VPN Tunnel** — Encrypted access to home network
-- ✅ **Firewall** — Hardened network security
-- ✅ **Dynamic DNS** — Domain name that stays in sync
+- **SSH Access**: Secure remote shell to your Pi
+- **VPN Tunnel**: Encrypted access to home network
+- **Firewall**: Hardened network security
+- **Dynamic DNS**: Domain name that stays in sync
 
 ## Next Steps
 

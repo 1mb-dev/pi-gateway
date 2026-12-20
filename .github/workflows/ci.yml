@@ -1,8 +1,9 @@
 name: Pi Gateway CI
 
-# Static checks only: lint, formatting, and unit tests that read script source. Nothing here
-# runs an install, so green does not mean the scripts work. Mock mode prints fixed output and
-# exits 0, and the Docker test logs a failed hardening run as a warning, so neither can gate.
+# Lint, formatting and unit tests. Nothing here runs a real install, so green does not mean the
+# scripts work. The unit tests run them in mock mode, which prints fixed output for two scripts,
+# and the hardening test passes while that script exits 1. The Docker test logs a failed
+# hardening run as a warning, so it cannot gate.
 on:
   push:
     branches: [main]
