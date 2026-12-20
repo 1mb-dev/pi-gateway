@@ -3,7 +3,7 @@
 [![Release](https://img.shields.io/github/v/release/1mb-dev/pi-gateway)](https://github.com/1mb-dev/pi-gateway/releases)
 [![License](https://img.shields.io/github/license/1mb-dev/pi-gateway)](LICENSE)
 
-> **Not working yet.** `setup.sh` stops at its first phase, before it changes anything, so Pi Gateway cannot complete an install. Reproduced on bash 5.2; not yet run on a Pi. CI runs static checks only, not an install.
+> **Not working yet.** `setup.sh` stops at its first phase, before it changes anything, so Pi Gateway cannot complete an install. Reproduced on bash 5.2; not yet run on a Pi. CI does not run a real install.
 
 **Setup scripts for a Raspberry Pi remote access gateway: SSH, VPN, firewall.**
 

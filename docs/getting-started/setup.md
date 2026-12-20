@@ -7,6 +7,8 @@ layout: default
 
 # Manual Setup Guide
 
+> **Not working yet.** `setup.sh` stops at its first phase, before it changes anything, so Pi Gateway cannot complete an install. Reproduced on bash 5.2; not yet run on a Pi. CI does not run a real install.
+
 Detailed step-by-step installation of Pi Gateway for users who prefer manual control.
 
 ## Prerequisites

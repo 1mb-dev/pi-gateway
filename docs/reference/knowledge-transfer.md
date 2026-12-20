@@ -833,7 +833,7 @@ read -r -p "text" var
 
 **Status:** Does not complete; see the README notice
 **Limitation:** May also fail on heavily customized systems
-**Workaround:** Manual setup with make commands
+**Workaround:** None; `make setup` runs the same scripts
 **Mitigation:** Document required prerequisites
 
 #### Known Limitation: Hardware Detection

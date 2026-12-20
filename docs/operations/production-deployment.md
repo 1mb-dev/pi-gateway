@@ -7,7 +7,9 @@ parent: Operations
 
 # Pi Gateway Deployment Guide
 
-A comprehensive guide for deploying Pi Gateway in production environments.
+> **Not working yet.** `setup.sh` stops at its first phase, before it changes anything, so Pi Gateway cannot complete an install. Reproduced on bash 5.2; not yet run on a Pi. CI does not run a real install.
+
+A guide to deploying Pi Gateway, once it can complete an install.
 
 ## Table of Contents
 
