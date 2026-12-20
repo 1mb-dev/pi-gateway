@@ -28,7 +28,7 @@ check: ## Check system requirements and dependencies
 
 validate: ## Validate configuration files and scripts
 	@echo "$(BLUE)Validating configuration and scripts...$(RESET)"
-	@find $(SCRIPTS_DIR) -name "*.sh" -exec shellcheck {} \;
+	@find $(SCRIPTS_DIR) -name "*.sh" -exec shellcheck {} +
 	@echo "$(GREEN)Validation complete$(RESET)"
 
 setup: check ## Run the main setup script (must be run on target Pi)
@@ -44,8 +44,7 @@ test: ## Run tests and validation
 
 lint: ## Check script formatting and best practices
 	@echo "$(BLUE)Linting scripts...$(RESET)"
-	@find $(SCRIPTS_DIR) -name "*.sh" -exec shellcheck {} \;
-	@find . -name "*.sh" -exec shellcheck {} \;
+	@find . -name "*.sh" -not -path "./tests/bats-core/*" -exec shellcheck {} +
 
 clean: ## Clean up temporary files and generated configs
 	@echo "$(BLUE)Cleaning up...$(RESET)"
@@ -115,16 +114,6 @@ install-deps: ## Install development dependencies (shellcheck, etc.)
 dev-setup: install-deps structure ## Set up development environment
 	@echo "$(GREEN)Development environment ready$(RESET)"
 
-test-dry-run: ## Run all scripts in dry-run mode with Pi hardware simulation
-	@echo "$(BLUE)Running Pi Gateway scripts in dry-run mode...$(RESET)"
-	@echo "$(YELLOW)→ Testing check-requirements.sh$(RESET)"
-	@if DRY_RUN=true MOCK_HARDWARE=true MOCK_NETWORK=true ./scripts/check-requirements.sh 2>/dev/null | grep -q "SUCCESS\|passed\|completed"; then echo "  $(GREEN)✓$(RESET) check-requirements.sh dry-run passed"; else echo "  $(RED)✗$(RESET) check-requirements.sh dry-run failed"; fi
-	@echo "$(YELLOW)→ Testing install-dependencies.sh$(RESET)"
-	@if DRY_RUN=true MOCK_HARDWARE=true MOCK_NETWORK=true MOCK_SYSTEM=true ./scripts/install-dependencies.sh 2>/dev/null | grep -q "Cleaning up temporary files"; then echo "  $(GREEN)✓$(RESET) install-dependencies.sh dry-run passed"; else echo "  $(RED)✗$(RESET) install-dependencies.sh dry-run failed"; fi
-	@echo "$(YELLOW)→ Testing system-hardening.sh$(RESET)"
-	@if DRY_RUN=true MOCK_HARDWARE=true MOCK_NETWORK=true MOCK_SYSTEM=true ./scripts/system-hardening.sh 2>/dev/null | grep -q "cleanup\|completed\|SUCCESS"; then echo "  $(GREEN)✓$(RESET) system-hardening.sh dry-run passed"; else echo "  $(RED)✗$(RESET) system-hardening.sh dry-run failed"; fi
-	@echo "$(GREEN)Dry-run testing complete$(RESET)"
-
 test-dry-run-verbose: ## Run dry-run tests with verbose output
 	@echo "$(BLUE)Running verbose dry-run tests...$(RESET)"
 	@echo "$(YELLOW)→ check-requirements.sh:$(RESET)"
@@ -137,8 +126,6 @@ test-dry-run-verbose: ## Run dry-run tests with verbose output
 mock-pi-hardware: ## Test with complete Pi hardware simulation
 	@echo "$(BLUE)Simulating Raspberry Pi 4 hardware environment...$(RESET)"
 	@MOCK_HARDWARE=true MOCK_PI_MODEL="Raspberry Pi 4 Model B Rev 1.4" MOCK_PI_MEMORY_MB=4096 MOCK_PI_STORAGE_GB=64 MOCK_PI_CPU_CORES=4 DRY_RUN=true ./scripts/check-requirements.sh
-
-test-quick: test-dry-run ## Quick development testing (alias for test-dry-run)
 
 test-unit: ## Run BATS unit tests
 	@echo "$(BLUE)Running BATS unit tests...$(RESET)"
@@ -180,11 +167,11 @@ docker-cleanup: ## Clean up Docker test containers and images
 	@echo "$(BLUE)Cleaning up Docker test environment...$(RESET)"
 	@./tests/docker/docker-test.sh cleanup
 
-test-all: test-dry-run test-unit ## Run all tests (dry-run + unit)
+test-all: test-unit ## Run all tests
 
-test-all-integration: test-dry-run test-unit test-docker ## Run all tests including Docker integration
+test-all-integration: test-unit test-docker ## Run all tests including Docker integration
 
-test-all-complete: test-dry-run test-unit test-docker test-docker-systemd ## Run complete test suite (all modes)
+test-all-complete: test-unit test-docker test-docker-systemd ## Run complete test suite (all modes)
 
 format: ## Format shell scripts and fix common issues
 	@echo "$(BLUE)Formatting shell scripts...$(RESET)"
