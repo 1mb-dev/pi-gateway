@@ -9,9 +9,9 @@ layout: default
 
 ## Executive Summary
 
-Pi Gateway represents a **well-architected, production-ready homelab automation platform** that successfully achieves its core objectives. The implementation demonstrates strong technical fundamentals with modular design, comprehensive security practices, and excellent extensibility. The project has evolved beyond a simple bootstrap script into a full Infrastructure-as-Code solution suitable for production deployment.
+> **Not working yet.** `setup.sh` stops at its first phase, before it changes anything, so Pi Gateway cannot complete an install. Reproduced on bash 5.2; not yet run on a Pi. CI runs static checks only, not an install.
 
-**Overall Assessment: STRONG** ⭐⭐⭐⭐⭐
+Pi Gateway is a modular homelab automation project. This page reviews its design, not whether it runs.
 - Architecture: Excellent modular design with clear separation of concerns
 - Security: Comprehensive hardening with industry best practices
 - Automation: Sophisticated DevOps approach with extensive testing
@@ -533,8 +533,6 @@ Pi Gateway represents a **mature, well-architected solution** that successfully 
 - ✅ **Extensibility**: Well-designed extension framework
 
 #### **Business Value**
-- ✅ **Time-to-Value**: One-command installation for immediate productivity
-- ✅ **Security**: Enterprise-grade security suitable for production
 - ✅ **Cost-Effective**: Transform commodity hardware into professional infrastructure
 - ✅ **Future-Proof**: Solid foundation for long-term growth
 

@@ -11,7 +11,7 @@ Installation, setup, and first steps with Pi Gateway.
 
 Choose your installation method:
 
-- **[Quick Start]({{ site.baseurl }}/getting-started/quick-start/)** — One-command installation (15 minutes)
+- **[Quick Start]({{ site.baseurl }}/getting-started/quick-start/)** — What setup is meant to do
 - **[Manual Setup]({{ site.baseurl }}/getting-started/setup/)** — Detailed step-by-step guide
 - **[Example Guides]({{ site.baseurl }}/getting-started/examples/)** — Problem-oriented setup guides
 

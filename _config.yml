@@ -9,7 +9,7 @@ theme: just-the-docs
 
 # Site metadata
 title: Pi Gateway
-description: Secure remote access gateway for Raspberry Pi
+description: Setup scripts for a Raspberry Pi remote access gateway. Not working yet.
 url: https://1mb-dev.github.io
 baseurl: /pi-gateway
 

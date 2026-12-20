@@ -7,17 +7,10 @@ layout: default
 
 # Quick Start
 
-Get Pi Gateway running on your Raspberry Pi in 15 minutes.
+> **Not working yet.** `setup.sh` stops at its first phase, before it changes anything, so Pi Gateway cannot complete an install. Reproduced on bash 5.2; not yet run on a Pi. CI runs static checks only, not an install.
 
-## One-Command Installation (Recommended)
+## What Setup Is Meant to Do
 
-For a default installation with all features:
-
-```bash
-curl -sSL https://raw.githubusercontent.com/1mb-dev/pi-gateway/main/scripts/quick-install.sh | bash
-```
-
-This will:
 - Install dependencies (openssh-server, wireguard, ufw, fail2ban)
 - Configure SSH with key-based authentication
 - Set up WireGuard VPN
@@ -26,7 +19,7 @@ This will:
 
 ## After Installation
 
-Once setup completes, you'll have:
+Once setup can complete, you'll have:
 
 - ✅ Secure SSH access with key-based authentication
 - ✅ Personal VPN server for remote access

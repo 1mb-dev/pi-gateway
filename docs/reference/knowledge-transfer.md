@@ -9,7 +9,7 @@ layout: default
 
 **Date:** 2026-03-01
 **Project:** Pi Gateway (1mb-dev/pi-gateway)
-**Status:** Production-Ready v1.2.0 | 40/40 Tests Passing
+**Status:** v1.2.0. Setup does not complete; see the README notice.
 **Audience:** New contributors, team members, maintainers
 
 ---
@@ -831,8 +831,8 @@ read -r -p "text" var
 
 #### Known Limitation: One-Command Installation
 
-**Status:** Works for standard Raspberry Pi OS
-**Limitation:** May fail on heavily customized systems
+**Status:** Does not complete; see the README notice
+**Limitation:** May also fail on heavily customized systems
 **Workaround:** Manual setup with make commands
 **Mitigation:** Document required prerequisites
 

@@ -1,35 +1,29 @@
 # Pi Gateway
 
-[![CI Status](https://github.com/1mb-dev/pi-gateway/workflows/Pi%20Gateway%20CI/badge.svg)](https://github.com/1mb-dev/pi-gateway/actions)
 [![Release](https://img.shields.io/github/v/release/1mb-dev/pi-gateway)](https://github.com/1mb-dev/pi-gateway/releases)
 [![License](https://img.shields.io/github/license/1mb-dev/pi-gateway)](LICENSE)
 
-**Secure remote access gateway for Raspberry Pi. SSH + VPN setup in under 10 minutes.**
+> **Not working yet.** `setup.sh` stops at its first phase, before it changes anything, so Pi Gateway cannot complete an install. Reproduced on bash 5.2; not yet run on a Pi. CI runs static checks only, not an install.
+
+**Setup scripts for a Raspberry Pi remote access gateway: SSH, VPN, firewall.**
 
 ## Overview
 
-Pi Gateway transforms your Raspberry Pi into a secure remote access gateway with hardened SSH, WireGuard VPN, and firewall protection. Simple, focused, and production-ready.
+Pi Gateway is meant to set up hardened SSH, WireGuard VPN, and firewall protection on a Raspberry Pi.
 
 ## When to Use This
 
-Pi Gateway is for you if:
+Pi Gateway is meant for you if:
 - You want SSH hardening, VPN, and firewall configured together as a single setup
-- You prefer an opinionated, tested configuration over assembling pieces yourself
-- You want dry-run mode to preview changes before they touch your system
+- You prefer an opinionated configuration over assembling pieces yourself
 
 Consider alternatives if:
 - You only need a VPN — [PiVPN](https://pivpn.io/) is simpler for WireGuard-only setups
 - You want fine-grained control over every setting — manual setup gives you that
 - You're running on non-Raspberry Pi hardware — this project targets Pi OS specifically
 
-## Quick Start
+## Installation
 
-### One-Command Installation (Recommended)
-```bash
-curl -sSL https://raw.githubusercontent.com/1mb-dev/pi-gateway/main/scripts/quick-install.sh | bash
-```
-
-### Manual Installation
 ```bash
 # Clone the repository
 git clone https://github.com/1mb-dev/pi-gateway.git
@@ -40,11 +34,6 @@ make check
 
 # Run the setup (on your Raspberry Pi)
 make setup
-```
-
-### Interactive Setup
-```bash
-curl -sSL https://raw.githubusercontent.com/1mb-dev/pi-gateway/main/scripts/quick-install.sh | bash -s -- --interactive
 ```
 
 ## Features
@@ -61,7 +50,6 @@ curl -sSL https://raw.githubusercontent.com/1mb-dev/pi-gateway/main/scripts/quic
 - Custom port configuration
 
 **Quality:**
-- Dry-run mode for safe testing
 - Docker and QEMU-based integration testing
 
 ## Requirements
@@ -123,7 +111,6 @@ pi-gateway/
 ## Development & Testing
 
 ```bash
-make test-dry-run           # Safe dry-run testing (no system changes)
 make test-unit              # BATS unit tests
 make test-docker            # Docker integration tests
 make test-all-integration   # Complete test suite

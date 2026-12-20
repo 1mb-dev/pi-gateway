@@ -8,7 +8,7 @@ layout: default
 
 # Quick Install
 
-Get Pi Gateway running in under 15 minutes with one command.
+> **Not working yet.** `setup.sh` stops at its first phase, before it changes anything, so Pi Gateway cannot complete an install. Reproduced on bash 5.2; not yet run on a Pi. CI runs static checks only, not an install.
 
 ## Prerequisites
 
@@ -17,13 +17,8 @@ Get Pi Gateway running in under 15 minutes with one command.
 - Network connection (Ethernet recommended)
 - SSH access to your Pi (initial setup only)
 
-## One-Command Installation
+## What Setup Is Meant to Do
 
-```bash
-curl -sSL https://raw.githubusercontent.com/1mb-dev/pi-gateway/main/scripts/quick-install.sh | bash
-```
-
-This will:
 1. Install dependencies (openssh-server, wireguard, ufw, fail2ban)
 2. Configure SSH with key-based authentication
 3. Set up WireGuard VPN server
