@@ -205,7 +205,6 @@ execute_phase() {
 run_setup_phases() {
     local total_phases=${#SELECTED_PHASES[@]}
     local completed=0
-    local failed=0
 
     info "Starting Pi Gateway setup ($total_phases phases)"
     echo ""
@@ -218,29 +217,15 @@ run_setup_phases() {
         if execute_phase "$phase"; then
             echo ""
         else
-            ((failed++))
-
-            if [[ "$INTERACTIVE_MODE" == "true" ]]; then
-                read -r -p "Continue with remaining phases? [y/N]: " response
-                if [[ ! "$response" =~ ^[Yy]$ ]]; then
-                    error "Setup aborted by user"
-                    return 1
-                fi
-            else
-                error "Aborting non-interactive setup after failure"
-                return 1
-            fi
+            # No way to continue: later phases open SSH and VPN on a machine this one left unprepared.
+            error "Stopping setup: ${PHASE_NAMES[$phase]} failed"
+            return 1
         fi
     done
 
     echo ""
-    if [[ $failed -eq 0 ]]; then
-        success "Setup completed successfully"
-        return 0
-    else
-        warning "Setup completed with $failed failures"
-        return 1
-    fi
+    success "Setup completed successfully"
+    return 0
 }
 
 # Show connection information
