@@ -13,20 +13,20 @@ Setup scripts for a Raspberry Pi remote access gateway: SSH, VPN, firewall.
 
 ## Quick Links
 
-- **[Quick Start]({{ site.baseurl }}/getting-started/)** — Installation
-- **[Setup Guide]({{ site.baseurl }}/getting-started/setup/)** — Step-by-step installation
-- **[Guides]({{ site.baseurl }}/guides/)** — Task-focused documentation
-- **[Operations]({{ site.baseurl }}/operations/)** — Daily management and troubleshooting
-- **[Development]({{ site.baseurl }}/development/)** — Contributing and extending
+- **[Quick Start]({{ site.baseurl }}/getting-started/)**: Installation
+- **[Setup Guide]({{ site.baseurl }}/getting-started/setup/)**: Step-by-step installation
+- **[Guides]({{ site.baseurl }}/guides/)**: Task-focused documentation
+- **[Operations]({{ site.baseurl }}/operations/)**: Daily management and troubleshooting
+- **[Development]({{ site.baseurl }}/development/)**: Contributing and extending
 
 ## What is Pi Gateway?
 
 Pi Gateway is meant to set up a Raspberry Pi as a remote access gateway with:
 
-- **SSH hardening** — Key-based authentication, fail2ban protection
-- **WireGuard VPN** — Encrypted remote access to home network
-- **Firewall protection** — UFW with secure defaults
-- **System hardening** — Security best practices applied
+- **SSH hardening**: Key-based authentication, fail2ban protection
+- **WireGuard VPN**: Encrypted remote access to home network
+- **Firewall protection**: UFW with secure defaults
+- **System hardening**: Security best practices applied
 
 ## Requirements
 
@@ -85,6 +85,6 @@ Pi Gateway is meant to set up a Raspberry Pi as a remote access gateway with:
 
 ---
 
-**Latest Version:** v1.4.0
+**Version:** v1.4.0
 **License:** MIT
 **GitHub:** [1mb-dev/pi-gateway](https://github.com/1mb-dev/pi-gateway)
