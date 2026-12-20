@@ -421,4 +421,4 @@ Pi Gateway is available at https://github.com/1mb-dev/pi-gateway under the MIT l
 
 ---
 
-*This article is based on the development of Pi Gateway v1.2.0, which has passed comprehensive end-to-end testing and is approved for production deployment.*
+*This article describes the design of Pi Gateway. Setup does not complete; see the README notice.*

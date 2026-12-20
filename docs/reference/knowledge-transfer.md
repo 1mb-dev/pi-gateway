@@ -9,7 +9,7 @@ layout: default
 
 **Date:** 2026-03-01
 **Project:** Pi Gateway (1mb-dev/pi-gateway)
-**Status:** v1.2.0. Setup does not complete; see the README notice.
+**Status:** Setup does not complete; see the README notice.
 **Audience:** New contributors, team members, maintainers
 
 ---
@@ -1525,7 +1525,7 @@ A: Maintainers review all changes. Security changes require additional scrutiny 
 A: Yes, as an extension in `extensions/`. Keep core focused on SSH + VPN + Firewall.
 
 **Q: How is versioning handled?**
-A: Semantic versioning (v1.2.0 = major.minor.patch). Maintainers decide when to release.
+A: Semantic versioning (MAJOR.MINOR.PATCH). Maintainers decide when to release.
 
 **Q: What if I find a security vulnerability?**
 A: Report privately to maintainers (don't open public issue). They'll assess and coordinate a fix.
@@ -1591,5 +1591,5 @@ Before your first contribution:
 
 ---
 
-*Knowledge Transfer Guide for Pi Gateway | v1.2.0 | 2026-03-01*
+*Knowledge Transfer Guide for Pi Gateway*
 *For questions or updates, open an issue on GitHub*
