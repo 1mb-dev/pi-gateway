@@ -11,8 +11,9 @@ fi
 readonly PI_GATEWAY_COMMON_LOADED=1
 
 # Script information
-readonly PI_GATEWAY_VERSION="1.2.0"
 readonly PI_GATEWAY_ROOT="${PI_GATEWAY_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+PI_GATEWAY_VERSION="$(cat "$PI_GATEWAY_ROOT/VERSION" 2>/dev/null || echo unknown)"
+readonly PI_GATEWAY_VERSION
 
 # Common paths
 readonly PI_GATEWAY_LOG_DIR="/var/log/pi-gateway"
