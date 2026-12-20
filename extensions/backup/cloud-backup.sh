@@ -199,7 +199,6 @@ install_gcs_cli() {
     fi
 
     curl https://sdk.cloud.google.com | bash
-    exec -l $SHELL
 
     success "Google Cloud CLI installed"
 }

@@ -256,7 +256,7 @@ Backup Information:
 System Information:
 - OS: $(lsb_release -d 2>/dev/null | cut -f2 || echo "unknown")
 - Kernel: $(uname -r)
-- Hardware: $(cat /proc/device-tree/model 2>/dev/null | tr -d '\0' || echo "unknown")
+- Hardware: $(tr -d '\0' 2>/dev/null < /proc/device-tree/model || echo "unknown")
 - IP Address: $(hostname -I | awk '{print $1}' || echo "unknown")
 
 Included Components:

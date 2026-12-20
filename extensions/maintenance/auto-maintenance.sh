@@ -571,7 +571,7 @@ create_configuration_backup() {
     "hostname": "$(hostname)",
     "pi_gateway_version": "$(cd "$PROJECT_ROOT" && git describe --tags 2>/dev/null || echo "unknown")",
     "system_info": {
-        "os": "$(cat /etc/os-release | grep PRETTY_NAME | cut -d'=' -f2 | tr -d '\"')",
+        "os": "$(grep PRETTY_NAME /etc/os-release | cut -d'=' -f2 | tr -d '\"')",
         "kernel": "$(uname -r)",
         "uptime": "$(uptime -p)"
     }
