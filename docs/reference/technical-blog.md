@@ -7,6 +7,8 @@ layout: default
 
 # Building a Secure Remote Access Gateway for Raspberry Pi: Architecture and Design Lessons
 
+*This article describes the design of Pi Gateway. Setup does not complete; see the README notice.*
+
 ## Introduction
 
 Remote access to home infrastructure presents a fundamental security challenge. Most solutions fall into two camps: overly complex enterprise VPN setups requiring significant expertise, or consumer-grade remote desktop tools that sacrifice security for convenience. Pi Gateway addresses this gap by providing a security-first remote access solution that can be deployed in under 10 minutes on commodity Raspberry Pi hardware.
@@ -418,7 +420,3 @@ The entire system runs on $50 of hardware and installs in 10 minutes, yet provid
 For teams building similar infrastructure automation, the patterns here apply broadly: modular design, comprehensive testing, dry-run modes, and security-first defaults. The specific tools matter less than the architectural principles.
 
 Pi Gateway is available at https://github.com/1mb-dev/pi-gateway under the MIT license. The codebase demonstrates that secure systems don't require complexity - they require careful design and thorough execution.
-
----
-
-*This article describes the design of Pi Gateway. Setup does not complete; see the README notice.*
