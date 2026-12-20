@@ -660,7 +660,7 @@ generate_security_report() {
         echo
 
         echo "System Information:"
-        echo "  OS: $(cat /etc/os-release | grep PRETTY_NAME | cut -d'"' -f2)"
+        echo "  OS: $(grep PRETTY_NAME /etc/os-release | cut -d'"' -f2)"
         echo "  Kernel: $(uname -r)"
         echo "  Architecture: $(uname -m)"
         echo "  Uptime: $(uptime -p)"
