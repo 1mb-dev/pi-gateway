@@ -10,7 +10,7 @@ umask 077
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/common.sh"
 
-readonly SERVER_CONFIG="/etc/wireguard/wg0.conf"
+readonly SERVER_CONFIG="$WG_CONFIG"
 readonly CLIENT_DIR="/etc/wireguard/clients"
 readonly VPN_PREFIX="10.13.13"
 
@@ -26,9 +26,11 @@ check_requirements() {
         exit 1
     fi
 
+    init_logging
     mkdir -p "$CLIENT_DIR"
-    exec 9>/run/lock/pi-gateway-vpn
-    flock 9
+    # The directory is the lock: root owns it, so no other account can hold or replace it.
+    exec 9</etc/wireguard
+    flock -w 30 9 || die "Another client change is still running"
 }
 
 # The name becomes a file name and a line in wg0.conf.
@@ -249,4 +251,6 @@ main() {
     esac
 }
 
-main "$@"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    main "$@"
+fi

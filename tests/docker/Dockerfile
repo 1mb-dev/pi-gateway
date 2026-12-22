@@ -14,8 +14,8 @@ CMD ["/sbin/init"]
 # Downloaded, not installed: setup still has to install these, and does not wait on the mirror.
 FROM base AS gateway
 RUN ssh-keygen -A && apt-get install -yq --download-only ufw fail2ban python3-systemd wireguard wireguard-tools \
-    unattended-upgrades qrencode rkhunter chkrootkit logwatch aide htop iotop nethogs tcpdump nmap \
-    unzip gnupg lsb-release python3 python3-pip tree vim nano >/dev/null
+    unattended-upgrades nftables qrencode rkhunter chkrootkit logwatch aide aide-common htop iotop nethogs tcpdump nmap \
+    unzip gnupg lsb-release python3 tree vim nano >/dev/null
 
 FROM base AS peer
 RUN apt-get install -yq --no-install-recommends sshpass wireguard-tools iptables netcat-openbsd socat >/dev/null \

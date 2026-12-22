@@ -169,7 +169,7 @@ execute_phase() {
         return 0
     else
         error "Failed: $name"
-        ((SETUP_ERROR_COUNT++))
+        SETUP_ERROR_COUNT=$((SETUP_ERROR_COUNT + 1))
         return 1
     fi
 }
@@ -183,7 +183,7 @@ run_setup_phases() {
     echo ""
 
     for phase in "${SELECTED_PHASES[@]}"; do
-        ((completed++))
+        completed=$((completed + 1))
         echo "[$completed/$total_phases] ${PHASE_NAMES[$phase]}"
         echo "----------------------------------------"
 

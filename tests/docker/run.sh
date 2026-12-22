@@ -42,8 +42,13 @@ address() {
 }
 
 wait_boot() {
-    docker exec "$NET-$1" timeout 60 systemctl is-system-running --wait >/dev/null 2>&1
-    return 0
+    local state i
+    for ((i = 0; i < 120; i++)); do
+        state="$(docker exec "$NET-$1" systemctl is-system-running 2>/dev/null)"
+        [[ "$state" == "running" || "$state" == "degraded" ]] && return 0
+        sleep 0.5
+    done
+    report "not ok" "$1 boots" "state after 60s: $state"
 }
 
 machine() {
@@ -62,6 +67,7 @@ tree() {
 }
 
 start() {
+    echo "# $1 starts (${SECONDS}s)"
     NET="$RUN-$1"
     docker network create --ipv6 --label "$RUN" "$NET" >/dev/null || exit 1
     machine gw pgw-gateway
@@ -100,7 +106,7 @@ clean() {
 SETUP_OK=true
 
 report() { # result, description, output
-    echo "$1 - $2"
+    echo "$1 - $2 (${SECONDS}s)"
     [[ "$1" == "ok" ]] || tail -n 6 <<<"$3" | sed 's/^/      /'
 }
 
@@ -151,7 +157,7 @@ setup() { # description, arguments
     fi
 }
 
-sshd_has() { gw "sshd -T -C user=owner,host=x,addr=192.0.2.1" | grep -qx "$1"; }
+sshd_has() { gw "sshd -T -C user=owner,host=x,addr=192.0.2.1" | grep -x "$1"; }
 sshd_ports() { same "$(gw "sshd -T" | awk '/^port /{print $2}' | sort -n | xargs)" "$1"; }
 
 # Every rule for a port names a LAN network or the VPN interface as its source.
@@ -219,7 +225,9 @@ scenario_flow() {
     ok "setup says ssh is not finalized" grep -qi 'not finalized' "$LOG_DIR/$NET-setup.log"
     ok "setup advises a fixed address in the router" grep -q 'DHCP reservation' "$LOG_DIR/$NET-setup.log"
 
-    outside "for i in 1 2 3; do sshpass -p wrong $SSH -o PubkeyAuthentication=no -p 22 owner@$GW true; done" >/dev/null 2>&1
+    ok "setup raised no warning but the one about ssh" same "$(grep -c WARNING "$LOG_DIR/$NET-setup.log") $(grep -c 'WARNING. SSH is not finalized' "$LOG_DIR/$NET-setup.log")" "2 1"
+
+    outside "for i in 1 2 3 4 5 6; do sshpass -p wrong $SSH -o PubkeyAuthentication=no -p 22 owner@$GW true; done" >/dev/null 2>&1
     sleep 3
     ok "failed logins are banned" gw "fail2ban-client get sshd banip | grep -F '$(address outside)'"
     fails "a banned address cannot connect" outside "nc -z -w 3 $GW 22"
@@ -301,7 +309,6 @@ scenario_nokey() {
     before="$(snapshot)"
     ok "a dry run finishes" owner 'sudo ./setup.sh --dry-run --non-interactive </dev/null'
     ok "a dry run without sudo finishes" owner './setup.sh --dry-run --non-interactive </dev/null'
-    SETUP_OK=true
     ok "a dry run changes nothing" same "$before" "$(snapshot)"
     ok "a dry run goes through every phase" owner './setup.sh --dry-run --non-interactive </dev/null | grep "\[6/6\]"'
 
@@ -324,6 +331,22 @@ scenario_nokey() {
     gw 'rm -f /etc/ssh/sshd_config.d/10-pi-gateway.conf; echo "Nonsense yes" > /etc/ssh/sshd_config.d/90-bad.conf'
     refuses "ssh setup refuses beside a broken sshd file" "Nonsense" owner 'sudo ./scripts/ssh-setup.sh'
     ok_after_setup "it leaves nothing behind" gw 'cd /etc/ssh/sshd_config.d && rm 90-bad.conf && sshd -t && [[ -z "$(ls -A | grep pi-gateway)" ]]'
+
+    # What v1.4.0 leaves: SSH open to everyone, the LAN forwarded into the VPN.
+    gw 'ufw allow 2222/tcp comment "SSH access on custom port"; ufw limit 2222/tcp comment "SSH rate limiting"
+        systemctl stop wg-quick@wg0
+        sed -i -e "/^Post/d" -e "/^ListenPort/a DNS = 1.1.1.1,1.0.0.1\nPostUp = iptables -A FORWARD -i %i -j ACCEPT; iptables -A FORWARD -o %i -j ACCEPT; iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE\nPostUp = ip6tables -A FORWARD -i %i -j ACCEPT; ip6tables -A FORWARD -o %i -j ACCEPT; ip6tables -t nat -A POSTROUTING -o eth0 -j MASQUERADE\nPostDown = iptables -D FORWARD -i %i -j ACCEPT; iptables -D FORWARD -o %i -j ACCEPT; iptables -t nat -D POSTROUTING -o eth0 -j MASQUERADE\nPostDown = ip6tables -D FORWARD -i %i -j ACCEPT; ip6tables -D FORWARD -o %i -j ACCEPT; ip6tables -t nat -D POSTROUTING -o eth0 -j MASQUERADE" /etc/wireguard/wg0.conf
+        grep PrivateKey /etc/wireguard/wg0.conf > /root/old-key' >/dev/null 2>&1
+    ok "setup over an older version finishes" owner 'sudo ./scripts/ssh-setup.sh && sudo ./scripts/vpn-setup.sh && sudo ./scripts/firewall-setup.sh'
+    ok "it closes ssh to the internet" only_from_lan 2222
+    ok "it keeps the server key and drops the old rules" gw 'grep -xF "$(cat /root/old-key)" /etc/wireguard/wg0.conf && ! grep -E "FORWARD|^DNS|ip6tables" /etc/wireguard/wg0.conf && [[ "$(grep -c MASQUERADE /etc/wireguard/wg0.conf)" == 2 ]]'
+    gw 'ufw allow 22/tcp' >/dev/null 2>&1
+    refuses "the firewall refuses beside an open ssh rule" "open it to every address" owner 'sudo ./scripts/firewall-setup.sh'
+    gw 'ufw delete allow 22/tcp; ufw disable' >/dev/null 2>&1
+    docker exec -d "$NET-outside" bash -c "$PASS_SSH -b $INTERNET -p 22 owner@$GW sleep 60"
+    sleep 2
+    refuses "the firewall refuses to shut out a session from another network" "outside the local network" owner 'sudo ./scripts/firewall-setup.sh'
+
     refuses "phase scripts refuse unknown arguments" "unknown option" owner 'sudo ./scripts/vpn-setup.sh regenerate-keys'
 }
 
@@ -371,6 +394,7 @@ scenario_clients() {
 
 command -v docker >/dev/null || { echo "docker is needed"; exit 1; }
 trap clean EXIT
+SECONDS=0
 trap 'exit 130' INT TERM
 mkdir -p "$LOG_DIR"
 for target in gateway peer; do
@@ -397,5 +421,5 @@ for scenario in "$@"; do
     passed=$((passed + $(grep -c '^ok' "$LOG_DIR/$scenario.log")))
     failed=$((failed + $(grep -c '^not ok' "$LOG_DIR/$scenario.log")))
 done
-echo "== $passed passed, $failed failed, logs in $LOG_DIR"
+echo "== $passed passed, $failed failed in ${SECONDS}s, logs in $LOG_DIR"
 [[ $failed -eq 0 && $passed -gt 0 ]]

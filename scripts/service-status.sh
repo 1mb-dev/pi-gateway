@@ -108,11 +108,11 @@ check_systemd_service() {
 
     echo -e "${CYAN}Checking: $description"
 
-    ((TOTAL_SERVICES++))
+    TOTAL_SERVICES=$((TOTAL_SERVICES + 1))
 
     if ! systemctl list-unit-files | grep -q "^$service"; then
         warning "$description: Service not installed"
-        ((WARNING_SERVICES++))
+        WARNING_SERVICES=$((WARNING_SERVICES + 1))
         return 1
     fi
 
@@ -122,14 +122,14 @@ check_systemd_service() {
     case $status in
         "active")
             success "$description: Active and running"
-            ((RUNNING_SERVICES++))
+            RUNNING_SERVICES=$((RUNNING_SERVICES + 1))
 
             # Check if service is enabled
             if systemctl is-enabled "$service" >/dev/null 2>&1; then
                 info "  └─ Service is enabled for automatic startup"
             else
                 warning "  └─ Service is not enabled for automatic startup"
-                ((WARNING_SERVICES++))
+                WARNING_SERVICES=$((WARNING_SERVICES + 1))
             fi
 
             # Show uptime
@@ -142,12 +142,12 @@ check_systemd_service() {
             ;;
         "inactive")
             error "$description: Inactive (stopped)"
-            ((FAILED_SERVICES++))
+            FAILED_SERVICES=$((FAILED_SERVICES + 1))
             return 1
             ;;
         "failed")
             error "$description: Failed to start"
-            ((FAILED_SERVICES++))
+            FAILED_SERVICES=$((FAILED_SERVICES + 1))
 
             # Show failure reason
             local failure_reason
@@ -159,7 +159,7 @@ check_systemd_service() {
             ;;
         *)
             warning "$description: Unknown status ($status)"
-            ((WARNING_SERVICES++))
+            WARNING_SERVICES=$((WARNING_SERVICES + 1))
             return 1
             ;;
     esac

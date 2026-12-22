@@ -1,0 +1,87 @@
+#!/usr/bin/env bats
+# Input rules and file writes in scripts/common.sh
+
+setup() {
+    # Sourcing it replaces bats' run with the project's
+    eval "bats_$(declare -f run)"
+    source "$BATS_TEST_DIRNAME/../../scripts/common.sh"
+    eval "$(declare -f bats_run | sed '1s/bats_run/run/')"
+    cd "$BATS_TEST_TMPDIR"
+}
+
+@test "an endpoint is a host name or an address" {
+    for endpoint in gw.example.test gw 192.0.2.7 2001:db8::7 my-pi.duckdns.org; do
+        run check_endpoint "$endpoint"
+        [ "$status" -eq 0 ]
+    done
+}
+
+@test "an endpoint is nothing else" {
+    for endpoint in "" "gw:51820" "a b" "-gw" "gw." 'x;id' $'gw\nPostUp = id' "http://gw" "[2001:db8::7]" "*"; do
+        run check_endpoint "$endpoint"
+        [ "$status" -eq 1 ]
+    done
+}
+
+@test "public keys are read, comments and blank lines skipped" {
+    ssh-keygen -q -t ed25519 -N "" -C "me@laptop" -f one
+    ssh-keygen -q -t rsa -b 2048 -N "" -f two
+    { echo "# mine"; echo; cat one.pub; cat two.pub; } >keys
+    run read_public_keys <keys
+    [ "$status" -eq 0 ]
+    [ "$output" = "$(cat one.pub two.pub)" ]
+}
+
+@test "a key file without a last newline, or with Windows line ends, is read" {
+    ssh-keygen -q -t ed25519 -N "" -f one
+    printf '%s' "$(cat one.pub)" >keys
+    run read_public_keys <keys
+    [ "$status" -eq 0 ]
+    printf '%s\r\n' "$(cat one.pub)" >keys
+    run read_public_keys <keys
+    [ "$status" -eq 0 ]
+    [ "$output" = "$(cat one.pub)" ]
+}
+
+@test "a private key is refused and not repeated" {
+    ssh-keygen -q -t ed25519 -N "" -f one
+    run read_public_keys <one
+    [ "$status" -eq 1 ]
+    [[ "$output" != *"$(sed -n 2p one)"* ]]
+    [[ "$output" == *"Not an SSH public key"* ]]
+}
+
+@test "one bad line refuses the whole file" {
+    ssh-keygen -q -t ed25519 -N "" -f one
+    { cat one.pub; echo "ssh-ed25519 AAAA nonsense"; } >keys
+    run read_public_keys <keys
+    [ "$status" -eq 1 ]
+}
+
+@test "options before a key, short RSA keys and empty input are refused" {
+    ssh-keygen -q -t ed25519 -N "" -f one
+    run read_public_keys <<<"command=\"id\" $(cat one.pub)"
+    [ "$status" -eq 1 ]
+    ssh-keygen -q -t rsa -b 1024 -N "" -f short || skip "this ssh-keygen makes no 1024-bit keys"
+    run read_public_keys <short.pub
+    [ "$status" -eq 1 ]
+    run read_public_keys </dev/null
+    [ "$status" -eq 1 ]
+}
+
+@test "write_file replaces content and mode, and leaves no temporary file" {
+    echo old >target
+    write_file target 600 <<<"new"
+    [ "$(cat target)" = "new" ]
+    [ "$(find . -type f | wc -l)" -eq 1 ]
+    [ -n "$(find target -perm 600)" ]
+}
+
+@test "a dry run writes nothing and runs nothing" {
+    DRY_RUN=true
+    write_file target 600 <<<"new"
+    run_logged touch logged
+    # bats has a run of its own, so ours is called in a fresh shell
+    bash -c 'source "$1"; DRY_RUN=true; run touch plain' _ "$PI_GATEWAY_ROOT/scripts/common.sh"
+    [ -z "$(find . -type f)" ]
+}
