@@ -337,6 +337,9 @@ scenario_nokey() {
     ok "security updates come from Debian and the Raspberry Pi archive" gw \
         'unattended-upgrade --dry-run --debug 2>&1 | grep "^Allowed origins are:" | grep "codename=trixie-security,label=Debian-Security" | grep "origin=Raspberry Pi Foundation,codename=trixie"'
 
+    ok "an update that asks for a restart gets one at 04:00" gw \
+        'apt-config dump | grep -x "Unattended-Upgrade::Automatic-Reboot \"true\";" && apt-config dump | grep -x "Unattended-Upgrade::Automatic-Reboot-Time \"04:00\";"'
+
     gw ': > /etc/wireguard/wg0.conf; echo "[Interface" > /etc/wireguard/wg0.conf.tmp; systemctl stop wg-quick@wg0' >/dev/null 2>&1
     ok "setup recovers from an empty wg0.conf" owner 'sudo ./scripts/vpn-setup.sh'
     ok "WireGuard is up again" gw 'wg show wg0 public-key | grep = && ! grep -x "\[Interface" /etc/wireguard/wg0.conf'

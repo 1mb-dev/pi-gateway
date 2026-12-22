@@ -42,6 +42,7 @@ sudo fail2ban-client status sshd
 ## System Hardening
 
 **Applied by `system-hardening.sh`:**
+- Unattended Debian security and Raspberry Pi updates. When an update asks for a restart, the machine restarts at 04:00
 - Kernel parameter hardening (sysctl)
 - Network security settings
 - Service hardening

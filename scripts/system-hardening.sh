@@ -18,6 +18,8 @@ configure_automatic_updates() {
 Unattended-Upgrade::Origins-Pattern {
     "origin=Raspberry Pi Foundation,codename=${distro_codename}";
 };
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "04:00";
 CONF
     write_file /etc/apt/apt.conf.d/20auto-upgrades 644 <<'CONF'
 APT::Periodic::Update-Package-Lists "1";
