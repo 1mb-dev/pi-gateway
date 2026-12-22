@@ -85,9 +85,11 @@ parse_arguments() {
     done
 }
 
+no_answer() { die "There is nobody to answer. Run setup in a terminal, or with --non-interactive"; }
+
 ask() { # question; true unless the answer is no
     local answer
-    read -r -p "$1 [Y/n]: " answer
+    read -r -p "$1 [Y/n]: " answer || no_answer
     [[ ! "$answer" =~ ^[Nn] ]]
 }
 
@@ -98,14 +100,14 @@ ask_everything() {
     if ask "Install the WireGuard VPN and the firewall it needs?"; then
         SELECTED+=(vpn firewall)
         if [[ -z "$ENDPOINT" ]] && ! get_endpoint >/dev/null; then
-            read -r -p "Name or address VPN clients connect to (empty to set it later): " ENDPOINT
+            read -r -p "Name or address VPN clients connect to (empty to set it later): " ENDPOINT || no_answer
             [[ -z "$ENDPOINT" ]] || check_endpoint "$ENDPOINT" || exit 1
         fi
     elif ask "Install the firewall?"; then
         SELECTED+=(firewall)
     fi
     if [[ -z "$SSH_KEYS" ]]; then
-        read -r -p "SSH public key of the computer you log in from (empty to skip): " answer
+        read -r -p "SSH public key of the computer you log in from (empty to skip): " answer || no_answer
         if [[ -n "$answer" ]]; then
             SSH_KEYS="$(read_public_keys <<<"$answer")" || exit 1
         fi
@@ -168,7 +170,7 @@ show_next_steps() {
     if ! is_ssh_final "$user"; then
         echo
         warning "SSH is not finalized: password login stays on for the local network until you run ssh-setup.sh --finalize"
-        if ! is_selected firewall; then
+        if ! is_selected firewall && ! LC_ALL=C ufw status 2>/dev/null | grep '^Status: active' >/dev/null; then
             warning "The firewall was not installed, so SSH is open to every address that reaches this machine"
         fi
     fi
