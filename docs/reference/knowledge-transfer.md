@@ -116,7 +116,7 @@ Homelab users and small businesses need secure remote access without the complex
 - Rate limiting and DDoS protection
 - Purpose: Network security boundary
 
-**4. System Hardening (security-hardening.sh, system-hardening.sh)**
+**4. System Hardening (system-hardening.sh)**
 - OS security best practices
 - Automatic security updates
 - Audit logging configuration
@@ -472,7 +472,6 @@ pi-gateway/
 │   ├── vpn-setup.sh           # VPN configuration
 │   ├── firewall-setup.sh      # Firewall rules
 │   ├── system-hardening.sh    # OS hardening
-│   ├── security-hardening.sh  # Additional security
 │   ├── pi-gateway-cli.sh      # Interactive CLI
 │   └── ... (other scripts)
 ├── config/                     # Configuration templates
@@ -847,19 +846,13 @@ read -r -p "text" var
 
 **Priority: Medium**
 
-1. **Consolidate Hardening Scripts**
-   - Current: `security-hardening.sh` + `system-hardening.sh` (overlap)
-   - Better: Single unified hardening script
-   - Effort: 2 hours
-   - Impact: Simpler maintenance, clearer logic
-
-2. **Improve Error Messages**
+1. **Improve Error Messages**
    - Current: Generic failures ("ssh-setup failed")
    - Better: Specific errors ("SSH key generation failed: permission denied")
    - Effort: 3-4 hours
    - Impact: Faster troubleshooting for users
 
-3. **Add Dry-Run for All Scripts**
+2. **Add Dry-Run for All Scripts**
    - Current: Only some scripts have --dry-run
    - Better: All scripts support preview mode
    - Effort: 4-5 hours

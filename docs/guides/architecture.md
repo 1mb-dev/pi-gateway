@@ -100,7 +100,7 @@ The security implementation is **exemplary** with multiple layers:
 
 ```bash
 # Security layers implemented:
-1. Kernel Hardening (security-hardening.sh)
+1. Kernel Hardening (system-hardening.sh)
    - Address space randomization (ASLR)
    - Kernel pointer restrictions
    - Memory protection
@@ -119,13 +119,6 @@ The security implementation is **exemplary** with multiple layers:
    - Service hardening
    - File permission management
    - Audit logging
-```
-
-#### **Compliance Framework**
-```bash
-# CIS Benchmark compliance implemented
-./scripts/security-hardening.sh check
-# Outputs compliance score with detailed findings
 ```
 
 **Security Best Practices Implemented:**
