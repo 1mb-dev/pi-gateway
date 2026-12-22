@@ -248,7 +248,7 @@ check_firewall_status() {
 
     if command -v ufw >/dev/null 2>&1; then
         local ufw_status
-        ufw_status=$(ufw status 2>/dev/null | head -1 | awk '{print $2}' || echo "unknown")
+        ufw_status=$(LC_ALL=C ufw status 2>/dev/null | head -1 | awk '{print $2}' || echo "unknown")
 
         case $ufw_status in
             "active")
@@ -265,6 +265,7 @@ check_firewall_status() {
                 ;;
             *)
                 warning "UFW Firewall: Status unknown"
+                WARNING_SERVICES=$((WARNING_SERVICES + 1))
                 ;;
         esac
     else
@@ -367,7 +368,7 @@ main() {
     echo "🔧 Core Services:"
     for service in "${!SERVICES[@]}"; do
         # The package brings the unit, setup brings the file: without it the VPN was not chosen.
-        if [[ "$service" == "wg-quick@wg0" && ! -e "$WG_CONFIG" ]]; then
+        if [[ "$service" == "wg-quick@wg0" && ! -e "$WG_CONFIG" ]] && ! systemctl is-enabled --quiet "$service" 2>/dev/null; then
             info "WireGuard VPN: not set up"
             continue
         fi

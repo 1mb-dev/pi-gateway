@@ -159,6 +159,7 @@ configure_fail2ban() {
     print_section "fail2ban"
 
     # The only jail this project writes. trixie has no auth.log, so it reads the journal.
+    # ignoreip: v1.4.0 left a jail.local that exempts every private address.
     write_file /etc/fail2ban/jail.d/pi-gateway.local 644 <<CONF
 [sshd]
 enabled = true
