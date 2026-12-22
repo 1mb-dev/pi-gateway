@@ -1,303 +1,202 @@
 #!/bin/bash
 #
 # Pi Gateway - Setup Script
-# Secure remote access gateway for Raspberry Pi
+# Runs the phases in order and stops at the first that fails. Safe to run again.
 #
 
-# Check Bash version (need 4.0+)
-if [[ ${BASH_VERSION%%.*} -lt 4 ]]; then
-    echo "[ERROR] This script requires Bash 4.0 or later"
-    echo "Current version: $BASH_VERSION"
+# Associative arrays and safe empty arrays under set -u
+if [[ ${BASH_VERSINFO[0]} -lt 5 ]]; then
+    echo "[ERROR] Bash 5 or later is needed. This is $BASH_VERSION" >&2
     exit 1
 fi
 
-# Set strict error handling
-set -eo pipefail
+set -euo pipefail
 
-# Source common utilities
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/scripts/common.sh"
 
-# Setup phases
-readonly PHASES=(
-    "requirements"
-    "dependencies"
-    "hardening"
-    "ssh"
-    "vpn"
-    "firewall"
-)
+readonly PHASES=(requirements dependencies hardening ssh vpn firewall)
 
 declare -A PHASE_SCRIPTS=(
-    ["requirements"]="scripts/check-requirements.sh"
-    ["dependencies"]="scripts/install-dependencies.sh"
-    ["hardening"]="scripts/system-hardening.sh"
-    ["ssh"]="scripts/ssh-setup.sh"
-    ["vpn"]="scripts/vpn-setup.sh"
-    ["firewall"]="scripts/firewall-setup.sh"
+    [requirements]="check-requirements.sh"
+    [dependencies]="install-dependencies.sh"
+    [hardening]="system-hardening.sh"
+    [ssh]="ssh-setup.sh"
+    [vpn]="vpn-setup.sh"
+    [firewall]="firewall-setup.sh"
 )
 
 declare -A PHASE_NAMES=(
-    ["requirements"]="System Requirements"
-    ["dependencies"]="Dependencies"
-    ["hardening"]="System Hardening"
-    ["ssh"]="SSH Setup"
-    ["vpn"]="VPN Setup"
-    ["firewall"]="Firewall"
+    [requirements]="System Requirements"
+    [dependencies]="Dependencies"
+    [hardening]="System Hardening"
+    [ssh]="SSH Setup"
+    [vpn]="VPN Setup"
+    [firewall]="Firewall"
 )
 
-# Setup options
-INTERACTIVE_MODE=true
-DRY_RUN="${DRY_RUN:-false}"
-SELECTED_PHASES=()
-SETUP_ERROR_COUNT=0
+INTERACTIVE=true
+SELECTED=("${PHASES[@]}")
+SSH_KEYS=""
+ENDPOINT=""
 
-# Show help
 show_help() {
-    echo "Pi Gateway Setup - Secure Remote Access Gateway"
-    echo ""
-    echo "Usage: $(basename "$0") [OPTIONS]"
-    echo ""
-    echo "Options:"
-    echo "  -h, --help           Show this help message"
-    echo "  -d, --dry-run        Run without making system changes"
-    echo "  -n, --non-interactive  Run without prompts (full install)"
-    echo ""
-    echo "Examples:"
-    echo "  $(basename "$0")              # Interactive setup"
-    echo "  $(basename "$0") --dry-run    # Test without changes"
-    echo ""
+    cat <<HELP
+Pi Gateway Setup - SSH, WireGuard and firewall for a gateway at home
+
+Usage: sudo $(basename "$0") [options]
+
+  --ssh-key-file FILE    Let the public keys in FILE log in
+  --ssh-key 'KEY'        The same, for one key given as text
+  --endpoint HOST        Name or address VPN clients connect to
+  -n, --non-interactive  Install everything, ask nothing
+  -d, --dry-run          Print the changes, make none
+  -h, --help             Show this help
+HELP
 }
 
-# Parse arguments
 parse_arguments() {
     while [[ $# -gt 0 ]]; do
-        case $1 in
-            -h|--help)
-                show_help
-                exit 0
-                ;;
-            -d|--dry-run)
-                DRY_RUN=true
+        case "$1" in
+            --ssh-key-file)
+                [[ -r "${2:-}" ]] || die "Cannot read the key file '${2:-}'"
+                SSH_KEYS="$(read_public_keys <"$2")" || exit 1
                 shift
                 ;;
-            -n|--non-interactive)
-                INTERACTIVE_MODE=false
+            --ssh-key)
+                SSH_KEYS="$(read_public_keys <<<"${2:-}")" || exit 1
                 shift
                 ;;
+            --endpoint)
+                ENDPOINT="${2:-}"
+                check_endpoint "$ENDPOINT" || exit 1
+                shift
+                ;;
+            -n | --non-interactive) INTERACTIVE=false ;;
+            -d | --dry-run) DRY_RUN=true ;;
+            -h | --help) show_help; exit 0 ;;
             *)
                 error "Unknown option: $1"
                 show_help
                 exit 1
                 ;;
         esac
+        shift
     done
 }
 
-# Interactive component selection
-select_components() {
-    echo ""
-    echo "Pi Gateway Setup"
-    echo "================"
-    echo ""
-    echo "Select installation type:"
-    echo "  1. Full Installation (All components)"
-    echo "  2. Custom Selection"
-    echo ""
-
-    while true; do
-        read -r -p "Choice [1-2]: " choice
-        case $choice in
-            1)
-                SELECTED_PHASES=("${PHASES[@]}")
-                info "Selected: Full Installation"
-                break
-                ;;
-            2)
-                select_custom_components
-                break
-                ;;
-            *)
-                warning "Invalid choice. Please enter 1 or 2."
-                ;;
-        esac
-    done
+ask() { # question; true unless the answer is no
+    local answer
+    read -r -p "$1 [Y/n]: " answer
+    [[ ! "$answer" =~ ^[Nn] ]]
 }
 
-# Custom component selection
-select_custom_components() {
-    echo ""
-    info "Core components (always included):"
-    echo "  - System Requirements"
-    echo "  - Dependencies"
-    echo "  - System Hardening"
-    echo "  - SSH Setup"
-    echo ""
+ask_everything() {
+    local answer
 
-    SELECTED_PHASES=("requirements" "dependencies" "hardening" "ssh")
-
-    # VPN
-    read -r -p "Install VPN (WireGuard)? [Y/n]: " response
-    if [[ ! "$response" =~ ^[Nn]$ ]]; then
-        SELECTED_PHASES+=("vpn")
-    fi
-
-    # Firewall
-    read -r -p "Install Firewall? [Y/n]: " response
-    if [[ ! "$response" =~ ^[Nn]$ ]]; then
-        SELECTED_PHASES+=("firewall")
-    fi
-}
-
-# Execute a single phase
-execute_phase() {
-    local phase="$1"
-    local script="${PHASE_SCRIPTS[$phase]}"
-    local name="${PHASE_NAMES[$phase]}"
-
-    info "Starting: $name"
-
-    if [[ ! -f "$script" ]]; then
-        error "Script not found: $script"
-        return 1
-    fi
-
-    export DRY_RUN
-
-    if "$script"; then
-        success "Completed: $name"
-        return 0
-    else
-        error "Failed: $name"
-        SETUP_ERROR_COUNT=$((SETUP_ERROR_COUNT + 1))
-        return 1
-    fi
-}
-
-# Run all selected phases
-run_setup_phases() {
-    local total_phases=${#SELECTED_PHASES[@]}
-    local completed=0
-
-    info "Starting Pi Gateway setup ($total_phases phases)"
-    echo ""
-
-    for phase in "${SELECTED_PHASES[@]}"; do
-        completed=$((completed + 1))
-        echo "[$completed/$total_phases] ${PHASE_NAMES[$phase]}"
-        echo "----------------------------------------"
-
-        if execute_phase "$phase"; then
-            echo ""
-        else
-            # No way to continue: later phases open SSH and VPN on a machine this one left unprepared.
-            error "Stopping setup: ${PHASE_NAMES[$phase]} failed"
-            return 1
+    SELECTED=(requirements dependencies hardening ssh)
+    if ask "Install the WireGuard VPN?"; then
+        SELECTED+=(vpn)
+        if [[ -z "$ENDPOINT" ]] && ! get_endpoint >/dev/null; then
+            read -r -p "Name or address VPN clients connect to (empty to set it later): " ENDPOINT
+            [[ -z "$ENDPOINT" ]] || check_endpoint "$ENDPOINT" || exit 1
         fi
-    done
-
-    echo ""
-    success "Setup completed successfully"
-    return 0
-}
-
-# Show connection information
-show_connection_info() {
-    echo ""
-    echo "Connection Information"
-    echo "======================"
-    echo ""
-
-    local local_ip
-    local_ip=$(hostname -I | awk '{print $1}' 2>/dev/null || echo "192.168.1.x")
-
-    echo "SSH Access:"
-    echo "  ssh -p 2222 pi@$local_ip"
-    echo ""
-
-    if [[ " ${SELECTED_PHASES[*]} " =~ " vpn " ]]; then
-        echo "VPN Access:"
-        echo "  Server: $local_ip:51820"
-        echo "  Add clients: sudo ./scripts/vpn-client-manager.sh add <name>"
-        echo ""
+    fi
+    if ask "Install the firewall?"; then
+        SELECTED+=(firewall)
+    fi
+    if [[ -z "$SSH_KEYS" ]]; then
+        read -r -p "SSH public key of the computer you log in from (empty to skip): " answer
+        if [[ -n "$answer" ]]; then
+            SSH_KEYS="$(read_public_keys <<<"$answer")" || exit 1
+        fi
+    fi
+    if ! ask "Install now?"; then
+        info "Nothing was changed"
+        exit 0
     fi
 }
 
-# Show next steps
+is_selected() { [[ " ${SELECTED[*]} " == *" $1 "* ]]; }
+
+run_phases() {
+    local phase number=0
+    local -a arguments
+
+    for phase in "${SELECTED[@]}"; do
+        number=$((number + 1))
+        echo
+        echo "[$number/${#SELECTED[@]}] ${PHASE_NAMES[$phase]}"
+
+        arguments=()
+        if [[ "$phase" == "ssh" && -n "$SSH_KEYS" ]]; then
+            arguments=(--ssh-key "$SSH_KEYS")
+        elif [[ "$phase" == "vpn" && -n "$ENDPOINT" ]]; then
+            arguments=(--endpoint "$ENDPOINT")
+        fi
+        # Later phases rely on this one, so there is no way to go on without it.
+        "$SCRIPT_DIR/scripts/${PHASE_SCRIPTS[$phase]}" ${arguments[@]+"${arguments[@]}"} ||
+            die "Setup stopped: ${PHASE_NAMES[$phase]} failed. Fix the error above and run setup again"
+    done
+}
+
 show_next_steps() {
-    echo "Next Steps"
-    echo "=========="
-    echo ""
-    echo "1. Configure router port forwarding:"
-    echo "   - Port 2222 for SSH"
-    if [[ " ${SELECTED_PHASES[*]} " =~ " vpn " ]]; then
-        echo "   - Port 51820 for VPN"
+    local user address number=1
+    user="$(get_login_user)"
+    address="$(hostname -I | awk '{ print $1 }')"
+
+    print_section "Next steps"
+    if ! is_ssh_final "$user"; then
+        echo "$number. From your computer, log in with your key and stay logged in:"
+        echo "     ssh -p $DEFAULT_SSH_PORT $user@$address"
+        echo "   Then, on this machine: sudo ./scripts/ssh-setup.sh --finalize"
+        number=$((number + 1))
     fi
-    echo ""
-    echo "2. Test connectivity from another device"
-    echo ""
-    echo "3. Check service status:"
-    echo "   systemctl status ssh"
-    if [[ " ${SELECTED_PHASES[*]} " =~ " vpn " ]]; then
-        echo "   systemctl status wg-quick@wg0"
-    fi
-    echo ""
-}
-
-# Main execution
-main() {
-    # Parse arguments
-    parse_arguments "$@"
-
-    # Initialize
-    info "Pi Gateway v${PI_GATEWAY_VERSION}"
-    echo ""
-
-    if [[ "$DRY_RUN" == "true" ]]; then
-        warning "DRY RUN MODE - No system changes will be made"
-        echo ""
-    fi
-
-    # Component selection
-    if [[ "$INTERACTIVE_MODE" == "true" ]]; then
-        select_components
-        echo ""
-        read -r -p "Proceed with installation? [Y/n]: " response
-        if [[ "$response" =~ ^[Nn]$ ]]; then
-            info "Installation cancelled"
-            exit 0
+    echo "$number. In the router, reserve the Pi's current address (DHCP reservation) before forwarding ports. A changed address breaks the forward."
+    number=$((number + 1))
+    if is_selected vpn; then
+        echo "$number. In the router, forward UDP port $DEFAULT_VPN_PORT to $address"
+        number=$((number + 1))
+        if ! get_endpoint >/dev/null; then
+            echo "$number. Set the name or address VPN clients connect to: sudo ./scripts/vpn-client-manager.sh endpoint <host>"
+            number=$((number + 1))
         fi
-        echo ""
-    else
-        SELECTED_PHASES=("${PHASES[@]}")
-        info "Running non-interactive setup (all components)"
-        echo ""
+        echo "$number. Add a VPN client: sudo ./scripts/vpn-client-manager.sh add <name>"
+        number=$((number + 1))
     fi
+    echo "$number. Restart once, so that updated software runs: sudo reboot"
 
-    # Run setup
-    local start_time
-    start_time=$(date +%s)
-
-    if run_setup_phases; then
-        local end_time
-        end_time=$(date +%s)
-        local duration=$((end_time - start_time))
-
-        echo ""
-        success "Pi Gateway setup completed in ${duration}s"
-        echo ""
-
-        show_connection_info
-        show_next_steps
-
-        return 0
-    else
-        error "Pi Gateway setup failed"
-        return 1
+    if ! is_ssh_final "$user"; then
+        echo
+        warning "SSH is not finalized: password login stays on for the local network until you run ssh-setup.sh --finalize"
+        if ! is_selected firewall; then
+            warning "The firewall was not installed, so SSH is open to every address that reaches this machine"
+        fi
     fi
 }
 
-# Run main function
-if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
-    main "$@"
-fi
+main() {
+    parse_arguments "$@"
+    export DRY_RUN
+    check_root || exit 1
+    get_login_user >/dev/null || exit 1
+
+    echo "Pi Gateway $PI_GATEWAY_VERSION"
+    if is_dry_run; then
+        warning "Dry run: nothing will be changed"
+    fi
+    if [[ "$INTERACTIVE" == "true" ]]; then
+        ask_everything
+    fi
+
+    run_phases
+    echo
+    if is_dry_run; then
+        success "Dry run finished"
+    else
+        success "Setup finished"
+        show_next_steps
+    fi
+}
+
+main "$@"

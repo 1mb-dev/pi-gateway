@@ -1,0 +1,47 @@
+#!/usr/bin/env bats
+# Bad arguments stop every script before it does anything
+
+setup() {
+    ROOT="$BATS_TEST_DIRNAME/../.."
+}
+
+@test "setup.sh refuses an unknown option, a bad key and a bad endpoint" {
+    [ "$(bash -c 'echo "${BASH_VERSINFO[0]}"')" -ge 5 ] || skip "needs bash 5"
+    run bash "$ROOT/setup.sh" --no-such-option
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"Unknown option"* ]]
+    run bash "$ROOT/setup.sh" --dry-run --ssh-key "not a key"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"Not an SSH public key"* ]]
+    run bash "$ROOT/setup.sh" --dry-run --endpoint "gw:51820"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"endpoint"* ]]
+    run bash "$ROOT/setup.sh" --ssh-key-file /nonexistent
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"Cannot read"* ]]
+}
+
+@test "phase scripts refuse an unknown option" {
+    for script in check-requirements install-dependencies system-hardening ssh-setup vpn-setup firewall-setup; do
+        run bash "$ROOT/scripts/$script.sh" --no-such-option
+        [ "$status" -eq 1 ]
+        [[ "$output" == *"Unknown option: --no-such-option"* ]]
+    done
+}
+
+@test "the client manager refuses names that are not file names" {
+    for name in ../x "a b" a/b -x .x "" '*'; do
+        run bash "$ROOT/scripts/vpn-client-manager.sh" add "$name"
+        [ "$status" -eq 1 ]
+        [[ "$output" == *"client name"* ]]
+    done
+}
+
+@test "the counter lint finds what ends a script under set -e" {
+    printf 'if x; then ((n++)); fi\n' >"$BATS_TEST_TMPDIR/bad.sh"
+    printf 'for ((i = 0; i < 3; i++)); do n=$((n + 1)); done\n' >"$BATS_TEST_TMPDIR/good.sh"
+    run "$ROOT/tests/lint-counters.sh" "$BATS_TEST_TMPDIR/bad.sh"
+    [ "$status" -eq 1 ]
+    run "$ROOT/tests/lint-counters.sh" "$BATS_TEST_TMPDIR/good.sh"
+    [ "$status" -eq 0 ]
+}
