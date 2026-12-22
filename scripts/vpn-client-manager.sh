@@ -103,8 +103,12 @@ Endpoint = $endpoint:$DEFAULT_VPN_PORT
 AllowedIPs = 0.0.0.0/0, ::/0
 PersistentKeepalive = 25
 CLIENT
-    { cat "$SERVER_CONFIG"; printf '\n# Client: %s\n[Peer]\nPublicKey = %s\nAllowedIPs = %s/32\n' "$name" "$client_key" "$ip"; } |
-        write_file "$SERVER_CONFIG" 600
+    if ! { cat "$SERVER_CONFIG"; printf '\n# Client: %s\n[Peer]\nPublicKey = %s\nAllowedIPs = %s/32\n' "$name" "$client_key" "$ip"; } |
+        write_file "$SERVER_CONFIG" 600; then
+        rm -f "$file"
+        error "Cannot write $SERVER_CONFIG. Client '$name' was not added"
+        return 1
+    fi
     apply_config
 
     success "Added client '$name' ($ip)"
@@ -139,6 +143,10 @@ without_peer() { # public key, name
     ' "$SERVER_CONFIG"
 }
 
+peer_keys() {
+    sed -nE 's/^[[:space:]]*[Pp][Uu][Bb][Ll][Ii][Cc][Kk][Ee][Yy][[:space:]]*=[[:space:]]*([^[:space:]#]+).*/\1/p' "$SERVER_CONFIG"
+}
+
 remove_client() {
     local name="$1" file="$CLIENT_DIR/$1.conf" key
 
@@ -148,6 +156,11 @@ remove_client() {
     fi
     if ! key="$(public_key "$file")" || [[ -z "$key" ]]; then
         error "No usable PrivateKey in $file, so its peer cannot be told apart. Remove the peer from $SERVER_CONFIG by hand"
+        return 1
+    fi
+
+    if ! peer_keys | grep -xF "$key" >/dev/null; then
+        error "No peer in $SERVER_CONFIG has the key of '$name', so nothing was removed. Its access may be under another key: remove the peer with $(value Address "$file") by hand"
         return 1
     fi
 
@@ -164,20 +177,25 @@ remove_client() {
 }
 
 list_clients() {
-    local file name key known=""
+    local file name key known="" clients=0
 
     for file in "$CLIENT_DIR"/*.conf; do
         [[ -f "$file" ]] || continue
         name="$(basename "$file" .conf)"
-        known+="$(public_key "$file") "
+        clients=$((clients + 1))
+        if ! key="$(public_key "$file" 2>/dev/null)"; then
+            warning "No usable PrivateKey in $file"
+            continue
+        fi
+        known+="$key "
         echo "$name $(value Address "$file")"
     done
-    if [[ -z "$known" ]]; then
+    if [[ $clients -eq 0 ]]; then
         info "No clients"
     fi
     while read -r key; do
         [[ " $known" == *" $key "* ]] || warning "Peer $key has access but no file in $CLIENT_DIR"
-    done < <(awk 'tolower($1) == "publickey" { print $3 }' "$SERVER_CONFIG")
+    done < <(peer_keys)
 
     if ip link show wg0 >/dev/null 2>&1; then
         echo
