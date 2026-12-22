@@ -392,7 +392,7 @@ sudo apt-get install shellcheck bats git make
 #### 1. Clone Repository
 
 ```bash
-git clone https://github.com/1mb-dev/pi-gateway.git
+git clone --recurse-submodules https://github.com/1mb-dev/pi-gateway.git
 cd pi-gateway
 ```
 
@@ -1434,7 +1434,7 @@ A: Maintainers update periodically. File issue if tests are failing due to stale
 Before your first contribution:
 
 - [ ] Read this document (you're doing it!)
-- [ ] Clone the repository locally
+- [ ] Clone the repository with `git clone --recurse-submodules`
 - [ ] Run `make test-unit` to verify baseline (all should pass)
 - [ ] Read one guide from `docs/` (pick interesting one)
 - [ ] Try the hands-on demo exercises above
