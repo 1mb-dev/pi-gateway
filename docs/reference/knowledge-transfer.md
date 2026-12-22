@@ -215,9 +215,6 @@ Key Pattern: Each extension is self-contained and installable independently
 ```
 User runs: make setup
     │
-    ├─> Pre-flight Check (pre-flight-check.sh)
-    │   └─ Verify OS, architecture, hardware
-    │
     ├─> Check Requirements (check-requirements.sh)
     │   └─ Verify dependencies available
     │
