@@ -11,7 +11,7 @@ fi
 
 # grep -q leaves at the first match, the writer's next line then fails, and pipefail turns the
 # match into a failure, now and then.
-if grep -nE '[^|]\|[[:space:]]*grep -[a-zA-Z]*q' "$@"; then
+if grep -nE '[^|]\|[[:space:]]*([A-Za-z_]+=[^[:space:]]*[[:space:]]+)*grep([[:space:]]+-[^[:space:]]+)*[[:space:]]+(-[a-zA-Z]*q|--quiet|--silent)' "$@"; then
     echo "Write grep ... >/dev/null here, or give grep -q a here-string: a pipe into grep -q can fail on a match" >&2
     exit 1
 fi

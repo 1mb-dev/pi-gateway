@@ -47,10 +47,12 @@ setup() {
 }
 
 @test "the lint finds a pipe into grep -q" {
-    printf 'if ufw status | grep -qx active; then :; fi\n' >"$BATS_TEST_TMPDIR/bad.sh"
     printf 'x || grep -qx a <<<"$b"; ufw status | grep -x active >/dev/null\n' >"$BATS_TEST_TMPDIR/good.sh"
-    run "$ROOT/tests/lint-counters.sh" "$BATS_TEST_TMPDIR/bad.sh"
-    [ "$status" -eq 1 ]
+    for grep in 'grep -qx' 'grep -F -q' 'grep --quiet' 'LC_ALL=C grep -q'; do
+        printf 'if ufw status | %s active; then :; fi\n' "$grep" >"$BATS_TEST_TMPDIR/bad.sh"
+        run "$ROOT/tests/lint-counters.sh" "$BATS_TEST_TMPDIR/bad.sh"
+        [ "$status" -eq 1 ]
+    done
     run "$ROOT/tests/lint-counters.sh" "$BATS_TEST_TMPDIR/good.sh"
     [ "$status" -eq 0 ]
 }

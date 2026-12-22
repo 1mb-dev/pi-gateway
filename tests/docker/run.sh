@@ -300,6 +300,13 @@ scenario_flow() {
     fails "status sees a firewall that is off" owner 'sudo ./scripts/service-status.sh'
     gw 'ufw --force enable' >/dev/null
 
+    gw 'systemctl stop wg-quick@wg0; mv /etc/wireguard/wg0.conf /root/wg0.conf'
+    fails "status sees a VPN that lost its server file" owner 'sudo ./scripts/service-status.sh'
+    gw 'mv /root/wg0.conf /etc/wireguard/wg0.conf; systemctl start wg-quick@wg0'
+    gw 'useradd -m bob; sed -i "s/^AllowUsers .*/AllowUsers bob owner/" /etc/ssh/sshd_config.d/10-pi-gateway.conf'
+    ok "finalize succeeds beside an account without a key, and names it" owner "set -o pipefail; $finalize | grep 'bob has no key'"
+    gw 'userdel -r bob; sed -i "s/^AllowUsers .*/AllowUsers owner/" /etc/ssh/sshd_config.d/10-pi-gateway.conf; systemctl reload ssh' >/dev/null 2>&1
+
     # As if the power went between installing the file and reloading sshd, with nobody logged in.
     gw 'cd /etc/ssh/sshd_config.d && mv 10-pi-gateway.conf /root/final.conf && printf "Port 22\nPort 2222\n" > 10-pi-gateway.conf &&
         systemctl reload ssh && sleep 1 && mv /root/final.conf 10-pi-gateway.conf && ufw delete limit 2222/tcp && ufw allow from any to any port 22 proto tcp comment "Pi Gateway SSH"' >/dev/null 2>&1
@@ -322,7 +329,14 @@ scenario_flow() {
     ok "the client reaches another network, from the gateway's address" same "$(client "nc -w 4 $FAR 8080")" "$GW"
 
     # The way back that the SSH guide gives to someone locked out.
+    client 'cat /root/key' | docker exec -i "$NET-outside" bash -c 'umask 077; cat > /root/key'
+    docker exec -d "$NET-outside" bash -c "$KEY_SSH -b $INTERNET -p 2222 owner@$GW sleep 60"
+    sleep 3
     gw 'rm /etc/ssh/sshd_config.d/10-pi-gateway.conf; systemctl reload ssh'
+    refuses "taking finalize back refuses to shut out a session from the internet" "outside the local network" owner 'sudo ./scripts/ssh-setup.sh'
+    ok "its way in is still there" gw 'ufw show added | grep "^ufw limit 2222/tcp"'
+    outside 'pkill ssh' >/dev/null 2>&1
+    sleep 1
     ok "finalize can be taken back" owner 'sudo ./scripts/ssh-setup.sh'
     ok "ssh listens on 22 and 2222 again" sshd_ports '22 2222'
     ok "port 2222 is allowed from the LAN only, before the firewall phase runs" only_from_lan 2222
@@ -371,6 +385,10 @@ scenario_nokey() {
 
     owner 'mkdir -p -m 700 ~/.ssh; sed "s/^/#/" ~/key.pub > ~/.ssh/authorized_keys; sudo ./scripts/ssh-setup.sh --ssh-key-file ~/key.pub' >/dev/null 2>&1
     ok "a key that was commented out can log in once it is added" client "$KEY_SSH -p 2222 owner@$GW true"
+    owner 'sed -i "s|^ssh-|from=\"10.255.0.0/16\" ssh-|" ~/.ssh/authorized_keys; cp ~/.ssh/authorized_keys ~/keys-before'
+    ok "a key with options is named" owner 'set -o pipefail; sudo ./scripts/ssh-setup.sh --ssh-key-file ~/key.pub | grep "with options"'
+    ok "its options stay the only way in" owner 'grep "^from=" ~/keys-before && cmp ~/keys-before ~/.ssh/authorized_keys'
+    owner 'cp ~/key.pub ~/.ssh/authorized_keys; rm ~/keys-before'
     gw 'systemctl stop ssh; ls -d /run/sshd' >/dev/null 2>&1
     ok "ssh setup repairs a stopped sshd" owner 'sudo ./scripts/ssh-setup.sh'
     gw 'mkdir -p /run/sshd; systemctl start ssh' >/dev/null 2>&1
@@ -395,6 +413,7 @@ scenario_nokey() {
     outside 'pkill ssh' >/dev/null 2>&1
     gw 'ufw delete deny from 203.0.113.0/24 to any port 22 proto tcp' >/dev/null 2>&1
     gw 'ip -6 route add 2000::/3 dev eth0' >/dev/null 2>&1 # as a neighbour's router advertisement does
+    ok "a wide network and an old forwarding rule are there first" gw 'ip -6 route show dev eth0 | grep "^2000::/3" && ufw show added | grep wlan9'
     ok "firewall setup over an older version finishes" owner 'sudo ./scripts/firewall-setup.sh'
     fails "a network wider than a LAN is not taken for one" gw 'ufw show added | grep "2000::/3"'
     gw 'ip -6 route del 2000::/3 dev eth0' >/dev/null 2>&1
@@ -413,6 +432,8 @@ scenario_nokey() {
     done
     gw 'echo "Port 8022" > /etc/ssh/sshd_config.d/20-more.conf; systemctl reload ssh; ufw allow 8022/tcp' >/dev/null 2>&1
     refuses "the firewall refuses beside a rule for another port sshd has" "open it to every address" owner 'sudo ./scripts/firewall-setup.sh'
+    gw 'echo "ListenAddress 0.0.0.0:8022" > /etc/ssh/sshd_config.d/20-more.conf' # not reloaded: ssh would leave 22 and 2222
+    refuses "the same for a port that only a ListenAddress names" "open it to every address" owner 'sudo ./scripts/firewall-setup.sh'
     gw 'ufw delete allow 8022/tcp; rm /etc/ssh/sshd_config.d/20-more.conf; systemctl reload ssh' >/dev/null 2>&1
     gw 'ip link add wlan8 type dummy; ip link set wlan8 up; ip route add default dev wlan8 metric 600; ufw allow in on wlan8 to any port 22 proto tcp' >/dev/null 2>&1
     refuses "the firewall refuses beside a rule for a second way to the internet" "open it to every address" owner 'sudo ./scripts/firewall-setup.sh'
@@ -422,12 +443,17 @@ scenario_nokey() {
     refuses "the firewall refuses when it cannot read the rules" "Cannot tell which firewall rules open SSH" owner 'sudo ./scripts/firewall-setup.sh'
     gw 'mv /root/user6.rules /etc/ufw/user6.rules'
     gw 'ufw allow in on tailscale0; ufw allow 80,443/tcp; ufw allow 2222/udp; ufw allow from 172.16.0.0/12 to any port 22 proto tcp' >/dev/null 2>&1
-    ok "the firewall accepts rules that do not open ssh, and names the interface of one that does" owner 'sudo ./scripts/firewall-setup.sh | grep "on: tailscale0"'
+    ok "the firewall accepts rules that do not open ssh, and names the interface of one that does" owner 'set -o pipefail; sudo ./scripts/firewall-setup.sh | grep "on: tailscale0"'
     gw 'ufw delete allow in on tailscale0; ufw delete allow from 172.16.0.0/12 to any port 22 proto tcp; ufw disable' >/dev/null 2>&1
     docker exec -d "$NET-outside" bash -c "sleep 25 | nc -s $INTERNET $GW 2222"
     sleep 2
     ok "a connection without a login is there" gw "ss -Htn state established '( sport = :2222 )' | grep -F $INTERNET"
     ok "it does not stop the firewall" owner 'sudo ./scripts/firewall-setup.sh'
+    docker exec -d "$NET-outside" nc -l -k -s "$INTERNET" -p 8099
+    docker exec -d -u owner "$NET-gw" bash -c "cp /bin/bash ~/sshd-x; ~/sshd-x -c 'exec 3<>/dev/tcp/$INTERNET/8099; read -t 25 <&3'"
+    sleep 1
+    ok "a connection out, by a process that calls itself sshd, is there" gw "ss -Htnp state established | grep -F '$INTERNET:8099' | grep sshd-x"
+    ok "it does not stop the firewall either" owner 'sudo ./scripts/firewall-setup.sh'
     gw 'ufw disable' >/dev/null
     docker exec -d "$NET-outside" bash -c "$PASS_SSH -b $INTERNET -p 22 owner@$GW sleep 60"
     sleep 2
@@ -480,9 +506,13 @@ scenario_clients() {
     refuses "removing a client whose peer has another key is refused" "nothing was removed" owner "$manage remove second"
     gw 'cat /root/wg > /etc/wireguard/wg0.conf; echo "[Interface]" > /etc/wireguard/clients/broken.conf'
     ok "a client file without a key does not end the list" owner "$manage list | tee /dev/stderr | grep 'second'"
-    ok "vpn setup names peers without a client file" owner 'sudo ./scripts/vpn-setup.sh | grep "has access but no file"'
+    ok "vpn setup names peers without a client file" owner 'set -o pipefail; sudo ./scripts/vpn-setup.sh | grep "has access but no file"'
     gw 'rm /etc/wireguard/clients/broken.conf'
     ok "remove second" owner "$manage remove second"
+    gw 'cp /etc/wireguard/wg0.conf /root/wg'
+    owner "$manage add third" >/dev/null 2>&1
+    gw 'cat /root/wg > /etc/wireguard/wg0.conf'
+    ok "a client without a peer, as after a new server file, can be removed and added again" owner "$manage remove third && $manage add third && $manage remove third"
     fails "the second peer is gone from wg0.conf and from the interface" gw "{ cat /etc/wireguard/wg0.conf; wg show wg0 peers; } | grep -F '$second_key'"
     fails "the second no longer reaches the gateway" client 'ping -I wg0 -c 2 -W 2 10.13.13.1'
     ok "wg0.conf is what it was before the clients" gw 'diff -B /root/before.conf /etc/wireguard/wg0.conf && [[ "$(stat -c %a /etc/wireguard/wg0.conf)" == 600 ]]'
