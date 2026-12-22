@@ -8,3 +8,10 @@ if grep -nE '(^|[;&|{]|then|do|else)[[:space:]]*\(\([^;]*(\+\+|--)[^;]*\)\)' "$@
     echo "Write x=\$((x + 1)) here: ((x++)) returns 1 when x is 0 and ends the script" >&2
     exit 1
 fi
+
+# grep -q leaves at the first match, the writer's next line then fails, and pipefail turns the
+# match into a failure, now and then.
+if grep -nE '[^|]\|[[:space:]]*grep -[a-zA-Z]*q' "$@"; then
+    echo "Write grep ... >/dev/null here, or give grep -q a here-string: a pipe into grep -q can fail on a match" >&2
+    exit 1
+fi

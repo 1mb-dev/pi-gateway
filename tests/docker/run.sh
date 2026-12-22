@@ -69,7 +69,7 @@ tree() {
 start() {
     echo "# $1 starts (${SECONDS}s)"
     NET="$RUN-$1"
-    docker network create --ipv6 --label "$RUN" "$NET" >/dev/null || exit 1
+    docker network create --ipv6 --label "$RUN" "$NET" >/dev/null || return 1
     machine gw pgw-gateway
     machine client pgw-peer
     machine outside pgw-peer
@@ -142,6 +142,9 @@ ok_after_setup() {
 # Two empty results are not a match.
 same() { [[ -n "$1" && "$1" == "$2" ]] || { diff <(echo "$1") <(echo "$2"); return 1; }; }
 
+# Names the rule when a hash of ufw's files differs.
+rules() { gw 'ufw show added'; }
+
 snapshot() {
     gw 'find /etc /usr/local /home/owner -xdev \( -type f -o -type l \) -printf "%p %m %u:%g %l " \
             \( -type l -printf "\n" -o -exec sha256sum {} \; \) | awk "{\$NF=\"\"; print}" | sort'
@@ -213,7 +216,7 @@ handshake() { client '[[ "$(wg show wg0 latest-handshakes | cut -f2)" -gt 0 ]]';
 # --- scenarios --------------------------------------------------------------------------------
 
 scenario_flow() {
-    start flow
+    start flow || return 1
     client 'cat /root/old.pub' | docker exec -i -u owner "$NET-gw" bash -c \
         'umask 077; mkdir -p ~/.ssh; tr -d "\n" > ~/.ssh/authorized_keys'
     gw 'sysctl -qw net.ipv4.ip_forward=0'
@@ -244,9 +247,10 @@ scenario_flow() {
     fails "another machine does not" outside 'nc -z -w 3 10.13.13.2 8081'
 
     gw 'ufw allow 9999/tcp' >/dev/null 2>&1
-    local before
-    before="$(snapshot)"
+    local before rules_before
+    before="$(snapshot)" rules_before="$(rules)"
     setup "setup runs a second time" "$SETUP_ARGS"
+    ok_after_setup "the second run keeps every firewall rule" same "$rules_before" "$(rules)"
     ok_after_setup "the second run changes nothing" same "$before" "$(snapshot)"
     ok_after_setup "peers and an added firewall rule survive it" gw 'wg show wg0 peers | grep . && ufw status | grep 9999/tcp'
 
@@ -280,11 +284,21 @@ scenario_flow() {
     refuses "finalize refuses while a key made on the gateway can log in" "made on this machine" owner "$finalize"
     owner 'sed -i "/pi@pi-gateway/d" ~/.ssh/authorized_keys; rm ~/.ssh/id_ed25519 ~/.ssh/id_ed25519.pub'
     ok_after_setup "refusing changed nothing, again" sshd_ports '22 2222'
+    gw 'useradd -m bob; sed -i "s/^AllowUsers .*/AllowUsers bob owner/" /etc/ssh/sshd_config.d/10-pi-gateway.conf
+        runuser -u bob -- bash -c "mkdir -m 700 ~/.ssh; ssh-keygen -q -t ed25519 -N \"\" -C pi@pi-gateway -f ~/.ssh/id_ed25519; cp ~/.ssh/id_ed25519.pub ~/.ssh/authorized_keys"'
+    refuses "finalize refuses while such a key can log in to another account" "/home/bob/.ssh/authorized_keys" owner "$finalize"
+    gw 'userdel -r bob; sed -i "s/^AllowUsers .*/AllowUsers owner/" /etc/ssh/sshd_config.d/10-pi-gateway.conf' >/dev/null 2>&1
     ok "finalize accepts a key login on 2222" owner "$finalize"
     client 'pkill ssh; pkill nc' >/dev/null 2>&1
     check_final
 
     ok "status finds everything well" owner 'sudo ./scripts/service-status.sh'
+    ok "status finds it from a root shell too" gw '/home/owner/pi-gateway/scripts/service-status.sh'
+    gw 'printf "Match Address 10.0.0.0/8\n    PasswordAuthentication yes\n" > /etc/ssh/sshd_config.d/60-match.conf'
+    fails "status sees a Match block added later" owner 'sudo ./scripts/service-status.sh'
+    gw 'rm /etc/ssh/sshd_config.d/60-match.conf; ufw disable' >/dev/null
+    fails "status sees a firewall that is off" owner 'sudo ./scripts/service-status.sh'
+    gw 'ufw --force enable' >/dev/null
 
     # As if the power went between installing the file and reloading sshd, with nobody logged in.
     gw 'cd /etc/ssh/sshd_config.d && mv 10-pi-gateway.conf /root/final.conf && printf "Port 22\nPort 2222\n" > 10-pi-gateway.conf &&
@@ -292,8 +306,9 @@ scenario_flow() {
     ok "finalize finishes an interrupted finalize" owner "$finalize"
     check_final
 
-    before="$(snapshot)"
+    before="$(snapshot)" rules_before="$(rules)"
     setup "setup runs after finalize" "$SETUP_ARGS"
+    ok_after_setup "it keeps every firewall rule" same "$rules_before" "$(rules)"
     ok_after_setup "it changes nothing" same "$before" "$(snapshot)"
 
     gw 'printf "net.ipv4.ip_forward=0\nnet.ipv6.conf.all.forwarding=0\n" > /etc/sysctl.d/00-harness.conf'
@@ -308,13 +323,15 @@ scenario_flow() {
 
     # The way back that the SSH guide gives to someone locked out.
     gw 'rm /etc/ssh/sshd_config.d/10-pi-gateway.conf; systemctl reload ssh'
-    ok "finalize can be taken back" owner 'sudo ./scripts/ssh-setup.sh && sudo ./scripts/firewall-setup.sh'
+    ok "finalize can be taken back" owner 'sudo ./scripts/ssh-setup.sh'
     ok "ssh listens on 22 and 2222 again" sshd_ports '22 2222'
+    ok "port 2222 is allowed from the LAN only, before the firewall phase runs" only_from_lan 2222
+    ok "the firewall phase finishes after it" owner 'sudo ./scripts/firewall-setup.sh'
     ok "port 2222 is allowed from the LAN only again" only_from_lan 2222
 }
 
 scenario_nokey() {
-    start nokey
+    start nokey || return 1
     local before
     before="$(snapshot)"
     ok "a dry run finishes" owner 'sudo ./setup.sh --dry-run --non-interactive </dev/null'
@@ -324,6 +341,11 @@ scenario_nokey() {
 
     ok "the questions lead to every phase" owner 'printf "y\ngw.example.test\n\ny\n" | ./setup.sh --dry-run | grep "\[6/6\] Firewall"'
 
+    refuses "with nobody to answer, setup stops and says so" "non-interactive" owner './setup.sh --dry-run --ssh-key-file ~/key.pub --endpoint gw.example.test </dev/null'
+
+    # Raspberry Pi kernels are built without Yama.
+    gw 'mount -t tmpfs none /proc/sys/kernel/yama'
+    ok "this kernel has no kernel.yama setting" gw '! sysctl kernel.yama.ptrace_scope'
     setup "setup finishes without a key" "--non-interactive"
     ok "ssh listens on 22 and 2222" sshd_ports '22 2222'
     ok "it says passwords stay on" grep -qi 'password login stays on' "$LOG_DIR/$NET-setup.log"
@@ -347,6 +369,12 @@ scenario_nokey() {
     refuses "ssh setup refuses beside a broken sshd file" "Nonsense" owner 'sudo ./scripts/ssh-setup.sh'
     ok_after_setup "it leaves nothing behind" gw 'cd /etc/ssh/sshd_config.d && rm 90-bad.conf && sshd -t && [[ -z "$(ls -A | grep pi-gateway)" ]]'
 
+    owner 'mkdir -p -m 700 ~/.ssh; sed "s/^/#/" ~/key.pub > ~/.ssh/authorized_keys; sudo ./scripts/ssh-setup.sh --ssh-key-file ~/key.pub' >/dev/null 2>&1
+    ok "a key that was commented out can log in once it is added" client "$KEY_SSH -p 2222 owner@$GW true"
+    gw 'systemctl stop ssh; ls -d /run/sshd' >/dev/null 2>&1
+    ok "ssh setup repairs a stopped sshd" owner 'sudo ./scripts/ssh-setup.sh'
+    gw 'mkdir -p /run/sshd; systemctl start ssh' >/dev/null 2>&1
+
     # What v1.4.0 leaves: SSH open to everyone, the LAN forwarded into the VPN.
     gw 'ufw allow 2222/tcp comment "SSH access on custom port"; ufw limit 2222/tcp comment "SSH rate limiting"
         ufw allow 51820/udp comment "WireGuard VPN"; ufw route allow in on eth0 out on wg0
@@ -358,7 +386,19 @@ scenario_nokey() {
     ok "the old rules are there first" gw 'ufw show added | grep -x "ufw route allow in on eth0 out on wg0" && grep -c "FORWARD" /etc/wireguard/wg0.conf'
     ok "ssh and vpn setup over an older version finish" owner 'sudo ./scripts/ssh-setup.sh && sudo ./scripts/vpn-setup.sh'
     ok "the vpn alone does not turn on forwarding" gw '[[ "$(< /proc/sys/net/ipv4/ip_forward)" == 0 ]]'
+    docker exec -d "$NET-outside" bash -c "$PASS_SSH -b $INTERNET -p 2222 owner@$GW sleep 40"
+    sleep 3
+    gw 'ufw deny from 203.0.113.0/24 to any port 22 proto tcp; ufw route allow in on wg0 out on wlan9 comment "Pi Gateway VPN clients"' >/dev/null 2>&1
+    before="$(rules)"
+    refuses "the firewall refuses to shut out a session the older rules let in" "outside the local network" owner 'sudo ./scripts/firewall-setup.sh'
+    ok "refusing changed no rule" same "$before" "$(rules)"
+    outside 'pkill ssh' >/dev/null 2>&1
+    gw 'ufw delete deny from 203.0.113.0/24 to any port 22 proto tcp' >/dev/null 2>&1
+    gw 'ip -6 route add 2000::/3 dev eth0' >/dev/null 2>&1 # as a neighbour's router advertisement does
     ok "firewall setup over an older version finishes" owner 'sudo ./scripts/firewall-setup.sh'
+    fails "a network wider than a LAN is not taken for one" gw 'ufw show added | grep "2000::/3"'
+    gw 'ip -6 route del 2000::/3 dev eth0' >/dev/null 2>&1
+    fails "the forwarding rule for an interface no longer used is gone" gw 'ufw show added | grep wlan9'
     ok "forwarding is on behind the firewall" gw '[[ "$(< /proc/sys/net/ipv4/ip_forward)" == 1 ]]'
     ok "it closes ssh to the internet" only_from_lan 2222
     fails "it closes the way into the vpn and port 80" gw 'ufw show added | grep -E "out on wg0|port 80"'
@@ -366,24 +406,37 @@ scenario_nokey() {
     ok "the same rule added by hand later stays" owner 'sudo ./scripts/firewall-setup.sh && sudo ufw show added | grep "out on wg0"'
     ok "it keeps the server key and drops the old rules" gw 'grep -xF "$(cat /root/old-key)" /etc/wireguard/wg0.conf && ! grep -E "FORWARD|^DNS|ip6tables" /etc/wireguard/wg0.conf && [[ "$(grep -c MASQUERADE /etc/wireguard/wg0.conf)" == 2 ]]'
     local rule
-    for rule in 'allow 22/tcp' 'allow OpenSSH' 'limit 20:30/tcp' 'allow in on eth0' 'allow proto tcp from any to any port 80,2222'; do
+    for rule in 'allow 22/tcp' 'allow OpenSSH' 'limit 20:30/tcp' 'allow in on eth0' 'allow proto tcp from any to any port 80,2222' 'allow from 0.0.0.0/1 to any port 22 proto tcp'; do
         gw "ufw $rule" >/dev/null 2>&1
         refuses "the firewall refuses beside '$rule'" "open it to every address" owner 'sudo ./scripts/firewall-setup.sh'
         gw "ufw delete $rule" >/dev/null 2>&1
     done
-    gw 'ufw allow 80,443/tcp; ufw allow 2222/udp; ufw allow from 172.16.0.0/12 to any port 22 proto tcp' >/dev/null 2>&1
-    ok "the firewall accepts rules that do not open ssh" owner 'sudo ./scripts/firewall-setup.sh'
-    gw 'ufw delete allow from 172.16.0.0/12 to any port 22 proto tcp; ufw disable' >/dev/null 2>&1
+    gw 'echo "Port 8022" > /etc/ssh/sshd_config.d/20-more.conf; systemctl reload ssh; ufw allow 8022/tcp' >/dev/null 2>&1
+    refuses "the firewall refuses beside a rule for another port sshd has" "open it to every address" owner 'sudo ./scripts/firewall-setup.sh'
+    gw 'ufw delete allow 8022/tcp; rm /etc/ssh/sshd_config.d/20-more.conf; systemctl reload ssh' >/dev/null 2>&1
+    gw 'ufw allow in on tailscale0; ufw allow 80,443/tcp; ufw allow 2222/udp; ufw allow from 172.16.0.0/12 to any port 22 proto tcp' >/dev/null 2>&1
+    ok "the firewall accepts rules that do not open ssh, and names the interface of one that does" owner 'sudo ./scripts/firewall-setup.sh | grep "on: tailscale0"'
+    gw 'ufw delete allow in on tailscale0; ufw delete allow from 172.16.0.0/12 to any port 22 proto tcp; ufw disable' >/dev/null 2>&1
+    docker exec -d "$NET-outside" bash -c "sleep 25 | nc -s $INTERNET $GW 2222"
+    sleep 2
+    ok "a connection without a login is there" gw "ss -Htn state established '( sport = :2222 )' | grep -F $INTERNET"
+    ok "it does not stop the firewall" owner 'sudo ./scripts/firewall-setup.sh'
+    gw 'ufw disable' >/dev/null
     docker exec -d "$NET-outside" bash -c "$PASS_SSH -b $INTERNET -p 22 owner@$GW sleep 60"
     sleep 2
     refuses "the firewall refuses to shut out a session from another network" "outside the local network" owner 'sudo ./scripts/firewall-setup.sh'
+    gw "ip route replace $INTERNET dev eth0"
+    refuses "the same with that network attached directly" "outside the local network" owner 'sudo ./scripts/firewall-setup.sh'
+    route
+    gw "ufw allow from 10.77.0.0/24 to any port 22 proto tcp" >/dev/null 2>&1
+    ok "it goes on once a rule lets that network in" owner 'sudo ./scripts/firewall-setup.sh'
 
     refuses "phase scripts refuse unknown arguments" "unknown option" owner 'sudo ./scripts/vpn-setup.sh regenerate-keys'
 }
 
 # Runs without setup: the server file is written by hand.
 scenario_clients() {
-    start clients
+    start clients || return 1
     local manage="sudo ./scripts/vpn-client-manager.sh" name before
     gw 'apt-get install -y wireguard-tools iptables >/dev/null 2>&1
         umask 077
@@ -415,6 +468,13 @@ scenario_clients() {
     fails "the first peer is gone from wg0.conf and from the interface" gw "{ cat /etc/wireguard/wg0.conf; wg show wg0 peers; } | grep -F '$first_key'"
     ok "the second keeps its handshake" same "$before" "$(gw "wg show wg0 latest-handshakes | grep -F '$second_key'")"
     ok "the second still reaches the gateway" client 'ping -I wg0 -c 1 -W 5 10.13.13.1'
+    gw 'cp /etc/wireguard/wg0.conf /root/wg'
+    gw "sed -i 's|^PublicKey = $second_key|PublicKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=|' /etc/wireguard/wg0.conf"
+    refuses "removing a client whose peer has another key is refused" "nothing was removed" owner "$manage remove second"
+    gw 'cat /root/wg > /etc/wireguard/wg0.conf; echo "[Interface]" > /etc/wireguard/clients/broken.conf'
+    ok "a client file without a key does not end the list" owner "$manage list | tee /dev/stderr | grep 'second'"
+    ok "vpn setup names peers without a client file" owner 'sudo ./scripts/vpn-setup.sh | grep "has access but no file"'
+    gw 'rm /etc/wireguard/clients/broken.conf'
     ok "remove second" owner "$manage remove second"
     fails "the second peer is gone from wg0.conf and from the interface" gw "{ cat /etc/wireguard/wg0.conf; wg show wg0 peers; } | grep -F '$second_key'"
     fails "the second no longer reaches the gateway" client 'ping -I wg0 -c 2 -W 2 10.13.13.1'
@@ -433,7 +493,11 @@ for target in gateway peer; do
         { cat "$LOG_DIR/build-$target.log"; exit 1; }
 done
 
-run_all() { for scenario in "$@"; do ("scenario_$scenario") >"$LOG_DIR/$scenario.log" 2>&1; done; }
+# Containers share the kernel Docker runs on and cannot load modules into it.
+docker run --rm --label "$RUN" pgw-peer test -d /sys/module/wireguard ||
+    { echo "The kernel Docker runs on has not loaded WireGuard. There: sudo modprobe wireguard"; exit 1; }
+
+run_all() { for scenario in "$@"; do ("scenario_$scenario" && echo "# $scenario done") >"$LOG_DIR/$scenario.log" 2>&1; done; }
 if [[ $# -eq 0 ]]; then
     set -- clients nokey flow
     run_all clients nokey &
@@ -451,6 +515,10 @@ passed=0 failed=0
 for scenario in "$@"; do
     passed=$((passed + $(grep -c '^ok' "$LOG_DIR/$scenario.log")))
     failed=$((failed + $(grep -c '^not ok' "$LOG_DIR/$scenario.log")))
+    if ! grep -qx "# $scenario done" "$LOG_DIR/$scenario.log"; then
+        echo "not ok - $scenario did not run to its end"
+        failed=$((failed + 1))
+    fi
 done
 echo "== $passed passed, $failed failed in ${SECONDS}s, logs in $LOG_DIR"
 [[ $failed -eq 0 && $passed -gt 0 ]]
