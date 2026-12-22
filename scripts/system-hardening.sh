@@ -75,7 +75,8 @@ fs.suid_dumpable = 0
 fs.protected_hardlinks = 1
 fs.protected_symlinks = 1
 CONF
-    run_logged sysctl -p "$file" || die "The kernel refused a setting in $file"
+    # -e: Raspberry Pi kernels have no kernel.yama. A value the kernel refuses still fails.
+    run_logged sysctl -e -p "$file" || die "The kernel refused a setting in $file"
     success "Kernel settings applied"
 }
 
@@ -167,6 +168,7 @@ maxretry = 5
 findtime = 10m
 bantime = 1h
 bantime.increment = true
+ignoreip = 127.0.0.1/8 ::1
 CONF
     run systemctl enable --quiet fail2ban
     run systemctl restart fail2ban
