@@ -59,7 +59,6 @@ status: ## Check status of Pi Gateway services
 	@echo "$(BLUE)Checking service status...$(RESET)"
 	@systemctl status ssh || true
 	@systemctl status wg-quick@wg0 || true
-	@systemctl status vncserver-x11-serviced || true
 
 logs: ## Show recent logs from Pi Gateway services
 	@echo "$(BLUE)Recent service logs:$(RESET)"

@@ -26,7 +26,6 @@ readonly PHASES=(
     "ssh"
     "vpn"
     "firewall"
-    "remote-desktop"
     "ddns"
 )
 
@@ -37,7 +36,6 @@ declare -A PHASE_SCRIPTS=(
     ["ssh"]="scripts/ssh-setup.sh"
     ["vpn"]="scripts/vpn-setup.sh"
     ["firewall"]="scripts/firewall-setup.sh"
-    ["remote-desktop"]="scripts/remote-desktop.sh"
     ["ddns"]="scripts/ddns-setup.sh"
 )
 
@@ -48,7 +46,6 @@ declare -A PHASE_NAMES=(
     ["ssh"]="SSH Setup"
     ["vpn"]="VPN Setup"
     ["firewall"]="Firewall"
-    ["remote-desktop"]="Remote Desktop"
     ["ddns"]="Dynamic DNS"
 )
 
@@ -160,12 +157,6 @@ select_custom_components() {
         SELECTED_PHASES+=("firewall")
     fi
 
-    # Remote Desktop
-    read -r -p "Install Remote Desktop (VNC)? [y/N]: " response
-    if [[ "$response" =~ ^[Yy]$ ]]; then
-        SELECTED_PHASES+=("remote-desktop")
-    fi
-
     # DDNS
     read -r -p "Install Dynamic DNS? [y/N]: " response
     if [[ "$response" =~ ^[Yy]$ ]]; then
@@ -243,12 +234,6 @@ show_connection_info() {
         echo "VPN Access:"
         echo "  Server: $local_ip:51820"
         echo "  Add clients: sudo ./scripts/vpn-client-manager.sh add <name>"
-        echo ""
-    fi
-
-    if [[ " ${SELECTED_PHASES[*]} " =~ " remote-desktop " ]]; then
-        echo "Remote Desktop:"
-        echo "  VNC: $local_ip:5900"
         echo ""
     fi
 }

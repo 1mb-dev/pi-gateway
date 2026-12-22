@@ -34,7 +34,7 @@ The traditional approach to remote access configuration involves manually config
 - Key management becomes ad-hoc and inconsistent
 - Updates to one component can break others
 
-Pi Gateway uses a modular architecture where each security component is independently configurable but designed to work together. The shell script foundation provides transparency - users can inspect exactly what changes will be made to their system. Combined with comprehensive testing (40 unit tests with 100% pass rate), this creates a trustworthy automation layer.
+Pi Gateway uses a modular architecture where each security component is independently configurable but designed to work together. The shell script foundation provides transparency - users can inspect exactly what changes will be made to their system. Combined with comprehensive testing (BATS unit tests), this creates a trustworthy automation layer.
 
 ## Architecture Overview
 
@@ -48,7 +48,6 @@ graph TB
     D --> E[SSH Hardening]
     E --> F[VPN Setup]
     F --> G[Firewall Config]
-    G --> H[Optional: VNC]
     G --> I[Optional: DDNS]
 
     style A fill:#2563eb
@@ -267,7 +266,7 @@ qemu-system-aarch64 \
   -dtb bcm2710-rpi-3-b-plus.dtb
 ```
 
-The 40-test suite covers:
+The suite covers:
 
 - Configuration parsing and validation
 - Dry-run mode completeness

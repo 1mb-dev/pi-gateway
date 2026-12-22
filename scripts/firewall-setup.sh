@@ -23,8 +23,6 @@ readonly CONFIG_BACKUP_DIR="/etc/pi-gateway/backups/firewall-$(date +%Y%m%d_%H%M
 # Default ports and services
 readonly SSH_PORT="${SSH_PORT:-2222}"
 readonly WIREGUARD_PORT="${WIREGUARD_PORT:-51820}"
-readonly VNC_PORT="${VNC_PORT:-5900}"
-readonly RDP_PORT="${RDP_PORT:-3389}"
 readonly HTTP_PORT="80"
 readonly HTTPS_PORT="443"
 
@@ -236,21 +234,6 @@ configure_vpn_rules() {
     execute_command "ufw allow in on wg0 to any port $SSH_PORT comment 'SSH for VPN clients'" "Allow SSH for VPN clients"
 
     success "VPN firewall rules configured"
-}
-
-# Configure remote desktop access rules
-configure_remote_desktop_rules() {
-    print_section "Remote Desktop Access Rules"
-
-    # Allow VNC (restricted to VPN and local network)
-    execute_command "ufw allow from 10.13.13.0/24 to any port $VNC_PORT comment 'VNC for VPN clients'" "Allow VNC for VPN clients"
-    execute_command "ufw allow from 192.168.0.0/16 to any port $VNC_PORT comment 'VNC for local network'" "Allow VNC for local network"
-
-    # Allow RDP (restricted to VPN and local network)
-    execute_command "ufw allow from 10.13.13.0/24 to any port $RDP_PORT comment 'RDP for VPN clients'" "Allow RDP for VPN clients"
-    execute_command "ufw allow from 192.168.0.0/16 to any port $RDP_PORT comment 'RDP for local network'" "Allow RDP for local network"
-
-    success "Remote desktop firewall rules configured"
 }
 
 # Configure web services rules
@@ -517,7 +500,6 @@ display_firewall_status() {
     echo "Firewall Configuration Summary:"
     echo -e "  SSH Port: $SSH_PORT (with rate limiting)"
     echo -e "  VPN Port: $WIREGUARD_PORT (WireGuard)"
-    echo -e "  Remote Desktop: Restricted to VPN and local network"
     echo -e "  Web Services: Outbound allowed, inbound restricted"
     echo -e "  Intrusion Detection: Fail2ban active"
     echo
@@ -568,7 +550,6 @@ main() {
     configure_ufw_basic_rules
     configure_ssh_rules
     configure_vpn_rules
-    configure_remote_desktop_rules
     configure_web_services_rules
     configure_advanced_security_rules
     configure_fail2ban

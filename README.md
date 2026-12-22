@@ -45,7 +45,6 @@ make setup
 - System security hardening
 
 **Optional Components:**
-- Remote desktop access (VNC)
 - Dynamic DNS integration
 - Custom port configuration
 
@@ -64,6 +63,8 @@ make setup
 - Administrator access to home router
 - Dynamic DNS provider account (DuckDNS, No-IP, etc.)
 - SSH client for initial access
+
+Extensions and remote desktop are not in this tree. v1.4.0 is the last release that carries them; they are unmaintained, and some open unauthenticated ports.
 
 ## Documentation
 

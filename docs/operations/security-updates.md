@@ -59,7 +59,6 @@ systemctl list-units --type=service --state=running
 - Deny all incoming by default
 - Allow SSH on custom port
 - Allow WireGuard VPN (51820/udp)
-- Allow VNC if configured (5901/tcp)
 - Rate limiting on SSH
 
 **Check firewall status:**

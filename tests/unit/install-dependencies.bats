@@ -144,14 +144,6 @@ teardown() {
     [[ "$output" =~ "pi-gateway-install-deps.log" ]]
 }
 
-@test "install-dependencies.sh handles VNC server installation" {
-    run "$PI_GATEWAY_ROOT/scripts/install-dependencies.sh"
-    echo "Output: $output"
-
-    [[ "$output" =~ "Installing alternative VNC server" ]]
-    [[ "$output" =~ "TightVNC server installed as alternative" ]]
-}
-
 @test "install-dependencies.sh verifies installation in non-dry-run mode simulation" {
     # This test simulates what verification would check
     # by examining the script's verification logic

@@ -29,7 +29,7 @@ Pi Gateway is a modular homelab automation project. This page reviews its design
 scripts/
 ├── Core Infrastructure (setup.sh, check-requirements.sh)
 ├── Security Layer (ssh-setup.sh, firewall-setup.sh, system-hardening.sh)
-├── Connectivity (vpn-setup.sh, ddns-setup.sh, remote-desktop.sh)
+├── Connectivity (vpn-setup.sh, ddns-setup.sh)
 └── Management (vpn-client-manager.sh)
 ```
 
@@ -50,7 +50,7 @@ The system demonstrates **excellent modularity** with:
 The architecture properly separates core services:
 - **VPN Layer**: Isolated WireGuard configuration with client lifecycle management
 - **SSH Security**: Independent hardening with key management
-- **Network Services**: DDNS and remote desktop as separate concerns
+- **Network Services**: DDNS as a separate concern
 
 ### ⚠️ **Areas for Improvement**
 
@@ -167,7 +167,7 @@ containers/
 ```bash
 # Multi-layer testing approach
 tests/
-├── unit/               # 40 BATS unit tests (92.5% pass rate)
+├── unit/               # BATS unit tests
 ├── integration/        # End-to-end workflow testing
 ├── docker/            # Container integration tests
 ├── qemu/              # Hardware emulation testing

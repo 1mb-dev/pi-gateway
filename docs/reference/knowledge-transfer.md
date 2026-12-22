@@ -423,7 +423,7 @@ make check-tools
 # Quick smoke test (linting only, no execution)
 make validate
 
-# Full unit test suite (should pass all 40 tests)
+# Full unit test suite (all should pass)
 make test
 
 # Docker-based E2E test (requires Docker)
@@ -682,7 +682,7 @@ GitHub Push
     │   └─ Find syntax errors, style issues
     │
     ├─ Unit Tests (1 min)
-    │   └─ 40 tests, isolated execution
+    │   └─ Isolated execution
     │
     ├─ Docker Build (2 min)
     │   └─ Build Docker image for testing
@@ -699,7 +699,7 @@ GitHub Push
 
 Before merging to main:
 - ✅ All linting passes (no shellcheck warnings)
-- ✅ All unit tests pass (40/40)
+- ✅ All unit tests pass
 - ✅ Docker E2E test completes successfully
 - ✅ Code review approval
 - ✅ Security review (if touching hardening)
@@ -1293,7 +1293,7 @@ What the business cares about:
 ls -la pi-gateway/
 
 # 2. Show test results (prove it works)
-make test  # All 40 tests pass
+make test  # All tests pass
 
 # 3. Show the main setup script
 head -30 setup.sh
@@ -1445,7 +1445,7 @@ Before your first contribution:
 
 - [ ] Read this document (you're doing it!)
 - [ ] Clone the repository locally
-- [ ] Run `make test` to verify baseline (should be 40/40 passing)
+- [ ] Run `make test` to verify baseline (all should pass)
 - [ ] Read one guide from `docs/` (pick interesting one)
 - [ ] Try the hands-on demo exercises above
 - [ ] Find a "good-first-issue" on GitHub

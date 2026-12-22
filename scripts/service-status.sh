@@ -27,15 +27,11 @@ declare -A SERVICES=(
     ["fail2ban"]="Intrusion Detection"
     ["wg-quick@wg0"]="WireGuard VPN"
     ["ddclient"]="Dynamic DNS"
-    ["vncserver@1"]="VNC Server"
-    ["xrdp"]="RDP Server"
 )
 
 declare -A SERVICE_PORTS=(
     ["ssh"]="2222"
     ["wireguard"]="51820"
-    ["vnc"]="5900"
-    ["rdp"]="3389"
 )
 
 declare -A SERVICE_CONFIGS=(
@@ -44,8 +40,6 @@ declare -A SERVICE_CONFIGS=(
     ["fail2ban"]="/etc/fail2ban/jail.local"
     ["wireguard"]="/etc/wireguard/wg0.conf"
     ["ddclient"]="/etc/ddclient.conf"
-    ["vnc"]="/home/pi/.vnc/xstartup"
-    ["xrdp"]="/etc/xrdp/xrdp.ini"
 )
 
 # Status tracking

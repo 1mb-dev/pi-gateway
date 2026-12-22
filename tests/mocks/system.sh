@@ -50,9 +50,6 @@ mock_systemctl() {
                 echo "ssh.service                              enabled"
                 echo "fail2ban.service                        enabled"
                 echo "ufw.service                             enabled"
-                if [[ "$MOCK_SYSTEMD_ENABLED" == "true" ]]; then
-                    echo "vncserver-x11-serviced.service         enabled"
-                fi
                 return 0
                 ;;
             *)

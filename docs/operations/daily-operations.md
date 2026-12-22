@@ -14,12 +14,11 @@ Daily operations and management guide for your Pi Gateway homelab system.
 1. [Daily Operations](#daily-operations)
 2. [VPN Management](#vpn-management)
 3. [SSH Access](#ssh-access)
-4. [Remote Desktop](#remote-desktop)
-5. [Service Management](#service-management)
-6. [Monitoring & Maintenance](#monitoring--maintenance)
-7. [Security Management](#security-management)
-8. [Backup & Recovery](#backup--recovery)
-9. [Troubleshooting](#troubleshooting)
+4. [Service Management](#service-management)
+5. [Monitoring & Maintenance](#monitoring--maintenance)
+6. [Security Management](#security-management)
+7. [Backup & Recovery](#backup--recovery)
+8. [Troubleshooting](#troubleshooting)
 
 ## Daily Operations
 
@@ -202,46 +201,6 @@ ssh-keygen -t ed25519 -C "your-email@example.com"
 
 # Copy public key to Pi
 ssh-copy-id -p 2222 pi@your-hostname.duckdns.org
-```
-
-## Remote Desktop
-
-### VNC Access
-
-#### Enable VNC Service
-
-```bash
-# Start VNC service
-sudo systemctl start vncserver@1
-
-# Enable auto-start
-sudo systemctl enable vncserver@1
-
-# Check status
-sudo systemctl status vncserver@1
-```
-
-#### VNC Client Connection
-
-```bash
-# VNC connection details
-Host: your-hostname.duckdns.org:5900
-# or
-Host: your-external-ip:5900
-
-# Through VPN
-Host: 10.13.13.1:5900
-```
-
-### xRDP Access
-
-#### RDP Connection
-
-```bash
-# RDP connection details
-Host: your-hostname.duckdns.org:3389
-Username: pi
-Password: your-password
 ```
 
 ## Service Management
