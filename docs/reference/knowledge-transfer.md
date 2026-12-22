@@ -37,7 +37,7 @@ Homelab users and small businesses need secure remote access without the complex
 **Ownership & Responsibilities:**
 | Role | Owner | Responsibilities |
 |------|-------|-----------------|
-| Architecture & Design | Maintainers | Core design, extension system, security strategy |
+| Architecture & Design | Maintainers | Core design, security strategy |
 | Code Quality | All Contributors | Testing, linting, documentation |
 | Security | Maintainers + Community | Security audits, hardening validation, CVE response |
 | Documentation | All Contributors | Guides, troubleshooting, examples |
@@ -123,13 +123,6 @@ Homelab users and small businesses need secure remote access without the complex
 - Service hardening
 - Purpose: Baseline security posture
 
-**5. Extension System (extensions/)**
-- Modular, optional features
-- Backup, containers, monitoring, networking
-- Not required for core functionality
-- Can be added independently
-- Purpose: Extensibility without bloat
-
 ### Technology Stack
 
 | Layer | Technology | Purpose |
@@ -185,26 +178,6 @@ Homelab users and small businesses need secure remote access without the complex
 5. Cleanup
    └─> Client disconnects, route removed
 ```
-
-### Extension Architecture
-
-Extensions live in `extensions/` with a standard structure:
-
-```
-extensions/backup/
-├── README.md          # What it does, how to use
-├── install.sh         # Installation script
-├── config/            # Configuration templates
-└── scripts/           # Implementation
-
-Key Pattern: Each extension is self-contained and installable independently
-```
-
-**Why Extensions?**
-- Core stays focused on SSH + VPN + Firewall
-- Users only install what they need
-- Reduces complexity, maintenance burden
-- Clear separation of concerns
 
 ---
 
@@ -351,7 +324,6 @@ These are the users/clients connecting to the services:
 |---------|----------|------|-------------|
 | SSH | SSH (over TLS) | 22 | Remote terminal, file transfer |
 | VPN | WireGuard (UDP) | 51820 | VPN client app on PC/phone |
-| Status (optional) | HTTP | 80/443 | Web dashboard, monitoring |
 
 **Integration Pattern:**
 - Clients initiate connections outbound
@@ -475,11 +447,6 @@ pi-gateway/
 │   ├── setup-guide.md
 │   ├── usage.md
 │   └── ... (other guides)
-├── extensions/                 # Optional modules
-│   ├── backup/
-│   ├── containers/
-│   ├── monitoring/
-│   └── ... (other extensions)
 └── tests/                      # Test suite
     ├── unit/                   # BATS unit tests
     ├── integration/            # Integration tests
@@ -549,34 +516,7 @@ git push origin fix/issue-123-ssh-timeout
 # 6. Create PR on GitHub
 ```
 
-#### Workflow 2: New Feature (Extension)
-
-```bash
-# 1. Create extension directory
-mkdir extensions/my-feature
-cd extensions/my-feature
-
-# 2. Create structure
-touch README.md install.sh
-
-# 3. Write installation script
-# - Source common.sh
-# - Follow existing patterns
-# - Add tests
-
-# 4. Create unit tests
-# tests/unit/extensions/my-feature.bats
-
-# 5. Test thoroughly
-make test
-
-# 6. Submit PR with:
-# - Feature implementation
-# - Tests
-# - Documentation
-```
-
-#### Workflow 3: Documentation
+#### Workflow 2: Documentation
 
 ```bash
 # 1. Create or edit doc
@@ -1313,12 +1253,6 @@ Pi Gateway solves:
 - Dynamic DNS integration
 - Documentation
 
-**Tier 3 (Optional, Via Extensions):**
-- Containers (Docker/Podman)
-- Monitoring (Prometheus, Grafana)
-- Backup (cloud integration)
-- Dashboard (web UI)
-
 ### Roadmap & Open Questions
 
 **Planned for Next Release:**
@@ -1344,7 +1278,7 @@ What the business cares about:
 - **Adoption:** Number of stars, forks, downloads
 - **User Satisfaction:** GitHub issues (positive), discussions
 - **Quality:** Test pass rate, security audits
-- **Community:** Contributions, extensions built by others
+- **Community:** Contributions
 
 ---
 
@@ -1487,9 +1421,6 @@ A: Run with `bash -x script.sh` to trace execution, or add `set -v` to see each 
 
 **Q: Who approves security-related changes?**
 A: Maintainers review all changes. Security changes require additional scrutiny and may need external audit.
-
-**Q: Can I add a new optional feature?**
-A: Yes, as an extension in `extensions/`. Keep core focused on SSH + VPN + Firewall.
 
 **Q: How is versioning handled?**
 A: Semantic versioning (MAJOR.MINOR.PATCH). Maintainers decide when to release.

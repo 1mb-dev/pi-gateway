@@ -454,32 +454,6 @@ sudo ufw delete [number]
 ```bash
 # Full configuration backup
 make backup-config
-
-# Manual backup
-./scripts/backup-config.sh backup
-
-# Backup to external location
-./scripts/backup-config.sh backup --location /mnt/usb/
-```
-
-#### List Backups
-
-```bash
-# List available backups
-./scripts/backup-config.sh list
-
-# Show backup details
-./scripts/backup-config.sh verify backup-name.tar.gz
-```
-
-#### Restore Configuration
-
-```bash
-# Restore from backup
-./scripts/backup-config.sh restore backup-name.tar.gz
-
-# Selective restore
-./scripts/backup-config.sh restore backup-name.tar.gz --component ssh
 ```
 
 ### System Backup
@@ -603,7 +577,6 @@ sudo ss -tulpn                     # Listening ports
 
 # Backup
 make backup-config                  # Create configuration backup
-./scripts/backup-config.sh list    # List backups
 ```
 
 ---

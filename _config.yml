@@ -60,7 +60,6 @@ exclude:
   - setup.sh
   - scripts/
   - tests/
-  - extensions/
   - todos/
   - CHANGELOG.md
   - LICENSE

@@ -65,18 +65,6 @@ make setup
 - Dynamic DNS provider account (DuckDNS, No-IP, etc.)
 - SSH client for initial access
 
-## Extensions
-
-Advanced features moved to `extensions/` directory:
-- Container orchestration (Docker/Podman)
-- Web status dashboard
-- Cloud backup integration
-- Network optimization
-- Automated maintenance
-- System monitoring
-
-See `extensions/README.md` for installation instructions.
-
 ## Documentation
 
 Full documentation at [1mb-dev.github.io/pi-gateway](https://1mb-dev.github.io/pi-gateway/).
@@ -91,7 +79,6 @@ Full documentation at [1mb-dev.github.io/pi-gateway](https://1mb-dev.github.io/p
 - [Troubleshooting](docs/operations/troubleshooting.md) - Common issues and solutions
 
 ### Advanced Topics
-- [Extension Development](docs/development/extensions.md) - Creating custom extensions
 - [Security Updates](docs/operations/security-updates.md) - Security hardening and updates
 - [Technical Architecture](docs/reference/technical-blog.md) - Technical deep dive
 - [Release Notes](docs/reference/release-notes.md) - Version history
@@ -103,7 +90,6 @@ pi-gateway/
 ├── setup.sh                      # Master setup script
 ├── scripts/                      # Modular service scripts
 ├── docs/                         # Documentation
-├── extensions/                   # Optional future services
 └── tests/                       # Validation scripts
 ```
 

@@ -35,11 +35,9 @@ Task-focused documentation for working with Pi Gateway components.
 **System Architecture**
 - Component overview
 - Data flow diagrams
-- Extension system
 - Design decisions
 
 ## Related
 
 - **Hands-on setup** → [Getting Started]({{ site.baseurl }}/getting-started/)
 - **Problem solving** → [Troubleshooting]({{ site.baseurl }}/operations/troubleshooting/)
-- **Building extensions** → [Extensions]({{ site.baseurl }}/development/extensions/)

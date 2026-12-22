@@ -303,7 +303,6 @@ make setup
 
 #### Technical Documentation
 - [System Architecture]({{ site.baseurl }}/guides/architecture/) - System design
-- [Extension Development]({{ site.baseurl }}/development/extensions/) - Plugin creation
 - [Security Updates]({{ site.baseurl }}/operations/security-updates/) - Security hardening and compliance
 
 ### 🔄 **Migration & Compatibility**

@@ -664,11 +664,8 @@ sudo ufw status
 # 2. Mount filesystem as read-write:
 mount -o remount,rw /
 
-# Restore from backup
+# Reset to defaults
 cd /opt/pi-gateway
-./scripts/backup-config.sh restore latest-backup.tar.gz
-
-# Or reset to defaults
 ./setup.sh --reset-config
 ```
 

@@ -400,8 +400,6 @@ The modular architecture enables several extensions without core changes:
 
 **Automatic security updates**: Automated testing and deployment of security patches.
 
-The `extensions/` directory already contains experimental implementations for container orchestration, web dashboards, and cloud backup integration.
-
 ## Conclusion
 
 Building secure remote access infrastructure doesn't require enterprise-grade solutions or extensive security expertise. Pi Gateway demonstrates that well-designed automation with security defaults can make production-grade configurations accessible to anyone with a Raspberry Pi.

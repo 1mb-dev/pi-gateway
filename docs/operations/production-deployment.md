@@ -22,7 +22,6 @@ A guide to deploying Pi Gateway, once it can complete an install.
 - [Monitoring & Maintenance](#monitoring--maintenance)
 - [Backup & Recovery](#backup--recovery)
 - [Network Configuration](#network-configuration)
-- [Container Services](#container-services)
 - [Troubleshooting](#troubleshooting)
 
 ## Pre-Deployment Checklist
@@ -46,7 +45,6 @@ A guide to deploying Pi Gateway, once it can complete an install.
 - SSH key pair generated
 - Dynamic DNS account setup
 - Email account for notifications
-- Cloud backup storage (optional)
 
 ## Hardware Setup
 
@@ -210,38 +208,6 @@ sudo ufw allow 443/tcp    # HTTPS (if needed)
 ```bash
 # Apply system hardening
 ./scripts/system-hardening.sh
-
-# Enable automatic updates
-./scripts/auto-maintenance.sh configure
-
-# Optimize network performance
-./scripts/network-optimizer.sh optimize --profile production
-```
-
-### 2. Monitoring Setup
-
-```bash
-# Configure monitoring system
-./scripts/monitoring-system.sh setup
-
-# Start monitoring daemon
-./scripts/monitoring-system.sh monitor --daemon
-
-# Configure alerts
-./scripts/monitoring-system.sh alert --email admin@domain.com
-```
-
-### 3. Backup Configuration
-
-```bash
-# Setup automated backups
-./scripts/backup-config.sh setup
-
-# Create initial backup
-./scripts/backup-config.sh create production-initial
-
-# Schedule automatic backups
-./scripts/auto-maintenance.sh schedule
 ```
 
 ## Network Configuration
@@ -277,63 +243,6 @@ Configure your router to forward these ports to your Pi:
 ```bash
 # Configure local DNS resolution
 echo "192.168.1.100 pi-gateway.local" | sudo tee -a /etc/hosts
-
-# Setup Pi-hole (optional)
-./scripts/container-support.sh install docker
-./scripts/container-manager.sh start pihole
-```
-
-## Container Services
-
-### 1. Docker Setup
-
-```bash
-# Install container runtime
-./scripts/container-support.sh install docker
-
-# Verify installation
-docker --version
-docker-compose --version
-
-# Start Portainer for web management
-docker ps | grep portainer
-```
-
-### 2. Common Services
-
-```bash
-# Home Assistant
-cd containers/homeassistant
-docker-compose up -d
-
-# Monitoring Stack (Grafana + InfluxDB)
-cd containers/monitoring
-docker-compose up -d
-
-# Node-RED
-cd containers/nodered
-docker-compose up -d
-
-# Pi-hole DNS
-cd containers/pihole
-docker-compose up -d
-```
-
-### 3. Service Management
-
-```bash
-# List available services
-./scripts/container-manager.sh list
-
-# Start/stop services
-./scripts/container-manager.sh start homeassistant
-./scripts/container-manager.sh stop pihole
-
-# View logs
-./scripts/container-manager.sh logs grafana
-
-# Check status
-./scripts/container-manager.sh status nodered
 ```
 
 ## Monitoring & Maintenance
@@ -341,80 +250,21 @@ docker-compose up -d
 ### 1. System Monitoring
 
 ```bash
-# Real-time system monitoring
-./scripts/monitoring-system.sh status
-
-# Generate performance report
-./scripts/monitoring-system.sh report
-
 # Check service health
 ./scripts/service-status.sh
 ```
 
-### 2. Automated Maintenance
-
-```bash
-# Configure maintenance schedule
-./scripts/auto-maintenance.sh configure
-
-# Manual maintenance run
-./scripts/auto-maintenance.sh run
-
-# Check maintenance logs
-tail -f /var/log/pi-gateway/auto-maintenance.log
-```
-
-### 3. Performance Optimization
-
-```bash
-# Network optimization
-./scripts/network-optimizer.sh optimize
-
-# System performance tuning
-./scripts/auto-maintenance.sh optimize
-
-# Monitor resource usage
-./scripts/monitoring-system.sh metrics
-```
-
 ## Backup & Recovery
 
-### 1. Configuration Backup
-
-```bash
-# Create full system backup
-./scripts/backup-config.sh create full-backup
-
-# List available backups
-./scripts/backup-config.sh list
-
-# Restore from backup
-./scripts/backup-config.sh restore backup-name
-```
-
-### 2. Container Data Backup
-
-```bash
-# Backup container volumes
-./scripts/auto-maintenance.sh backup
-
-# Schedule regular backups
-crontab -e
-# Add: 0 2 * * * /home/pi/pi-gateway/scripts/auto-maintenance.sh backup
-```
-
-### 3. Disaster Recovery
+### 1. Disaster Recovery
 
 ```bash
 # Emergency restoration procedure
 # 1. Fresh Pi OS installation
 # 2. Clone Pi Gateway repository
-# 3. Restore from backup
 
 git clone https://github.com/1mb-dev/pi-gateway.git
 cd pi-gateway
-./scripts/backup-config.sh restore emergency-backup
-./scripts/auto-maintenance.sh verify
 ```
 
 ## Security Best Practices
@@ -422,9 +272,6 @@ cd pi-gateway
 ### 1. Regular Security Updates
 
 ```bash
-# Enable automatic security updates
-./scripts/auto-maintenance.sh configure --security-updates
-
 # Manual security update
 sudo apt update && sudo apt upgrade -y
 
@@ -437,9 +284,6 @@ git pull && make update
 ```bash
 # Review access logs
 sudo journalctl -u ssh -f
-
-# Monitor failed login attempts
-./scripts/monitoring-system.sh security
 ```
 
 ### 3. Certificate Management
@@ -450,9 +294,6 @@ ssh-keygen -t ed25519 -f ~/.ssh/pi-gateway-new
 
 # Update WireGuard keys
 ./scripts/vpn-setup.sh regenerate-keys
-
-# Backup security keys
-./scripts/backup-config.sh create security-keys --include-keys
 ```
 
 ## Performance Tuning
@@ -463,24 +304,8 @@ ssh-keygen -t ed25519 -f ~/.ssh/pi-gateway-new
 # CPU and memory optimization
 echo 'vm.swappiness=10' | sudo tee -a /etc/sysctl.conf
 
-# Network performance
-./scripts/network-optimizer.sh optimize --profile high-performance
-
 # Storage optimization
 sudo tune2fs -o journal_data_writeback /dev/mmcblk0p2
-```
-
-### 2. Container Optimization
-
-```bash
-# Resource limits
-docker update --memory="512m" --cpus="0.5" container-name
-
-# Image optimization
-docker system prune -a
-
-# Performance monitoring
-./scripts/monitoring-system.sh containers
 ```
 
 ## Troubleshooting
@@ -511,18 +336,6 @@ sudo systemctl restart wg-quick@wg0
 ./scripts/vpn-client-manager.sh list
 ```
 
-**Container Issues:**
-```bash
-# Check Docker service
-sudo systemctl status docker
-
-# View container logs
-docker logs container-name
-
-# Restart failed containers
-docker restart container-name
-```
-
 ### 2. Log Analysis
 
 ```bash
@@ -531,9 +344,6 @@ sudo journalctl -f
 
 # Pi Gateway logs
 tail -f /var/log/pi-gateway/*.log
-
-# Application logs
-./scripts/monitoring-system.sh logs
 ```
 
 ### 3. Emergency Procedures
@@ -543,8 +353,6 @@ tail -f /var/log/pi-gateway/*.log
 # Boot from recovery media
 # Mount SD card
 # Fix configuration files
-# Restore from backup
-./scripts/backup-config.sh restore emergency
 ```
 
 **Network Recovery:**
@@ -578,17 +386,12 @@ sudo ufw --force reset
 - [ ] Security hardening applied
 - [ ] SSH keys rotated
 - [ ] System updates current
-- [ ] Monitoring alerts configured
 - [ ] Audit logging enabled
 
 ### Performance Validation
 
-- [ ] Network optimization applied
 - [ ] System performance tuned
-- [ ] Container resources allocated
-- [ ] Monitoring thresholds set
 - [ ] Backup schedule verified
-- [ ] Maintenance automation enabled
 
 ### Documentation
 
