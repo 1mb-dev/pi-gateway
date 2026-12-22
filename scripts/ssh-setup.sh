@@ -1,497 +1,356 @@
 #!/bin/bash
 #
-# Pi Gateway - SSH Hardening & Configuration
-# Secure SSH setup with key-based authentication and security hardening
+# Pi Gateway - SSH Setup
+#
+# Setup adds port 2222 beside port 22 and leaves password login as it is, so that nothing it does
+# can shut the owner out. --finalize ends password login and port 22, once a key login works.
 #
 
 set -euo pipefail
 
-# Colors for output
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/common.sh"
 
+FINALIZE=false
+NEW_KEYS=""
+LOGIN_USER=""
+LOGIN_HOME=""
+WORK_DIR=""
 
+show_help() {
+    cat <<HELP
+Usage: sudo $(basename "$0") [options]
 
-
-
-
-
-# Configuration
-readonly SCRIPT_NAME="$(basename "$0")"
-readonly TIMESTAMP="$(date '+%Y-%m-%d %H:%M:%S')"
-readonly LOG_FILE="/tmp/pi-gateway-ssh-setup.log"
-readonly CONFIG_BACKUP_DIR="/etc/pi-gateway/backups/ssh-$(date +%Y%m%d_%H%M%S)"
-readonly SSH_CONFIG="/etc/ssh/sshd_config"
-readonly SSH_USER_CONFIG="/home/pi/.ssh/config"
-readonly DEFAULT_SSH_PORT=2222
-readonly SSH_KEY_TYPE="ed25519"
-readonly SSH_KEY_BITS=4096
-
-# Dry-run support
-DRY_RUN="${DRY_RUN:-false}"
-VERBOSE_DRY_RUN="${VERBOSE_DRY_RUN:-false}"
-
-# Load mock functions for testing if available
-if [[ -f "tests/mocks/common.sh" ]]; then
-    # shellcheck source=tests/mocks/common.sh
-    source "tests/mocks/common.sh"
-fi
-
-if [[ -f "tests/mocks/system.sh" ]]; then
-    # shellcheck source=tests/mocks/system.sh
-    source "tests/mocks/system.sh"
-fi
-
-# Logging functions
-log() {
-    local level="$1"
-    shift
-    echo -e "$(date '+%Y-%m-%d %H:%M:%S') - $level: $*" | tee -a "$LOG_FILE"
+  --ssh-key-file FILE   Let the public keys in FILE log in
+  --ssh-key 'KEY'       The same, for one key given as text
+  --finalize            End password login and port 22. Needs a key login open on port $DEFAULT_SSH_PORT
+  -d, --dry-run         Print the changes, make none
+HELP
 }
 
-success() {
-    echo -e "  $1"
-    log "SUCCESS" "$1"
-}
-
-error() {
-    echo -e "  $1"
-    log "ERROR" "$1"
-}
-
-warning() {
-    echo -e "  $1"
-    log "WARN" "$1"
-}
-
-info() {
-    echo -e "  $1"
-    log "INFO" "$1"
-}
-
-debug() {
-    if [[ "${VERBOSE_DRY_RUN:-false}" == "true" ]]; then
-        echo -e "  $1"
-        log "DEBUG" "$1"
-    fi
-}
-
-print_header() {
-    echo "================================================"
-    echo "       Pi Gateway - SSH Hardening Setup       "
-    echo "================================================"
-    echo
-}
-
-print_section() {
-    echo
-    echo "--- $1 ---"
-}
-
-# Execute command with dry-run support
-execute_command() {
-    local cmd="$1"
-    local description="${2:-}"
-
-    if [[ "$DRY_RUN" == "true" ]]; then
-        if [[ -n "$description" ]]; then
-            echo -e "  [DRY-RUN] $description"
-        fi
-        echo -e "  [DRY-RUN] $cmd"
-        debug "Command would execute: $cmd"
-        return 0
-    else
-        if [[ -n "$description" ]]; then
-            debug "$description"
-        fi
-        eval "$cmd"
-    fi
-}
-
-# Initialize dry-run environment
-init_dry_run_environment() {
-    if [[ "$DRY_RUN" == "true" ]]; then
-        echo "Pi Gateway Dry-Run Mode Enabled"
-        echo "   → No actual system changes will be made"
-        echo "   → All SSH configuration will be simulated"
-        echo "   → Log file: $LOG_FILE"
-        echo
-
-        # Initialize mock environment if available (from external mock files)
-        if declare -f mock_init_dry_run_environment >/dev/null 2>&1; then
-            mock_init_dry_run_environment
-        fi
-    fi
-}
-
-# Check if running as root
-check_sudo() {
-    if [[ "$DRY_RUN" == "true" ]]; then
-        success "Running in dry-run mode (sudo check skipped)"
-        return 0
-    fi
-
-    if [[ $EUID -ne 0 ]]; then
-        error "This script must be run with sudo privileges"
-        error "Usage: sudo $0"
-        exit 1
-    fi
-
-    success "Running with administrative privileges"
-}
-
-# Backup existing SSH configuration
-backup_ssh_config() {
-    print_section "Configuration Backup"
-
-    execute_command "mkdir -p '$CONFIG_BACKUP_DIR'" "Create backup directory"
-
-    if [[ -f "$SSH_CONFIG" ]]; then
-        execute_command "cp '$SSH_CONFIG' '$CONFIG_BACKUP_DIR/sshd_config.backup'" "Backup SSH daemon config"
-        success "SSH daemon configuration backed up"
-    else
-        warning "SSH daemon config not found (fresh installation)"
-    fi
-
-    if [[ -f "$SSH_USER_CONFIG" ]]; then
-        execute_command "cp '$SSH_USER_CONFIG' '$CONFIG_BACKUP_DIR/ssh_config.backup'" "Backup SSH client config"
-        success "SSH client configuration backed up"
-    fi
-
-    success "Configuration backup completed: $CONFIG_BACKUP_DIR"
-}
-
-# Generate SSH host keys with strong algorithms
-generate_host_keys() {
-    print_section "SSH Host Key Generation"
-
-    local key_types=("rsa" "ed25519" "ecdsa")
-    local ssh_dir="/etc/ssh"
-
-    for key_type in "${key_types[@]}"; do
-        local key_file="$ssh_dir/ssh_host_${key_type}_key"
-
-        if [[ "$key_type" == "rsa" ]]; then
-            execute_command "ssh-keygen -t rsa -b 4096 -f '$key_file' -N '' -C 'Pi Gateway SSH Host Key (RSA)'" "Generate RSA host key"
-        elif [[ "$key_type" == "ed25519" ]]; then
-            execute_command "ssh-keygen -t ed25519 -f '$key_file' -N '' -C 'Pi Gateway SSH Host Key (Ed25519)'" "Generate Ed25519 host key"
-        elif [[ "$key_type" == "ecdsa" ]]; then
-            execute_command "ssh-keygen -t ecdsa -b 521 -f '$key_file' -N '' -C 'Pi Gateway SSH Host Key (ECDSA)'" "Generate ECDSA host key"
-        fi
-
-        # Set proper permissions
-        execute_command "chmod 600 '$key_file'" "Set private key permissions"
-        execute_command "chmod 644 '${key_file}.pub'" "Set public key permissions"
-
-        success "Generated $key_type host key"
+parse_arguments() {
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --ssh-key-file)
+                [[ -r "${2:-}" ]] || die "Cannot read the key file '${2:-}'"
+                NEW_KEYS="$(read_public_keys <"$2")" || exit 1
+                shift
+                ;;
+            --ssh-key)
+                NEW_KEYS="$(read_public_keys <<<"${2:-}")" || exit 1
+                shift
+                ;;
+            --finalize) FINALIZE=true ;;
+            -d | --dry-run) DRY_RUN=true ;;
+            -h | --help) show_help; exit 0 ;;
+            *) die "Unknown option: $1" ;;
+        esac
+        shift
     done
-
-    success "All SSH host keys generated successfully"
 }
 
-# Generate SSH key pair for pi user
-generate_user_keys() {
-    print_section "User SSH Key Generation"
+# --- keys -------------------------------------------------------------------------------------
 
-    local pi_ssh_dir="/home/pi/.ssh"
-    local key_file="$pi_ssh_dir/id_$SSH_KEY_TYPE"
-
-    execute_command "mkdir -p '$pi_ssh_dir'" "Create SSH directory for pi user"
-    execute_command "chown pi:pi '$pi_ssh_dir'" "Set SSH directory ownership"
-    execute_command "chmod 700 '$pi_ssh_dir'" "Set SSH directory permissions"
-
-    if [[ ! -f "$key_file" ]] || [[ "$DRY_RUN" == "true" ]]; then
-        if [[ "$SSH_KEY_TYPE" == "ed25519" ]]; then
-            execute_command "ssh-keygen -t ed25519 -f '$key_file' -N '' -C 'pi@pi-gateway'" "Generate Ed25519 user key"
-        else
-            execute_command "ssh-keygen -t rsa -b $SSH_KEY_BITS -f '$key_file' -N '' -C 'pi@pi-gateway'" "Generate RSA user key"
-        fi
-
-        execute_command "chown pi:pi '$key_file' '${key_file}.pub'" "Set user key ownership"
-        execute_command "chmod 600 '$key_file'" "Set private key permissions"
-        execute_command "chmod 644 '${key_file}.pub'" "Set public key permissions"
-
-        success "Generated SSH key pair for pi user"
-
-        # Add public key to authorized_keys
-        local authorized_keys="$pi_ssh_dir/authorized_keys"
-        execute_command "cp '${key_file}.pub' '$authorized_keys'" "Add key to authorized_keys"
-        execute_command "chown pi:pi '$authorized_keys'" "Set authorized_keys ownership"
-        execute_command "chmod 600 '$authorized_keys'" "Set authorized_keys permissions"
-
-        success "Public key added to authorized_keys"
+# As the account itself: root would follow a link the account put there.
+as_user() {
+    if [[ "$(id -un)" == "$LOGIN_USER" ]]; then
+        "$@"
     else
-        info "SSH key pair already exists for pi user"
+        runuser -u "$LOGIN_USER" -- "$@"
     fi
 }
 
-# Configure SSH daemon with security hardening
-configure_sshd() {
-    print_section "SSH Daemon Configuration"
+read_authorized_keys() {
+    as_user cat "$LOGIN_HOME/.ssh/authorized_keys" "$LOGIN_HOME/.ssh/authorized_keys2" 2>/dev/null || true
+}
 
-    local temp_config="/tmp/sshd_config.tmp"
+fingerprint() { # one key line
+    ssh-keygen -l -f - <<<"$1" 2>/dev/null | awk '{ print $2 }'
+}
 
-    # Create hardened SSH configuration
-    execute_command "cat > '$temp_config' << 'EOF'
-# Pi Gateway SSH Configuration - Security Hardened
-# Generated on $(date)
+# Fingerprints of keys with no options in front. A forced command or a source restriction can
+# make a key log in without giving a shell.
+plain_fingerprints() {
+    local line
+    read_authorized_keys | grep -E '^(ssh-|ecdsa-|sk-)' | while IFS= read -r line; do fingerprint "$line"; done
+}
 
-# Network and Protocol Settings
+add_keys() {
+    local line blob present
+    [[ -n "$NEW_KEYS" ]] || return 0
+
+    present="$(read_authorized_keys)"
+    while IFS= read -r line; do
+        blob="$(awk '{ print $2 }' <<<"$line")"
+        if grep -qF -- "$blob" <<<"$present"; then
+            info "The key $(fingerprint "$line") is already there"
+        elif is_dry_run; then
+            echo "[DRY-RUN] add the key $(fingerprint "$line") for $LOGIN_USER"
+        else
+            # shellcheck disable=SC2016  # expanded by the inner shell
+            as_user env KEY="$line" bash -c '
+                umask 077
+                cd "$1" && mkdir -p .ssh && chmod 700 .ssh && touch .ssh/authorized_keys && chmod 600 .ssh/authorized_keys || exit 1
+                # A last line without a newline would swallow the new key.
+                [[ -z "$(tail -c 1 .ssh/authorized_keys)" ]] || echo >>.ssh/authorized_keys
+                printf "%s\n" "$KEY" >>.ssh/authorized_keys
+            ' _ "$LOGIN_HOME" || die "Cannot write the authorized keys of $LOGIN_USER"
+            success "The key $(fingerprint "$line") can log in as $LOGIN_USER"
+        fi
+    done <<<"$NEW_KEYS"
+}
+
+# Earlier versions made a login key on the gateway and printed its private half.
+check_no_local_keys() {
+    local file line print private="" found=false
+    for file in "$LOGIN_HOME"/.ssh/*; do
+        if [[ -f "$file" ]] && as_user grep -q 'PRIVATE KEY' "$file" 2>/dev/null; then
+            private+="$(as_user ssh-keygen -l -f "$file" 2>/dev/null | awk '{ print $2 }') "
+        fi
+    done
+    while IFS= read -r line; do
+        print="$(fingerprint "$line")"
+        [[ -n "$print" ]] || continue
+        if [[ " $private" == *" $print "* || "$line" == *" pi@pi-gateway" ]]; then
+            error "The key $print was made on this machine and can log in. Remove its line from $LOGIN_HOME/.ssh/authorized_keys"
+            found=true
+        fi
+    done < <(read_authorized_keys)
+    [[ "$found" == "false" ]]
+}
+
+# --- sshd configuration -----------------------------------------------------------------------
+
+# AllowUsers keeps the accounts an earlier run put there: a second administrator running setup
+# must not shut out the first.
+print_dropin() { # open|final
+    local users
+    users="$({ [[ ! -f "$SSH_DROPIN" ]] || sed -n 's/^AllowUsers //p' "$SSH_DROPIN"; echo "$LOGIN_USER"; } | tr ' ' '\n' | sort -u | xargs)"
+    echo "# Written by Pi Gateway. sshd uses the first value it finds, and reads this directory first."
+    if [[ "$1" == "open" ]]; then
+        echo "# Not finalized: run scripts/ssh-setup.sh --finalize to end password login and port 22."
+        echo "Port 22"
+    fi
+    cat <<CONF
 Port $DEFAULT_SSH_PORT
-Protocol 2
-AddressFamily any
-ListenAddress 0.0.0.0
-
-# Host Key Settings
-HostKey /etc/ssh/ssh_host_rsa_key
-HostKey /etc/ssh/ssh_host_ed25519_key
-HostKey /etc/ssh/ssh_host_ecdsa_key
-
-# Key Exchange and Cipher Settings
-KexAlgorithms curve25519-sha256@libssh.org,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512,diffie-hellman-group14-sha256
-Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes128-gcm@openssh.com,aes256-ctr,aes192-ctr,aes128-ctr
-MACs hmac-sha2-256-etm@openssh.com,hmac-sha2-512-etm@openssh.com,hmac-sha2-256,hmac-sha2-512
-
-# Authentication Settings
-LoginGraceTime 30
+AllowUsers $users
 PermitRootLogin no
-StrictModes yes
-MaxAuthTries 3
-MaxSessions 2
-PubkeyAuthentication yes
-AuthorizedKeysFile .ssh/authorized_keys
-PasswordAuthentication no
-PermitEmptyPasswords no
-ChallengeResponseAuthentication no
-UsePAM yes
-
-# Connection Settings
-ClientAliveInterval 300
-ClientAliveCountMax 2
-TCPKeepAlive no
-Compression no
-
-# Forwarding and Tunneling
+KbdInteractiveAuthentication no
+LoginGraceTime 30
 AllowAgentForwarding no
 AllowTcpForwarding no
-GatewayPorts no
 X11Forwarding no
-X11DisplayOffset 10
-X11UseLocalhost yes
-PermitTTY yes
-
-# User and Access Control
-AllowUsers pi
-DenyUsers root
-MaxStartups 2:30:5
-
-# Logging
-SyslogFacility AUTH
-LogLevel VERBOSE
-
-# Banner and Messages
-Banner /etc/ssh/ssh_banner
-PrintMotd no
-PrintLastLog yes
-
-# Subsystems
-Subsystem sftp internal-sftp
-EOF" "Create hardened SSH configuration"
-
-    # Install the new configuration
-    execute_command "mv '$temp_config' '$SSH_CONFIG'" "Install SSH daemon configuration"
-    execute_command "chmod 644 '$SSH_CONFIG'" "Set SSH config permissions"
-
-    success "SSH daemon configured with security hardening"
+ClientAliveInterval 300
+ClientAliveCountMax 2
+CONF
+    if [[ "$1" == "final" ]]; then
+        printf '%s\n' "PasswordAuthentication no" "AuthenticationMethods publickey"
+    fi
 }
 
-# Create SSH banner
-create_ssh_banner() {
-    print_section "SSH Banner Setup"
-
-    local banner_file="/etc/ssh/ssh_banner"
-
-    execute_command "cat > '$banner_file' << 'EOF'
-┌─────────────────────────────────────────────────────────────┐
-│                     Pi Gateway Access                       │
-│                                                             │
-│  This system is for authorized users only               │
-│  All connections are monitored and logged               │
-│  WARNING: Unauthorized access is prohibited                      │
-│                                                             │
-│  Pi Gateway - Secure Homelab Bootstrap                     │
-└─────────────────────────────────────────────────────────────┘
-EOF" "Create SSH login banner"
-
-    execute_command "chmod 644 '$banner_file'" "Set banner file permissions"
-    success "SSH banner created"
+# Runs a command that sees the candidate installed, while everyone else sees the live files.
+with_candidate() {
+    # shellcheck disable=SC2016  # expanded by the inner shell
+    unshare -m bash -c 'mount --bind "$1" /etc/ssh/sshd_config.d || exit 1; shift; "$@"' _ "$WORK_DIR/sshd_config.d" "$@"
 }
 
-# Configure SSH client settings
-configure_ssh_client() {
-    print_section "SSH Client Configuration"
-
-    local client_config="/home/pi/.ssh/config"
-
-    execute_command "cat > '$client_config' << 'EOF'
-# Pi Gateway SSH Client Configuration
-# Generated on $(date)
-
-# Global settings
-Host *
-    Protocol 2
-    ForwardAgent no
-    ForwardX11 no
-    HashKnownHosts yes
-    CheckHostIP yes
-    AddressFamily any
-    ConnectTimeout 30
-    ServerAliveInterval 60
-    ServerAliveCountMax 3
-
-    # Preferred authentication methods
-    PreferredAuthentications publickey,keyboard-interactive,password
-
-    # Key algorithms
-    PubkeyAcceptedKeyTypes ssh-ed25519,rsa-sha2-512,rsa-sha2-256,ssh-rsa
-
-    # Host key algorithms
-    HostKeyAlgorithms ssh-ed25519,ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,rsa-sha2-512,rsa-sha2-256,ssh-rsa
-
-# Pi Gateway host entry
-Host pi-gateway
-    HostName localhost
-    Port $DEFAULT_SSH_PORT
-    User pi
-    IdentityFile ~/.ssh/id_$SSH_KEY_TYPE
-    StrictHostKeyChecking ask
-EOF" "Create SSH client configuration"
-
-    execute_command "chown pi:pi '$client_config'" "Set client config ownership"
-    execute_command "chmod 644 '$client_config'" "Set client config permissions"
-
-    success "SSH client configured"
+count_match_blocks() { # extra sshd arguments
+    with_candidate sshd -T -ddd "$@" \
+        -C "user=$LOGIN_USER,host=gateway.invalid,addr=192.0.2.1,laddr=192.0.2.2,lport=$DEFAULT_SSH_PORT" 2>&1 |
+        grep -c 'checking match for' || true
 }
 
-# Test SSH configuration
-test_ssh_config() {
-    print_section "SSH Configuration Validation"
+# A Match block can turn passwords back on for some connections, and sshd -T answers for one
+# connection at a time. The control shows that this sshd reports Match blocks at all.
+check_no_match_blocks() {
+    printf 'Match User nobody\n    X11Forwarding no\n' >"$WORK_DIR/control"
+    if [[ "$(count_match_blocks -f "$WORK_DIR/control")" -lt 1 ]]; then
+        error "Cannot tell whether this sshd has Match blocks"
+        return 1
+    fi
+    if [[ "$(count_match_blocks)" -ne 0 ]]; then
+        error "The sshd configuration has a Match block, which can override these settings. Remove it, then run this again"
+        return 1
+    fi
+}
 
-    # Test SSH daemon configuration
-    if command -v sshd >/dev/null 2>&1; then
-        execute_command "sshd -t" "Test SSH daemon configuration"
-        success "SSH daemon configuration is valid"
-    else
-        warning "SSH daemon not available for testing"
+check_candidate() { # open|final
+    local settings wanted
+    local -a required=("port $DEFAULT_SSH_PORT" "permitrootlogin no" "kbdinteractiveauthentication no"
+        "pubkeyauthentication yes" "allowusers $LOGIN_USER")
+
+    # sshd says what is wrong, and with which file.
+    with_candidate sshd -t || return 1
+    if ! with_candidate sshd -T -ddd 2>&1 | grep -F "$SSH_DROPIN" >/dev/null; then
+        error "/etc/ssh/sshd_config does not read $(dirname "$SSH_DROPIN"). Put this line at its top: Include /etc/ssh/sshd_config.d/*.conf"
+        return 1
+    fi
+    if [[ "$1" == "final" ]]; then
+        check_no_match_blocks || return 1
+        required+=("passwordauthentication no" "authenticationmethods publickey")
     fi
 
-    # Check SSH service status
-    if command -v systemctl >/dev/null 2>&1; then
-        if [[ "$DRY_RUN" == "true" ]]; then
-            success "SSH service status check skipped in dry-run mode"
-        else
-            if systemctl is-active ssh >/dev/null 2>&1; then
-                success "SSH service is running"
-            else
-                warning "SSH service is not running - will be started after configuration"
-            fi
+    settings="$(with_candidate sshd -T -C "user=$LOGIN_USER,host=gateway.invalid,addr=192.0.2.1,laddr=192.0.2.2,lport=$DEFAULT_SSH_PORT")" || return 1
+    for wanted in "${required[@]}"; do
+        if ! grep -qx "$wanted" <<<"$settings"; then
+            error "Another sshd configuration file overrides '$wanted'. Look in /etc/ssh/sshd_config and /etc/ssh/sshd_config.d"
+            return 1
         fi
+    done
+    if ! grep -E '^authorizedkeysfile .*\.ssh/authorized_keys( |$)' <<<"$settings" >/dev/null; then
+        error "sshd does not read .ssh/authorized_keys. Look for AuthorizedKeysFile in the sshd configuration"
+        return 1
+    fi
+    if grep -E '^(denyusers|denygroups|allowgroups) ' <<<"$settings"; then
+        error "The sshd configuration limits who may log in with the lines above. Remove them, then run this again"
+        return 1
+    fi
+    if [[ "$1" == "final" ]] && grep -E '^listenaddress ' <<<"$settings" | grep -vE ":$DEFAULT_SSH_PORT\$"; then
+        error "The sshd configuration listens on the other addresses above. Remove their Port or ListenAddress lines, then run this again"
+        return 1
     fi
 }
 
-# Restart SSH service
-restart_ssh_service() {
-    print_section "SSH Service Management"
+# What sshd is told to listen on, compared with what it has. A port another program holds, or a
+# reload that failed, shows up only here.
+wait_for_sshd() {
+    local wanted listening i
+    wanted="$(sshd_settings "$LOGIN_USER" | awk '/^listenaddress / { print $2 }' | sort)"
+    for ((i = 0; i < 20; i++)); do
+        listening="$(ss -Hltnp | awk '/"sshd"/ { print $4 }' | sort)"
+        if [[ -n "$wanted" && "$listening" == "$wanted" ]]; then
+            return 0
+        fi
+        sleep 0.5
+    done
+    error "sshd should listen on: $(xargs <<<"$wanted"). It listens on: $(xargs <<<"$listening")"
+    return 1
+}
 
-    if [[ "$DRY_RUN" == "true" ]]; then
-        success "SSH service restart skipped in dry-run mode"
+install_dropin() { # open|final
+    local previous="$WORK_DIR/previous"
+
+    if is_dry_run; then
+        print_dropin "$1" | write_file "$SSH_DROPIN" 644
+        run systemctl reload ssh
         return 0
     fi
 
-    # Restart SSH service
-    execute_command "systemctl restart ssh" "Restart SSH service"
-    success "SSH service restarted"
+    mkdir "$WORK_DIR/sshd_config.d"
+    cp -a /etc/ssh/sshd_config.d/. "$WORK_DIR/sshd_config.d/"
+    print_dropin "$1" >"$WORK_DIR/sshd_config.d/$(basename "$SSH_DROPIN")"
+    chmod 644 "$WORK_DIR/sshd_config.d/$(basename "$SSH_DROPIN")"
+    check_candidate "$1" || return 1
 
-    # Enable SSH service
-    execute_command "systemctl enable ssh" "Enable SSH service on boot"
-    success "SSH service enabled for automatic startup"
-
-    # Verify service is running
-    sleep 2
-    if systemctl is-active ssh >/dev/null 2>&1; then
-        success "SSH service is running successfully"
+    if [[ -f "$SSH_DROPIN" ]]; then
+        cp -p "$SSH_DROPIN" "$previous"
+    fi
+    if print_dropin "$1" | write_file "$SSH_DROPIN" 644 && systemctl reload-or-restart ssh && wait_for_sshd; then
+        return 0
+    fi
+    error "sshd did not take the new settings. Putting the previous ones back"
+    if [[ -f "$previous" ]]; then
+        write_file "$SSH_DROPIN" 644 <"$previous"
     else
-        error "SSH service failed to start"
-        error "Check logs: journalctl -u ssh"
-        exit 1
+        rm -f "$SSH_DROPIN"
     fi
+    systemctl reload-or-restart ssh
+    return 1
 }
 
-# Display SSH connection information
-display_connection_info() {
-    print_section "SSH Connection Information"
+# --- finalize ---------------------------------------------------------------------------------
 
-    echo
-    echo "SSH Setup Complete!"
-    echo
-    echo "Connection Details:"
-    echo -e "  Port: $DEFAULT_SSH_PORT"
-    echo -e "  User: pi"
-    echo -e "  Authentication: Key-based only"
-    echo -e "  Private Key: /home/pi/.ssh/id_$SSH_KEY_TYPE"
-    echo
-    echo "Connection Commands:"
-    echo -e "  Local: ssh -p $DEFAULT_SSH_PORT pi@localhost"
-    echo -e "  Remote: ssh -p $DEFAULT_SSH_PORT pi@<your-pi-ip>"
-    echo
-    echo "WARNING: Important Security Notes:"
-    echo -e "  • Password authentication is disabled"
-    echo -e "  • Root login is disabled"
-    echo -e "  • SSH is running on port $DEFAULT_SSH_PORT (not 22)"
-    echo -e "  • Copy your private key to client machines for access"
-    echo -e "  • Update your router/firewall to allow port $DEFAULT_SSH_PORT"
-    echo
+plain_address() { # [address%zone] as ss and the journal write it
+    local address="${1#\[}"
+    address="${address%\]}"
+    echo "${address%%%*}"
+}
 
-    if [[ "$DRY_RUN" == "false" ]]; then
-        echo "Private Key (copy to your client):"
-        echo "========================================"
-        if [[ -f "/home/pi/.ssh/id_$SSH_KEY_TYPE" ]]; then
-            cat "/home/pi/.ssh/id_$SSH_KEY_TYPE"
+# Shows that a key from another machine logs in on 2222 right now. A connection alone is not a
+# login, so the sshd process that holds it must have written "Accepted publickey" for the same
+# address and port, with a key that is still authorized. Remote text never starts a journal
+# message, and only root's sshd-session can write under these fields.
+has_key_login() {
+    local authorized own peer process address port pid entry fields
+    authorized="$(plain_fingerprints)"
+    own="$(ip -o addr show | awk '{ sub(/\/.*/, "", $4); print $4 }')"
+    journalctl --sync
+
+    while read -r _ _ _ peer process; do
+        address="$(plain_address "${peer%:*}")"
+        port="${peer##*:}"
+        if [[ "$address" == 127.* ]] || grep -qxF -- "$address" <<<"$own"; then
+            continue
         fi
-        echo "========================================"
-        echo
+        # shellcheck disable=SC2013  # words are what this wants
+        for pid in $(grep -oE 'pid=[0-9]+' <<<"$process" | cut -d= -f2); do
+            entry="$(journalctl -b -o cat _SYSTEMD_UNIT=ssh.service SYSLOG_IDENTIFIER=sshd-session _UID=0 "_PID=$pid" |
+                awk -v start="Accepted publickey for $LOGIN_USER from " 'index($0, start) == 1 { last = substr($0, length(start) + 1) } END { print last }')"
+            # ADDRESS port PORT ssh2: TYPE FINGERPRINT
+            read -ra fields <<<"$entry"
+            if [[ ${#fields[@]} -eq 6 && "$(plain_address "${fields[0]}")" == "$address" && "${fields[2]}" == "$port" ]] &&
+                grep -qxF -- "${fields[5]}" <<<"$authorized"; then
+                return 0
+            fi
+        done
+    done < <(ss -Htnp state established "( sport = :$DEFAULT_SSH_PORT )")
+    return 1
+}
+
+finalize() {
+    print_section "Finalize SSH"
+
+    # A finalized file with a daemon or firewall that did not follow is an interrupted run. Only
+    # the login test is skipped for it: passwords may already be off.
+    if ! has_final_dropin && ! is_dry_run && ! has_key_login; then
+        die "There is no key login on port $DEFAULT_SSH_PORT from another machine. Open one, leave it open, and run this again: ssh -p $DEFAULT_SSH_PORT $LOGIN_USER@<this machine>"
+    fi
+    check_no_local_keys || exit 1
+    install_dropin final || die "SSH is not finalized"
+    if command -v ufw >/dev/null; then
+        set_ssh_rules final || die "sshd is finalized, its firewall rules are not. Run this again"
+    fi
+    if is_dry_run; then
+        return 0
+    fi
+    is_ssh_final "$LOGIN_USER" || die "SSH is not finalized"
+
+    success "SSH is finalized: port $DEFAULT_SSH_PORT, keys only, open to every address that can reach this machine"
+    info "These keys can log in as $LOGIN_USER:"
+    plain_fingerprints
+}
+
+setup_ssh() {
+    print_section "SSH"
+
+    run ssh-keygen -A
+    add_keys
+    run systemctl enable --quiet ssh
+    if has_final_dropin; then
+        install_dropin final || die "SSH setup failed"
+        success "SSH stays finalized: port $DEFAULT_SSH_PORT, keys only"
+    else
+        install_dropin open || die "SSH setup failed"
+        success "SSH listens on ports 22 and $DEFAULT_SSH_PORT"
+    fi
+}
+
+main() {
+    parse_arguments "$@"
+    check_root || exit 1
+    LOGIN_USER="$(get_login_user)" || exit 1
+    LOGIN_HOME="$(getent passwd "$LOGIN_USER" | cut -d: -f6)"
+    init_logging
+    if ! is_dry_run; then
+        WORK_DIR="$(mktemp -d /run/pi-gateway-ssh.XXXXXX)"
+        trap 'rm -rf "$WORK_DIR"' EXIT
     fi
 
-    success "SSH hardening setup completed successfully!"
+    if [[ "$FINALIZE" == "true" ]]; then
+        finalize
+    else
+        setup_ssh
+    fi
 }
 
-# Main execution
-main() {
-    print_header
-
-    log "INFO" "Starting Pi Gateway SSH setup"
-
-    # Initialize dry-run environment
-    init_dry_run_environment
-
-    # Pre-setup checks
-    check_sudo
-
-    # Setup process
-    backup_ssh_config
-    generate_host_keys
-    generate_user_keys
-    configure_sshd
-    create_ssh_banner
-    configure_ssh_client
-    test_ssh_config
-    restart_ssh_service
-
-    # Final information
-    display_connection_info
-
-    log "INFO" "Pi Gateway SSH setup completed successfully"
-}
-
-# Script execution
-if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
-    main "$@"
-fi
+main "$@"

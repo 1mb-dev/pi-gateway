@@ -214,3 +214,75 @@ read_public_keys() {
     printf '%s' "$keys"
 }
 
+# --- SSH state and its firewall rules ---------------------------------------------------------
+
+# sshd -T needs a whole connection to answer for. The account is the only part that matters:
+# finalize refuses Match blocks, so nothing else can change the answer.
+sshd_settings() { # user
+    sshd -T -C "user=$1,host=gateway.invalid,addr=192.0.2.1,laddr=192.0.2.2,lport=$DEFAULT_SSH_PORT"
+}
+
+has_final_dropin() {
+    [[ -f "$SSH_DROPIN" ]] && grep -qx 'PasswordAuthentication no' "$SSH_DROPIN" && ! grep -qx 'Port 22' "$SSH_DROPIN"
+}
+
+# True when the running daemon has the finalized settings. The file alone does not show that:
+# sshd may not have read it yet.
+is_ssh_final() { # user
+    local settings listening
+    has_final_dropin || return 1
+    settings="$(sshd_settings "$1" 2>/dev/null)" || return 1
+    grep -qx 'passwordauthentication no' <<<"$settings" || return 1
+    grep -qx 'kbdinteractiveauthentication no' <<<"$settings" || return 1
+    listening="$(ss -Hltnp | awk '/"sshd"/ { sub(/.*:/, "", $4); print $4 }' | sort -u)"
+    [[ "$listening" == "$DEFAULT_SSH_PORT" ]]
+}
+
+readonly SSH_RULE="Pi Gateway SSH"
+
+# Networks the default interface is directly on.
+get_lan_networks() {
+    local interface
+    interface="$(get_default_interface)" || return 1
+    ip -o -4 route show dev "$interface" scope link | awk '$1 ~ /\// { print $1 }'
+    ip -o -6 route show dev "$interface" | awk '$1 ~ /\// && $0 !~ / via / { print $1 }'
+}
+
+# Before finalize 22 and 2222 are open to the LAN, afterwards 2222 to everyone. New rules go in
+# before old ones leave, so an interruption leaves too many of ours, never none.
+set_ssh_rules() { # open|final
+    local -a rules=("allow in on wg0 to any port $DEFAULT_SSH_PORT proto tcp") words
+    local networks network port rule
+
+    if [[ "$1" == "final" ]]; then
+        rules+=("limit $DEFAULT_SSH_PORT/tcp")
+    else
+        networks="$(get_lan_networks)" || return 1
+        if [[ -z "$networks" ]]; then
+            error "No local network found on the default interface"
+            return 1
+        fi
+        for network in $networks; do
+            for port in 22 "$DEFAULT_SSH_PORT"; do
+                rules+=("allow from $network to any port $port proto tcp")
+            done
+        done
+    fi
+    for rule in "${rules[@]}"; do
+        read -ra words <<<"$rule"
+        run_logged ufw "${words[@]}" comment "$SSH_RULE" || return 1
+    done
+    if is_dry_run; then
+        return 0
+    fi
+
+    while read -r rule; do
+        rule="${rule#ufw }"
+        rule="${rule% comment *}"
+        if ! printf '%s\n' "${rules[@]}" | grep -qxF -- "$rule"; then
+            read -ra words <<<"$rule"
+            run_logged ufw --force delete "${words[@]}" || return 1
+        fi
+    # The other comments are those of v1.4.0, which opened 2222 to everyone.
+    done < <(ufw show added | grep -E "comment '($SSH_RULE|SSH access on custom port|SSH rate limiting)'")
+}
