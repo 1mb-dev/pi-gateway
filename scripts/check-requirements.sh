@@ -338,7 +338,7 @@ check_network_connectivity() {
             check_fail "DNS resolution not working"
         fi
     else
-        if nslookup google.com >/dev/null 2>&1; then
+        if getent hosts google.com >/dev/null 2>&1; then
             check_pass "DNS resolution working"
         else
             check_fail "DNS resolution not working"
