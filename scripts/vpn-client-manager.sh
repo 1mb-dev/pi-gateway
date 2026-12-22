@@ -147,6 +147,10 @@ peer_keys() {
     sed -nE 's/^[[:space:]]*[Pp][Uu][Bb][Ll][Ii][Cc][Kk][Ee][Yy][[:space:]]*=[[:space:]]*([^[:space:]#]+).*/\1/p' "$SERVER_CONFIG"
 }
 
+peer_addresses() {
+    sed -nE 's/^[[:space:]]*[Aa][Ll][Ll][Oo][Ww][Ee][Dd][Ii][Pp][Ss][[:space:]]*=([^#]*).*/\1/p' "$SERVER_CONFIG" | tr -d ' \t' | tr ',' '\n'
+}
+
 remove_client() {
     local name="$1" file="$CLIENT_DIR/$1.conf" key
 
@@ -159,7 +163,8 @@ remove_client() {
         return 1
     fi
 
-    if ! peer_keys | grep -xF "$key" >/dev/null; then
+    # With no peer left at all, as after a new server file, there is only the client's file to remove.
+    if ! peer_keys | grep -xF "$key" >/dev/null && peer_addresses | grep -xF "$(value Address "$file")" >/dev/null; then
         error "No peer in $SERVER_CONFIG has the key of '$name', so nothing was removed. Its access may be under another key: remove the peer with $(value Address "$file") by hand"
         return 1
     fi
