@@ -7,30 +7,9 @@ layout: default
 
 # Manual Setup Guide
 
-> **Not working yet.** `setup.sh` stops at its first phase, before it changes anything, so Pi Gateway cannot complete an install. Reproduced on bash 5.2; not yet run on a Pi. CI does not run a real install.
+> **Not yet run on a Raspberry Pi.** CI runs the whole setup on Debian trixie, in containers. v1.4.0 cannot complete an install: use the `main` branch.
 
 Detailed step-by-step installation of Pi Gateway for users who prefer manual control.
-
-## Prerequisites
-
-Before starting, verify you have:
-- Raspberry Pi 4 or newer with fresh Raspberry Pi OS
-- 32GB+ MicroSD card
-- SSH client installed on your local machine
-- Network connection to your Pi (Ethernet recommended)
-- Administrator access to your home router
-
-## Installation Overview
-
-Steps covered in this guide:
-1. Clone repository
-2. Check system requirements
-3. Run interactive setup
-4. Verify installation
-5. Configure and customize
-6. [First Run Setup](#first-run-setup)
-7. [Post-Installation](#post-installation)
-8. [Verification](#verification)
 
 ## Prerequisites
 
@@ -44,7 +23,7 @@ Steps covered in this guide:
 
 ### Software Requirements
 
-- **Raspberry Pi OS**: Lite or Desktop version (latest)
+- **Raspberry Pi OS**: based on Debian 13 (trixie). Setup stops on other releases
 - **Network Access**: Internet connection for package downloads
 - **Router Access**: Administrative access to configure port forwarding
 - **SSH Client**: For remote access (PuTTY, Terminal, etc.)
@@ -95,10 +74,7 @@ nmap -sn 192.168.1.0/24
 
 ```bash
 # Replace with your Pi's IP address
-ssh pi@192.168.1.100
-
-# Or if using custom username
-ssh your-username@192.168.1.100
+ssh you@192.168.1.100
 ```
 
 ### 2. Basic System Update
@@ -133,160 +109,64 @@ sudo raspi-config
 # Clone the Pi Gateway repository
 git clone https://github.com/1mb-dev/pi-gateway.git
 cd pi-gateway
-
-# Make scripts executable (if needed)
-find . -name "*.sh" -type f -exec chmod +x {} \;
 ```
 
-### 2. System Requirements Check
+### 2. Run Setup
 
 ```bash
-# Check if your system meets requirements
-make check
-
-# This will verify:
-# - Hardware compatibility
-# - Required packages
-# - Network connectivity
-# - Permissions
+sudo ./setup.sh --ssh-key-file ~/id_ed25519.pub --endpoint home.example.org
 ```
 
-## First Run Setup
+| Option | Meaning |
+|--------|---------|
+| `--ssh-key-file FILE` | Let the public keys in FILE log in |
+| `--ssh-key 'KEY'` | The same, for one key given as text |
+| `--endpoint HOST` | Name or address VPN clients connect to |
+| `--non-interactive` | Install everything, ask nothing |
+| `--dry-run` | Print the changes, make none |
 
-### 1. Interactive Setup (Recommended)
+Run it with `sudo` from the account you log in with. It is safe to run again.
+
+### 3. Finalize SSH
+
+Log in with your key on port 2222, leave the session open, then on the Pi:
 
 ```bash
-# Run interactive setup
-make setup
-
-# Follow prompts for:
-# 1. Installation mode selection
-# 2. Component configuration
-# 3. Network settings
-# 4. Security preferences
+sudo ./scripts/ssh-setup.sh --finalize
 ```
 
-### 2. Non-Interactive Setup
+Until then password login stays on for the local network. See [Configure SSH Access]({{ site.baseurl }}/getting-started/example-configure-ssh/).
+
+### 4. Set Up the Router
+
+Reserve the Pi's current address (DHCP reservation), then forward:
+
+| Service | External port | To the Pi | Protocol |
+|---------|---------------|-----------|----------|
+| WireGuard | 51820 | 51820 | UDP |
+| SSH, optional, only after finalize | 2222 | 2222 | TCP |
+
+### 5. Add VPN Clients
 
 ```bash
-# For automated/scripted installation
-./setup.sh --non-interactive
-
-# With dry-run for testing
-./setup.sh --dry-run --non-interactive
+sudo ./scripts/vpn-client-manager.sh add phone
 ```
 
-### 3. Custom Component Setup
-
-```bash
-# Install only specific components
-./setup.sh --components ssh,vpn,firewall
-```
-
-## Post-Installation
-
-### 1. Router Configuration
-
-#### Port Forwarding
-
-Configure your router to forward these ports to your Pi:
-
-- **SSH**: External port → Pi IP:2222
-- **VPN**: External port → Pi IP:51820
-
-Example router configuration:
-```
-Service: SSH
-External Port: 2222
-Internal IP: 192.168.1.100
-Internal Port: 2222
-Protocol: TCP
-
-Service: WireGuard VPN
-External Port: 51820
-Internal IP: 192.168.1.100
-Internal Port: 51820
-Protocol: UDP
-```
-
-### 2. Generate VPN Client Configurations
-
-```bash
-# Generate client configuration for your devices
-sudo /opt/pi-gateway/scripts/generate-vpn-client.sh client-laptop
-sudo /opt/pi-gateway/scripts/generate-vpn-client.sh client-phone
-
-# Configurations saved to: /etc/wireguard/clients/
-```
-
-### 3. SSH Key Setup
-
-```bash
-# Copy your public key to the Pi (from your computer)
-ssh-copy-id pi@your-pi-ip
-
-# Or manually add your key
-mkdir -p ~/.ssh
-echo "your-public-key-content" >> ~/.ssh/authorized_keys
-chmod 600 ~/.ssh/authorized_keys
-chmod 700 ~/.ssh
-```
+See [Add VPN Clients]({{ site.baseurl }}/getting-started/example-add-vpn-clients/).
 
 ## Verification
 
-### 1. Service Status Check
-
 ```bash
-# Check all Pi Gateway services
-make status
-
-# Or use the detailed status script
-./scripts/service-status.sh
-```
-
-### 2. Network Connectivity
-
-```bash
-# Test internal connectivity
-ping 10.13.13.1  # VPN gateway
-
-# Test external access (from another network)
-ssh -p 2222 pi@your-ddns-hostname.duckdns.org
-```
-
-### 3. VPN Testing
-
-```bash
-# Import client configuration to your device
-# Test VPN connection
-# Verify you can access internal network (192.168.1.x)
-# Check your external IP shows as your home IP
-```
-
-### 4. Security Verification
-
-```bash
-# Check firewall status
+sudo ./scripts/service-status.sh
 sudo ufw status verbose
-
-# Review fail2ban logs
 sudo fail2ban-client status sshd
+sudo wg show
 
-# Verify SSH key authentication
-sudo grep "PasswordAuthentication" /etc/ssh/sshd_config
+# After finalize: "passwordauthentication no"
+sudo sshd -T | grep passwordauthentication
 ```
 
 ## Common Setup Issues
-
-### Permission Errors
-
-```bash
-# If setup fails with permission errors
-sudo usermod -aG sudo $USER
-newgrp sudo
-
-# Logout and login again
-```
 
 ### Network Issues
 
@@ -301,17 +181,6 @@ nslookup google.com
 ip addr show
 ```
 
-### Port Conflicts
-
-```bash
-# If ports are already in use
-sudo netstat -tulpn | grep :22
-sudo netstat -tulpn | grep :51820
-
-# Kill conflicting processes if necessary
-sudo systemctl stop service-name
-```
-
 ## Next Steps
 
 After successful installation:
@@ -324,7 +193,7 @@ After successful installation:
 
 ## Getting Help
 
-- **Status Check**: `./scripts/service-status.sh`
-- **Logs**: `make logs`
+- **Status Check**: `sudo ./scripts/service-status.sh`
+- **Logs**: `make logs`, and `/var/log/pi-gateway/setup.log` for setup
 - **Troubleshooting**: See [Troubleshooting]({{ site.baseurl }}/operations/troubleshooting/)
 - **Issues**: [GitHub Issues](https://github.com/1mb-dev/pi-gateway/issues)

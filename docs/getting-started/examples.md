@@ -47,7 +47,7 @@ sudo ufw status                   # Firewall rules
 ssh -i ~/.ssh/pi-gateway-key user@your-domain.duckdns.org
 
 # Export VPN client config for new device
-cat ~/.wireguard/clients/my-client.conf
+sudo ./scripts/vpn-client-manager.sh show my-client
 ```
 
 ## Next Steps

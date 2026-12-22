@@ -11,7 +11,7 @@ Installation, setup, and first steps with Pi Gateway.
 
 Choose your installation method:
 
-- **[Quick Start]({{ site.baseurl }}/getting-started/quick-start/)**: What setup is meant to do
+- **[Quick Start]({{ site.baseurl }}/getting-started/quick-start/)**: From a fresh Pi to a VPN client
 - **[Manual Setup]({{ site.baseurl }}/getting-started/setup/)**: Detailed step-by-step guide
 - **[Example Guides]({{ site.baseurl }}/getting-started/examples/)**: Problem-oriented setup guides
 
@@ -26,7 +26,7 @@ After installation, follow the example guides for your specific use case.
 - Network connection (Ethernet or WiFi)
 
 **Software:**
-- Raspberry Pi OS (Lite or Desktop)
+- Raspberry Pi OS based on Debian 13 (trixie)
 - SSH client installed locally
 - Administrator access to your router
 

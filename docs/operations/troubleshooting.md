@@ -57,7 +57,7 @@ sudo usermod -aG sudo $USER
 
 # Logout and login again
 exit
-ssh pi@your-pi-ip
+ssh -p 2222 you@your-pi-ip
 
 # Verify sudo access
 sudo whoami
@@ -109,8 +109,8 @@ sudo systemctl enable ssh
 # Check SSH configuration
 sudo sshd -T | grep port
 
-# Verify firewall allows SSH
-sudo ufw status | grep 22
+# After finalize only port 2222 is open
+sudo ufw status | grep 2222
 ```
 
 #### Problem: Connection timeout
@@ -122,14 +122,14 @@ sudo ufw status | grep 22
 **Solution:**
 ```bash
 # 1. Check if you're using correct port
-ssh -p 2222 pi@your-ip
+ssh -p 2222 you@your-ip
 
 # 2. Verify router port forwarding
 # External Port: 2222 → Internal IP:2222
 
 # 3. Check if Pi is accessible locally
 # From same network:
-ssh pi@192.168.1.100
+ssh -p 2222 you@192.168.1.100
 
 # 4. Verify external IP/hostname
 curl ifconfig.me  # Check your external IP
@@ -143,21 +143,11 @@ curl ifconfig.me  # Check your external IP
 
 **Solution:**
 ```bash
-# Check if password authentication is allowed
-ssh -o PreferredAuthentications=password pi@your-ip
+# On your computer: which key is offered?
+ssh -v -p 2222 you@your-ip
 
-# Enable password authentication temporarily
-sudo nano /etc/ssh/sshd_config
-# Set: PasswordAuthentication yes
-sudo systemctl restart ssh
-
-# Add your public key
-ssh-copy-id pi@your-ip
-
-# Re-disable password authentication
-sudo nano /etc/ssh/sshd_config
-# Set: PasswordAuthentication no
-sudo systemctl restart ssh
+# On the Pi, at its keyboard or in a session that still works: add your public key
+sudo ./scripts/ssh-setup.sh --ssh-key 'ssh-ed25519 AAAA... name@laptop'
 ```
 
 ### SSH Key Issues
@@ -231,8 +221,8 @@ sudo wg show
 
 # 2. Verify firewall allows VPN port
 sudo ufw status | grep 51820
-# If missing, add rule:
-sudo ufw allow 51820/udp
+# If missing:
+sudo ./scripts/firewall-setup.sh
 
 # 3. Check router port forwarding
 # External Port: 51820 → Internal IP:51820 (UDP)
@@ -303,7 +293,7 @@ sudo systemctl restart systemd-resolved
 ip addr show
 
 # 2. Test from internal network first
-ssh pi@192.168.1.100
+ssh -p 2222 you@192.168.1.100
 
 # 3. Check router port forwarding rules:
 # Service: SSH
@@ -314,7 +304,7 @@ ssh pi@192.168.1.100
 
 # 4. Test external access
 # From mobile data or different network:
-ssh -p 2222 pi@your-external-ip
+ssh -p 2222 you@your-external-ip
 ```
 
 ## Service Management

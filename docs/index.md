@@ -7,7 +7,7 @@ has_children: false
 
 # Pi Gateway Documentation
 
-> **Not working yet.** `setup.sh` stops at its first phase, before it changes anything, so Pi Gateway cannot complete an install. Reproduced on bash 5.2; not yet run on a Pi. CI does not run a real install.
+> **Not yet run on a Raspberry Pi.** CI runs the whole setup on Debian trixie, in containers. v1.4.0 cannot complete an install: use the `main` branch.
 
 Setup scripts for a Raspberry Pi remote access gateway: SSH, VPN, firewall.
 
@@ -21,9 +21,9 @@ Setup scripts for a Raspberry Pi remote access gateway: SSH, VPN, firewall.
 
 ## What is Pi Gateway?
 
-Pi Gateway is meant to set up a Raspberry Pi as a remote access gateway with:
+Pi Gateway sets up a Raspberry Pi as a remote access gateway with:
 
-- **SSH hardening**: Key-based authentication, fail2ban protection
+- **SSH hardening**: Keys only once finalized, fail2ban protection
 - **WireGuard VPN**: Encrypted remote access to home network
 - **Firewall protection**: UFW with secure defaults
 - **System hardening**: Security best practices applied
@@ -31,7 +31,7 @@ Pi Gateway is meant to set up a Raspberry Pi as a remote access gateway with:
 ## Requirements
 
 - Raspberry Pi 4/5 or compatible
-- Raspberry Pi OS (Lite or Desktop)
+- Raspberry Pi OS based on Debian 13 (trixie)
 - 32GB+ MicroSD card
 - Administrator access to router
 - SSH client for initial access

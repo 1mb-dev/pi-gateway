@@ -8,81 +8,33 @@ layout: default
 
 # Quick Install
 
-> **Not working yet.** `setup.sh` stops at its first phase, before it changes anything, so Pi Gateway cannot complete an install. Reproduced on bash 5.2; not yet run on a Pi. CI does not run a real install.
+> **Not yet run on a Raspberry Pi.** CI runs the whole setup on Debian trixie, in containers. v1.4.0 cannot complete an install: use the `main` branch.
 
-## Prerequisites
+The steps are in [Quick Start]({{ site.baseurl }}/getting-started/quick-start/). This page lists what setup does and how to check it.
 
-- Raspberry Pi 4 or newer (Pi 5 recommended)
-- Fresh Raspberry Pi OS installed
-- Network connection (Ethernet recommended)
-- SSH access to your Pi (initial setup only)
+## What Setup Does
 
-## What Setup Is Meant to Do
+| Phase | Result |
+|-------|--------|
+| System Requirements | Stops on anything but Debian trixie or Raspberry Pi OS based on it |
+| Dependencies | Updates the system, installs WireGuard, ufw, fail2ban and tools |
+| System Hardening | Kernel settings, unattended updates, fail2ban, service and account limits |
+| SSH Setup | Adds port 2222 beside 22, adds your key, turns off root login |
+| VPN Setup | Creates the WireGuard server on UDP 51820 |
+| Firewall | Denies incoming traffic except SSH and WireGuard |
 
-1. Install dependencies (openssh-server, wireguard, ufw, fail2ban)
-2. Configure SSH with key-based authentication
-3. Set up WireGuard VPN server
-4. Enable firewall protection
-5. Apply system security hardening
+It makes no login key on the Pi. The key you log in with is made on your computer and stays there.
 
-## What Happens During Install
-
-```
-Starting Pi Gateway Setup...
-├─ Checking system requirements
-├─ Installing dependencies
-├─ Configuring SSH (hardening + key generation)
-├─ Setting up WireGuard
-├─ Configuring firewall (UFW)
-├─ Enabling security updates
-└─ Setup complete!
-
-Your SSH key: ~/.ssh/id_rsa
-Your VPN config: ~/.wireguard/
-```
-
-## After Installation
+## Check It
 
 ```bash
-# Verify services are running
-sudo systemctl status ssh          # SSH should be active
-sudo systemctl status wg-quick@wg0  # WireGuard should be active
-sudo ufw status                    # Firewall should be active/enabled
-
-# Export your SSH key (save to your local machine)
-cat ~/.ssh/id_rsa
-
-# List your VPN server config
-cat ~/.wireguard/wg0.conf
+sudo ./scripts/service-status.sh
+sudo ufw status verbose
+sudo wg show
 ```
 
 ## Next Steps
 
-1. **Back up SSH key** — Save it to a secure location on your local machine
-2. **Configure Dynamic DNS** — See [Set Up Dynamic DNS]({{ site.baseurl }}/getting-started/example-setup-dynamic-dns/)
-3. **Add VPN Clients** — See [Add VPN Clients]({{ site.baseurl }}/getting-started/example-add-vpn-clients/)
-4. **Test SSH Access** — See [Configure SSH Access]({{ site.baseurl }}/getting-started/example-configure-ssh/)
-
-## Troubleshooting
-
-**Installation fails at dependency check?**
-```bash
-# Check what's missing
-./scripts/check-requirements.sh
-```
-
-**Services don't start?**
-```bash
-# Check logs
-sudo journalctl -u ssh -n 20
-sudo journalctl -u wg-quick@wg0 -n 20
-```
-
-**Can't SSH in?**
-See [Configure SSH Access]({{ site.baseurl }}/getting-started/example-configure-ssh/)
-
-## Related
-
-- Full guide: [Getting Started]({{ site.baseurl }}/getting-started/)
-- Detailed setup: [Manual Setup Guide]({{ site.baseurl }}/getting-started/setup/)
-- Architecture: [How It Works]({{ site.baseurl }}/guides/architecture/)
+1. [Finalize SSH]({{ site.baseurl }}/getting-started/example-configure-ssh/)
+2. [Add VPN Clients]({{ site.baseurl }}/getting-started/example-add-vpn-clients/)
+3. [Set Up Dynamic DNS]({{ site.baseurl }}/getting-started/example-setup-dynamic-dns/)

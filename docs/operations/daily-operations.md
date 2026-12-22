@@ -29,7 +29,7 @@ Daily operations and management guide for your Pi Gateway homelab system.
 make status
 
 # Detailed service report
-./scripts/service-status.sh
+sudo ./scripts/service-status.sh
 
 # View recent logs
 make logs
@@ -61,7 +61,7 @@ ss -tulpn
 
 ```bash
 # Generate new client configuration
-sudo ./scripts/vpn-client-add.sh client-name
+sudo ./scripts/vpn-client-manager.sh add client-name
 
 # Configuration saved to: /etc/wireguard/clients/client-name.conf
 # Share this file with the client device
@@ -71,12 +71,9 @@ sudo ./scripts/vpn-client-add.sh client-name
 
 ```bash
 # Remove client access
-sudo ./scripts/vpn-client-remove.sh client-name
+sudo ./scripts/vpn-client-manager.sh remove client-name
 
-# This will:
-# - Remove client from server configuration
-# - Restart WireGuard service
-# - Archive client configuration
+# Other clients stay connected
 ```
 
 #### List Active Clients
@@ -86,7 +83,7 @@ sudo ./scripts/vpn-client-remove.sh client-name
 sudo wg show
 
 # Detailed client information
-sudo ./scripts/vpn-client-list.sh
+sudo ./scripts/vpn-client-manager.sh list
 ```
 
 ### VPN Server Management
@@ -158,20 +155,20 @@ sudo systemctl enable wg-quick@client-name
 
 ```bash
 # Using dynamic DNS hostname
-ssh -p 2222 pi@your-hostname.duckdns.org
+ssh -p 2222 you@your-hostname.duckdns.org
 
 # Using external IP (if static)
-ssh -p 2222 pi@your.external.ip.address
+ssh -p 2222 you@your.external.ip.address
 ```
 
 #### From Internal Network
 
 ```bash
 # Direct internal IP
-ssh pi@192.168.1.100
+ssh -p 2222 you@192.168.1.100
 
 # Or via VPN
-ssh pi@10.13.13.1
+ssh -p 2222 you@10.13.13.1
 ```
 
 ### SSH Key Management
@@ -200,7 +197,10 @@ nano ~/.ssh/authorized_keys
 ssh-keygen -t ed25519 -C "your-email@example.com"
 
 # Copy public key to Pi
-ssh-copy-id -p 2222 pi@your-hostname.duckdns.org
+# (password login is off after finalize, so ssh-copy-id no longer works)
+scp -P 2222 ~/.ssh/id_ed25519.pub you@your-hostname.duckdns.org:   # from a computer that can log in
+# On the Pi:
+sudo ./scripts/ssh-setup.sh --ssh-key-file ~/id_ed25519.pub
 ```
 
 ## Service Management
@@ -453,7 +453,7 @@ sudo grep Port /etc/ssh/sshd_config
 sudo ufw status
 
 # Test local connection
-ssh pi@localhost
+ssh -p 2222 you@localhost
 ```
 
 #### VPN Not Working
@@ -521,8 +521,8 @@ make status                          # All services overview
 
 # VPN management
 sudo wg show                        # Show VPN status
-sudo ./scripts/vpn-client-add.sh   # Add VPN client
-sudo ./scripts/vpn-client-list.sh  # List VPN clients
+sudo ./scripts/vpn-client-manager.sh add <name>   # Add VPN client
+sudo ./scripts/vpn-client-manager.sh list  # List VPN clients
 
 # Logs
 make logs                           # Recent logs

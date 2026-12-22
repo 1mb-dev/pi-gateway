@@ -133,7 +133,7 @@ Homelab users and small businesses need secure remote access without the complex
 | **VCS** | Git | Version control, GitHub integration |
 | **CI/CD** | GitHub Actions | Automated testing and validation |
 | **Target OS** | Raspberry Pi OS | Debian-based Linux |
-| **Container Testing** | Docker, QEMU | Development & validation environments |
+| **Container Testing** | Docker | Runs the real setup on Debian trixie |
 
 ### Data Flow: SSH Connection
 
@@ -168,7 +168,7 @@ Homelab users and small businesses need secure remote access without the complex
 
 3. VPN Service
    ├─ Validate client public key
-   ├─ Assign internal IP (10.0.0.x)
+   ├─ Assign internal IP (10.13.13.x)
    ├─ Enable routing to home network
    └─> Encrypted tunnel established
 
@@ -227,15 +227,15 @@ User runs: make setup
 ```
 Remote User
     │
-    ├─ Has private key: ~/.ssh/pi-gateway-key
+    ├─ Has private key: ~/.ssh/id_ed25519
     │
-    ├─> Initiates: ssh -i ~/.ssh/pi-gateway-key pi@gateway.duckdns.org
+    ├─> Initiates: ssh -p 2222 you@gateway.duckdns.org
     │
     └─> Network Request
-        └─> Pi Gateway SSH Service (port 22)
+        └─> Pi Gateway SSH Service (port 2222)
             │
             ├─ fail2ban Check
-            │  ├─ Is IP rate-limited? (>3 failed logins in 10 min)
+            │  ├─ Is IP rate-limited? (5 failed logins in 10 min)
             │  └─ If yes, drop connection (temp block)
             │
             └─ SSH Authentication
@@ -272,14 +272,14 @@ Example: Add New Client
     │   └─ wg genkey > client-laptop.key
     │
     ├─> Create VPN Config
-    │   ├─ IP assignment: 10.0.0.2
+    │   ├─ IP assignment: 10.13.13.2
     │   └─ Add to WireGuard interface
     │
     ├─> Create Client Config
     │   ├─ Client private key
     │   ├─ Server public key
     │   ├─ Server endpoint (duckdns.org:51820)
-    │   └─ Allowed IPs (10.0.0.0/24, home network)
+    │   └─ Allowed IPs (10.13.13.0/24, home network)
     │
     ├─> Export Config
     │   ├─ Save as: wg-client-laptop.conf
@@ -441,9 +441,7 @@ pi-gateway/
 │   └── ... (other guides)
 └── tests/                      # Test suite
     ├── unit/                   # BATS unit tests
-    ├── integration/            # Integration tests
-    ├── docker/                 # Docker-based E2E
-    └── mocks/                  # Test fixtures
+    └── docker/                 # The real setup, in containers
 ```
 
 ### Common Development Tasks
@@ -464,8 +462,8 @@ make format-check      # Formatting check
 # With debug output
 bash -x ./scripts/check-requirements.sh
 
-# Using test fixtures
-./tests/unit/check-requirements.bats
+# The real setup, in containers
+make test-docker
 ```
 
 **Adding a New Script:**
@@ -478,8 +476,8 @@ bash -x ./scripts/check-requirements.sh
 
 **Modifying Configuration:**
 1. Edit the setting in the phase script that writes it
-2. Test with: `./scripts/check-requirements.sh --dry-run`
-3. Run full test suite: `make test`
+2. See what it would write: `./setup.sh --dry-run --non-interactive`
+3. Run `make test` and `make test-docker`
 4. Document changes in PR
 
 ### Development Workflows
@@ -497,8 +495,8 @@ grep -n "timeout" scripts/ssh-setup.sh
 nano scripts/ssh-setup.sh  # Edit the problematic line
 
 # 4. Test locally
-./scripts/check-requirements.sh --dry-run
 make test
+make test-docker
 
 # 5. Commit and push
 git add scripts/ssh-setup.sh
@@ -535,135 +533,35 @@ git push origin docs/new-guide
 Why BATS?
 - Tests are bash scripts (no special syntax)
 - Runs shell scripts in isolated environment
-- Mocks system calls for safety
-- Integration tests can use real Pi simulation
+- Covers what a function does with its input. What setup does to a system is checked in containers
 
 ### Test Structure
 
 ```
 tests/
-├── unit/                          # Unit tests (isolated, fast)
-│   ├── check-requirements.bats     # OS/hardware validation
-│   ├── install-dependencies.bats   # Dependency checking
-│   ├── system-hardening.bats       # Security settings
-│   └── integration/
-│       └── pi-gateway-integration.bats  # Full flow
-│
-└── mocks/                         # Test fixtures
-    ├── common.sh                  # Mock utilities
-    ├── hardware.sh                # Hardware simulation
-    ├── network.sh                 # Network simulation
-    └── system.sh                  # OS simulation
+├── unit/                    # Input rules, file edits, refused arguments
+├── docker/
+│   ├── Dockerfile           # The gateway and the machines around it
+│   └── run.sh               # Scenarios and checks
+└── lint-counters.sh         # Refuses ((x++)), which ends a script under set -e
 ```
 
-### Test Categories
+### Unit Tests
 
-#### Unit Tests (Fast, Isolated)
-
-**What:** Test individual script functions
-**How:** Mock system calls, no actual changes
-**Speed:** <1 second per test
-**Coverage Target:** 80% (critical paths 100%)
-**Location:** `tests/unit/*.bats`
-
-Example: Testing SSH hardening
-```bash
-# Test: Verify SSH key-based auth is enforced
-@test "SSH disables password authentication" {
-  run grep "PasswordAuthentication no" scripts/ssh-setup.sh
-  [ "$status" -eq 0 ]
-}
-```
-
-#### Integration Tests (Realistic, Slower)
-
-**What:** Test component interactions
-**How:** Use real Pi simulation (Docker containers)
-**Speed:** 5-30 seconds per test
-**Coverage Target:** Happy path + key error cases
-**Location:** `tests/integration/*.bats`
-
-Example: Testing full SSH + Firewall
-```bash
-# Test: SSH works when firewall allows port 22
-@test "SSH access granted when firewall allows port 22" {
-  # Setup: Mock firewall allowing SSH
-  # Action: Try SSH connection
-  # Verify: Connection succeeds
-}
-```
-
-#### E2E Tests (Real Environment)
-
-**What:** The real setup, checked from a second and a third machine
-**How:** Docker containers running Debian trixie with systemd; no Raspberry Pi hardware or Raspberry Pi OS
-**Speed:** 2-10 minutes per test
-**Coverage Target:** End-to-end workflows
-**Location:** `tests/docker/run.sh`
-
-Example: Setup and SSH
-
-```bash
-# Full workflow test
-1. Start the gateway container (Debian trixie)
-2. Copy the scripts inside
-3. Run: sudo ./setup.sh
-4. Verify: SSH service running
-5. Test: Remote SSH connection
-6. Cleanup: Stop container
-```
-
-### Running Tests
-
-**Quick Validation (5 seconds):**
-```bash
-make validate
-# Runs shellcheck only (linting)
-```
-
-**Unit Tests (30 seconds):**
 ```bash
 make test-unit
-# Runs BATS unit tests, no system changes
 ```
 
-**All Tests (2-5 minutes):**
+No system changes. Every `run` checks `$status`.
+
+### Container Tests
+
 ```bash
-make test
-# Runs unit + integration + Docker E2E
+make test-docker
+./tests/docker/run.sh flow     # one scenario: flow, nokey or clients
 ```
 
-**Specific Test:**
-```bash
-bats tests/unit/check-requirements.bats
-# Run just one test file
-```
-
-### Test Data & Fixtures
-
-**Mock Hardware (tests/mocks/hardware.sh):**
-```bash
-# Simulates Raspberry Pi hardware
-mock_hardware_model() {
-  echo "Raspberry Pi 4 Model B"
-}
-```
-
-**Mock Network (tests/mocks/network.sh):**
-```bash
-# Simulates network interface
-mock_network_interface() {
-  echo "eth0"
-}
-```
-
-**Seed Data (tests/seeds/):**
-```bash
-# Pre-made configs for testing
-- ssh_config.test
-- wireguard.test
-- ufw.test
-```
+Three machines on one Docker network: the gateway, a client, and one outside the local network. The real `setup.sh` runs on the gateway, and the other two check it: logins, bans, the firewall, the tunnel, a second run, finalize, a restart. It needs privileged containers and WireGuard in the kernel. It shows nothing about Raspberry Pi hardware or Raspberry Pi OS.
 
 ### CI/CD Pipeline
 
@@ -723,7 +621,7 @@ Before merging to main:
 - Warning: Document this limitation
 
 **2. WireGuard Routing**
-- By default, VPN tunnels all traffic (10.0.0.0/24 + home network)
+- By default, VPN tunnels all traffic (10.13.13.0/24 + home network)
 - Some ISPs block outbound VPN traffic
 - Mitigation: Document troubleshooting steps
 - Workaround: Configure split tunneling (selective routing)
@@ -787,7 +685,7 @@ Before merging to main:
 
 5. **"I tested on my machine but not on real Pi"**
    - Lesson: Development machine often differs from target
-   - Action: Use Docker/QEMU to simulate Pi before pushing
+   - Action: Run `make test-docker` before pushing
 
 ---
 
@@ -1005,7 +903,7 @@ sudo ufw reset  # WARNING: Removes all rules!
 # 2. Insert SD card, power on Pi
 # 3. SSH to Pi (or use HDMI/keyboard)
 
-ssh pi@raspberrypi.local
+ssh you@raspberrypi.local
 
 # 4. Clone Pi Gateway repository
 git clone https://github.com/1mb-dev/pi-gateway.git
@@ -1029,14 +927,14 @@ sudo make setup
 
 ```bash
 # 1. SSH to Pi
-ssh pi@gateway.example.duckdns.org -i ~/.ssh/pi-gateway-key
+ssh -p 2222 you@gateway.example.duckdns.org
 
 # 2. Pull latest Pi Gateway
 cd ~/pi-gateway
 git pull origin main
 
 # 3. Dry-run the setup to check for changes
-sudo make setup --dry-run
+./setup.sh --dry-run --non-interactive
 
 # 4. If output shows changes you want, apply them
 sudo make setup
@@ -1077,7 +975,7 @@ sudo systemctl restart wg-quick@wg0
 echo "ssh-rsa AAAA..." >> ~/.ssh/authorized_keys
 
 # 3. They can now SSH in
-ssh -i their-private-key pi@gateway.example.duckdns.org
+ssh -p 2222 -i their-private-key you@gateway.example.duckdns.org
 ```
 
 **Remove SSH access for a user:**
@@ -1101,7 +999,7 @@ sudo ./scripts/vpn-client-manager.sh
 #   Create client config: yes
 
 # Export config for user
-sudo cat ~/.wireguard/clients/laptop.conf
+sudo ./scripts/vpn-client-manager.sh show laptop
 
 # User imports into WireGuard app
 # Connects to gateway on port 51820
@@ -1167,13 +1065,10 @@ systemctl status wg-quick@wg0
 
 Recovery:
 ```bash
-# If you have the server key backup
-sudo scp root@pi:~/.ssh/id_rsa ~/backup/
-
 # If you lost the key, use physical access
-# 1. Connect keyboard + monitor to Pi
-# 2. Generate new key: ssh-keygen
-# 3. Add to authorized_keys
+# 1. On your computer, make a new key: ssh-keygen -t ed25519
+# 2. Connect keyboard + monitor to the Pi
+# 3. Add its .pub file: sudo ./scripts/ssh-setup.sh --ssh-key-file laptop.pub
 # 4. Or reset SSH: sudo apt-get install --reinstall openssh-server
 ```
 
@@ -1329,13 +1224,13 @@ grep -A 20 "^\[Interface\]" scripts/vpn-setup.sh
 **SSH Operations:**
 ```bash
 # Generate SSH key
-ssh-keygen -t ed25519 -f ~/.ssh/pi-gateway-key -N ""
+ssh-keygen -t ed25519
 
 # SSH to gateway
-ssh -i ~/.ssh/pi-gateway-key pi@gateway.example.duckdns.org
+ssh -p 2222 you@gateway.example.duckdns.org
 
 # Copy a file via SSH
-scp -i ~/.ssh/pi-gateway-key ~/myfile.txt pi@gateway.example.duckdns.org:/home/pi/
+scp -P 2222 ~/myfile.txt you@gateway.example.duckdns.org:
 ```
 
 **VPN Operations:**

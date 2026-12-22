@@ -7,9 +7,9 @@ parent: Operations
 
 # Pi Gateway Deployment Guide
 
-> **Not working yet.** `setup.sh` stops at its first phase, before it changes anything, so Pi Gateway cannot complete an install. Reproduced on bash 5.2; not yet run on a Pi. CI does not run a real install.
+> **Not yet run on a Raspberry Pi.** CI runs the whole setup on Debian trixie, in containers. v1.4.0 cannot complete an install: use the `main` branch.
 
-A guide to deploying Pi Gateway, once it can complete an install.
+A guide to deploying Pi Gateway.
 
 ## Table of Contents
 
@@ -72,8 +72,8 @@ EOF
 ### 2. Initial Boot Configuration
 
 ```bash
-# SSH into the Pi (default credentials: pi/raspberry)
-ssh pi@raspberrypi.local
+# SSH into the Pi with the account made while flashing
+ssh you@raspberrypi.local
 
 # Update system
 sudo apt update && sudo apt upgrade -y
@@ -98,95 +98,33 @@ cd pi-gateway
 make check
 ```
 
-### 2. Quick Start Installation
+### 2. Run Setup
 
 ```bash
-# Run complete setup
-make setup
-
-# Alternative: Step-by-step setup
-./scripts/check-requirements.sh
-./scripts/install-dependencies.sh
-./scripts/system-hardening.sh
-./scripts/ssh-setup.sh
-./scripts/firewall-setup.sh
-./scripts/vpn-setup.sh
+sudo ./setup.sh --ssh-key-file ~/id_ed25519.pub --endpoint home.example.org
 ```
+
+Then finalize SSH, as described in [Configure SSH Access]({{ site.baseurl }}/getting-started/example-configure-ssh/).
 
 ### 3. Verify Installation
 
 ```bash
-# Verify services
-./scripts/service-status.sh
-
-# Test VPN connectivity
-./scripts/vpn-client-manager.sh add test-device
+sudo ./scripts/service-status.sh
+sudo ufw status verbose
 ```
 
 ## Configuration Management
 
-### 1. Environment Configuration
+Give the Pi a fixed address in the router (DHCP reservation), not on the Pi. A changed address breaks port forwarding.
 
-Create production configuration:
-
-```bash
-# Edit main configuration
-sudo nano /etc/pi-gateway/config.conf
-
-# Key settings to configure:
-ENVIRONMENT="production"
-ENABLE_MONITORING=true
-ENABLE_AUTO_UPDATES=true
-BACKUP_ENABLED=true
-NOTIFICATION_EMAIL="admin@yourdomain.com"
-```
-
-### 2. Network Configuration
-
-```bash
-# Configure static IP
-sudo nano /etc/dhcpcd.conf
-
-# Add:
-interface eth0
-static ip_address=192.168.1.100/24
-static routers=192.168.1.1
-static domain_name_servers=1.1.1.1 8.8.8.8
-```
+The VPN endpoint is stored in `/etc/pi-gateway/setup.conf`. Set it with `sudo ./scripts/vpn-client-manager.sh endpoint <host>`.
 
 ## Security Deployment
 
-### 1. SSH Hardening
+Setup opens only SSH and WireGuard. To open another port to the local network:
 
 ```bash
-# Apply SSH security settings
-./scripts/ssh-setup.sh
-
-# Copy your public key
-ssh-copy-id -i ~/.ssh/id_rsa.pub pi@your-pi-ip
-
-# Verify key-based login works
-ssh -i ~/.ssh/id_rsa pi@your-pi-ip
-
-# Disable password authentication
-sudo sed -i 's/#PasswordAuthentication yes/PasswordAuthentication no/' /etc/ssh/sshd_config
-sudo systemctl restart ssh
-```
-
-### 2. Firewall Configuration
-
-```bash
-# Configure UFW firewall
-./scripts/firewall-setup.sh
-
-# Verify firewall status
-sudo ufw status verbose
-
-# Common ports to allow:
-sudo ufw allow 22/tcp     # SSH
-sudo ufw allow 51820/udp  # WireGuard VPN
-sudo ufw allow 80/tcp     # HTTP (if needed)
-sudo ufw allow 443/tcp    # HTTPS (if needed)
+sudo ufw allow from 192.168.1.0/24 to any port 443 proto tcp
 ```
 
 ## Production Hardening
@@ -195,7 +133,7 @@ sudo ufw allow 443/tcp    # HTTPS (if needed)
 
 ```bash
 # Apply system hardening
-./scripts/system-hardening.sh
+sudo ./scripts/system-hardening.sh
 ```
 
 ## Network Configuration
@@ -206,24 +144,19 @@ Configure your router to forward these ports to your Pi:
 
 | Service | Port | Protocol | Purpose |
 |---------|------|----------|---------|
-| SSH | 22 | TCP | Remote administration |
 | WireGuard | 51820 | UDP | VPN access |
-| HTTP | 80 | TCP | Web services (optional) |
-| HTTPS | 443 | TCP | Secure web services (optional) |
+| SSH | 2222 | TCP | Remote administration, optional, only after finalize |
 
 ### 2. VPN Setup
 
 ```bash
-# Setup WireGuard VPN server
-./scripts/vpn-setup.sh
-
 # Create client configurations
-./scripts/vpn-client-manager.sh add laptop
-./scripts/vpn-client-manager.sh add phone
-./scripts/vpn-client-manager.sh add tablet
+sudo ./scripts/vpn-client-manager.sh add laptop
+sudo ./scripts/vpn-client-manager.sh add phone
+sudo ./scripts/vpn-client-manager.sh add tablet
 
 # Show client configuration and QR code
-./scripts/vpn-client-manager.sh show phone
+sudo ./scripts/vpn-client-manager.sh show phone
 ```
 
 ### 3. DNS Configuration
@@ -239,7 +172,7 @@ echo "192.168.1.100 pi-gateway.local" | sudo tee -a /etc/hosts
 
 ```bash
 # Check service health
-./scripts/service-status.sh
+sudo ./scripts/service-status.sh
 ```
 
 ## Backup & Recovery
@@ -254,7 +187,7 @@ echo "192.168.1.100 pi-gateway.local" | sudo tee -a /etc/hosts
 
 git clone https://github.com/1mb-dev/pi-gateway.git
 cd pi-gateway
-make setup
+sudo ./setup.sh
 ```
 
 ## Security Best Practices
@@ -266,7 +199,7 @@ make setup
 sudo apt update && sudo apt upgrade -y
 
 # Update Pi Gateway
-git pull && make update
+git pull && sudo ./setup.sh
 ```
 
 ### 2. Access Control
@@ -279,11 +212,12 @@ sudo journalctl -u ssh -f
 ### 3. Certificate Management
 
 ```bash
-# Generate new SSH keys regularly
+# On your computer: a new SSH key. Add its .pub file on the Pi with ssh-setup.sh --ssh-key-file
 ssh-keygen -t ed25519 -f ~/.ssh/pi-gateway-new
 
-# Update WireGuard keys
-./scripts/vpn-setup.sh regenerate-keys
+# On the Pi: new keys for one VPN client
+sudo ./scripts/vpn-client-manager.sh remove phone
+sudo ./scripts/vpn-client-manager.sh add phone
 ```
 
 ## Performance Tuning
@@ -323,7 +257,7 @@ sudo wg show
 sudo systemctl restart wg-quick@wg0
 
 # Check configuration
-./scripts/vpn-client-manager.sh list
+sudo ./scripts/vpn-client-manager.sh list
 ```
 
 ### 2. Log Analysis
@@ -333,7 +267,7 @@ sudo systemctl restart wg-quick@wg0
 sudo journalctl -f
 
 # Pi Gateway logs
-tail -f /var/log/pi-gateway/*.log
+sudo tail -f /var/log/pi-gateway/setup.log
 ```
 
 ### 3. Emergency Procedures
