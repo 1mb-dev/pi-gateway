@@ -263,7 +263,7 @@ get_lan_networks() {
 # before old ones leave, so an interruption leaves too many of ours, never none.
 set_ssh_rules() { # open|final
     local -a rules=("allow in on wg0 to any port $DEFAULT_SSH_PORT proto tcp") words
-    local networks network port rule wanted
+    local networks network port rule wanted present
 
     if [[ "$1" == "final" ]]; then
         rules+=("limit $DEFAULT_SSH_PORT/tcp")
@@ -287,6 +287,11 @@ set_ssh_rules() { # open|final
         return 0
     fi
 
+    # The other comments are those of v1.4.0, which opened 2222 to everyone.
+    present="$(ufw show added | grep -E "comment '($SSH_RULE|SSH access on custom port|SSH rate limiting)'")" || {
+        error "Cannot read the firewall rules back"
+        return 1
+    }
     wanted="$(printf '%s\n' "${rules[@]}")"
     while read -r rule; do
         rule="${rule#ufw }"
@@ -295,6 +300,5 @@ set_ssh_rules() { # open|final
             read -ra words <<<"$rule"
             run_logged ufw --force delete "${words[@]}" || return 1
         fi
-    # The other comments are those of v1.4.0, which opened 2222 to everyone.
-    done < <(ufw show added | grep -E "comment '($SSH_RULE|SSH access on custom port|SSH rate limiting)'")
+    done <<<"$present"
 }

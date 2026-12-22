@@ -414,6 +414,13 @@ scenario_nokey() {
     gw 'echo "Port 8022" > /etc/ssh/sshd_config.d/20-more.conf; systemctl reload ssh; ufw allow 8022/tcp' >/dev/null 2>&1
     refuses "the firewall refuses beside a rule for another port sshd has" "open it to every address" owner 'sudo ./scripts/firewall-setup.sh'
     gw 'ufw delete allow 8022/tcp; rm /etc/ssh/sshd_config.d/20-more.conf; systemctl reload ssh' >/dev/null 2>&1
+    gw 'ip link add wlan8 type dummy; ip link set wlan8 up; ip route add default dev wlan8 metric 600; ufw allow in on wlan8 to any port 22 proto tcp' >/dev/null 2>&1
+    refuses "the firewall refuses beside a rule for a second way to the internet" "open it to every address" owner 'sudo ./scripts/firewall-setup.sh'
+    gw 'ufw delete allow in on wlan8 to any port 22 proto tcp; ip link del wlan8; ufw allow in on eth+ to any port 22 proto tcp' >/dev/null 2>&1
+    refuses "the firewall refuses beside a rule for eth+" "open it to every address" owner 'sudo ./scripts/firewall-setup.sh'
+    gw 'ufw delete allow in on eth+ to any port 22 proto tcp; mv /etc/ufw/user6.rules /root/user6.rules' >/dev/null 2>&1
+    refuses "the firewall refuses when it cannot read the rules" "Cannot tell which firewall rules open SSH" owner 'sudo ./scripts/firewall-setup.sh'
+    gw 'mv /root/user6.rules /etc/ufw/user6.rules'
     gw 'ufw allow in on tailscale0; ufw allow 80,443/tcp; ufw allow 2222/udp; ufw allow from 172.16.0.0/12 to any port 22 proto tcp' >/dev/null 2>&1
     ok "the firewall accepts rules that do not open ssh, and names the interface of one that does" owner 'sudo ./scripts/firewall-setup.sh | grep "on: tailscale0"'
     gw 'ufw delete allow in on tailscale0; ufw delete allow from 172.16.0.0/12 to any port 22 proto tcp; ufw disable' >/dev/null 2>&1

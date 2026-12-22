@@ -47,7 +47,9 @@ remove_old_route_rules() { # default interface
 # hold what it made of each: application names, lists and ranges are already ports there.
 other_ssh_rules() {
     local ports ours
-    ports="$({ echo 22; echo "$DEFAULT_SSH_PORT"; sshd -T 2>/dev/null | awk '/^port / { print $2 }'; } | sort -u | xargs)"
+    # Gone when ssh was stopped, and sshd answers nothing without it.
+    install -d -m 755 /run/sshd
+    ports="$({ echo 22; echo "$DEFAULT_SSH_PORT"; sshd_settings root | awk '/^port / { print $2 }'; } | sort -u | xargs)" || return 1
     # Comments are in hexadecimal there. The last two are those of v1.4.0.
     ours="$(for rule in "$SSH_RULE" "SSH access on custom port" "SSH rate limiting"; do
         printf '%s' "$rule" | od -An -v -tx1 | tr -d ' \n'
@@ -77,18 +79,39 @@ other_ssh_rules() {
         }' /etc/ufw/user.rules /etc/ufw/user6.rules
 }
 
+# Every interface with a default route, not only the one in use: a Pi can be on a cable and Wi-Fi.
+get_uplinks() {
+    { ip -o -4 route show default && { [[ ! -e /proc/net/if_inet6 ]] || ip -o -6 route show default; }; } |
+        awk '{ for (i = 1; i < NF; i++) if ($i == "dev") print $(i + 1) }' | sort -u | xargs
+}
+
+# In a rule, eth+ stands for every interface that starts with eth.
+rule_covers() { # interface of a rule, interfaces
+    local interface
+    [[ "$1" != "any" ]] || return 0
+    for interface in $2; do
+        if [[ "$interface" == "$1" ]] || [[ "$1" == *+ && "$interface" == "${1%+}"* ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
 # With passwords on, a rule that opens SSH to the internet must not stay unseen. A rule for
 # another interface, such as that of a second VPN, is the choice of whoever added it.
-check_no_open_ssh() { # default interface
-    local name source rule open="" limited=""
+check_no_open_ssh() {
+    local rules uplinks name source rule open="" limited=""
+    rules="$(other_ssh_rules)" || { error "Cannot tell which firewall rules open SSH"; return 1; }
+    uplinks="$(get_uplinks)" || { error "Cannot read the default routes"; return 1; }
     while read -r name source rule; do
-        if [[ "$name" != "any" && "$name" != "$1" ]]; then
+        [[ -n "$name" ]] || continue
+        if ! rule_covers "$name" "$uplinks"; then
             limited+="$name "
         elif [[ "$source" == "any" ]] || { [[ "$source" == *:*/* ]] && ((${source##*/} < 32)); } ||
             { [[ "$source" != *:* && "$source" == */* ]] && ((${source##*/} < 8)); }; then
             open+="$rule"$'\n'
         fi
-    done < <(other_ssh_rules)
+    done <<<"$rules"
     if [[ -n "$open" ]]; then
         error "SSH still accepts passwords, and these rules open it to every address:"
         printf '%s' "$open" >&2
@@ -103,7 +126,8 @@ check_no_open_ssh() { # default interface
 # Addresses with a login open over SSH, and the interface each comes in on. Before the login only
 # root and the sshd account hold the connection.
 logged_in_peers() {
-    local peer process pid uid address
+    local connections peer process pid uid address
+    connections="$(ss -Htnp state established)" || return 1
     while read -r _ _ _ peer process; do
         address="${peer%:*}"
         address="${address#\[}"
@@ -116,21 +140,23 @@ logged_in_peers() {
                 break
             fi
         done
-    done < <(ss -Htnp state established | awk '/"sshd/')
+    done < <(awk '/"sshd/' <<<"$connections")
 }
 
 # Whoever runs setup from a network the new rules leave out would be shut out by them.
 check_sessions_stay_allowed() {
-    local address interface name source rest allowed networks
+    local address interface name source rest allowed networks peers rules
     networks="$(get_lan_networks)" || return 1
+    peers="$(logged_in_peers)" || { error "Cannot tell who is logged in over SSH"; return 1; }
+    rules="$(other_ssh_rules)" || { error "Cannot tell which firewall rules open SSH"; return 1; }
     while read -r address interface; do
-        [[ "$interface" != "lo" && "$interface" != "wg0" ]] || continue
+        [[ -n "$address" && "$interface" != "lo" && "$interface" != "wg0" ]] || continue
         allowed="$networks"
         while read -r name source rest; do
-            if [[ "$name" == "any" || "$name" == "$interface" ]]; then
+            if [[ -n "$name" ]] && rule_covers "$name" "$interface"; then
                 allowed+=$'\n'"${source/#any/$address}"
             fi
-        done < <(other_ssh_rules)
+        done <<<"$rules"
         # python3 is there: ufw is written in it.
         if ! python3 -I -c '
 import ipaddress, sys
@@ -142,7 +168,7 @@ sys.exit(not any(address in n for n in networks if n.version == address.version)
             error "If that is you, allow your network first, then run this again: sudo ufw allow from <network> to any port $DEFAULT_SSH_PORT proto tcp"
             return 1
         fi
-    done < <(logged_in_peers)
+    done <<<"$peers"
 }
 
 main() {
@@ -160,7 +186,7 @@ main() {
     fi
     # Before the first change: a check that fails must leave the owner's rules as they were.
     if [[ "$state" == "open" ]] && ! is_dry_run; then
-        check_no_open_ssh "$interface" || exit 1
+        check_no_open_ssh || exit 1
         check_sessions_stay_allowed || exit 1
     fi
 
