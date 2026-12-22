@@ -45,7 +45,6 @@ make setup
 - System security hardening
 
 **Optional Components:**
-- Dynamic DNS integration
 - Custom port configuration
 
 **Quality:**

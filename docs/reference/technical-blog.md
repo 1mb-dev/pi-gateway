@@ -48,7 +48,6 @@ graph TB
     D --> E[SSH Hardening]
     E --> F[VPN Setup]
     F --> G[Firewall Config]
-    G --> I[Optional: DDNS]
 
     style A fill:#2563eb
     style E fill:#dc2626

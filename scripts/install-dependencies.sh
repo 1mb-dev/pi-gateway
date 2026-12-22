@@ -44,11 +44,6 @@ readonly NETWORK_PACKAGES=(
     "netfilter-persistent"
 )
 
-readonly DDNS_PACKAGES=(
-    "ddclient"
-    "dnsutils"
-)
-
 readonly MONITORING_PACKAGES=(
     "htop"
     "iotop"
@@ -335,7 +330,6 @@ backup_original_configs() {
         "/etc/ssh/sshd_config"
         "/etc/ufw/ufw.conf"
         "/etc/fail2ban/jail.conf"
-        "/etc/ddclient.conf"
     )
 
     for config_file in "${config_files[@]}"; do
@@ -510,7 +504,6 @@ main() {
     install_package_category "Core System Packages" "${CORE_PACKAGES[@]}"
     install_package_category "Security Packages" "${SECURITY_PACKAGES[@]}"
     install_package_category "Network Packages" "${NETWORK_PACKAGES[@]}"
-    install_package_category "Dynamic DNS Packages" "${DDNS_PACKAGES[@]}"
     install_package_category "Monitoring Tools" "${MONITORING_PACKAGES[@]}"
     install_package_category "Optional Packages" "${OPTIONAL_PACKAGES[@]}"
 

@@ -293,32 +293,6 @@ sudo nano /etc/systemd/resolved.conf
 sudo systemctl restart systemd-resolved
 ```
 
-### Dynamic DNS Issues
-
-#### Problem: DDNS not updating
-
-```bash
-# Error: Dynamic DNS hostname not resolving
-```
-
-**Solution:**
-```bash
-# Check DDNS service status
-sudo systemctl status ddclient
-
-# Review DDNS logs
-sudo journalctl -u ddclient
-
-# Test manual update (DuckDNS example)
-curl "https://www.duckdns.org/update?domains=yourdomain&token=yourtoken&ip="
-
-# Verify external IP
-curl ifconfig.me
-
-# Check DDNS configuration
-sudo nano /etc/ddclient.conf
-```
-
 ### Router Configuration
 
 #### Problem: Port forwarding not working

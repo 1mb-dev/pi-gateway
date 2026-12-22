@@ -154,18 +154,6 @@ static routers=192.168.1.1
 static domain_name_servers=1.1.1.1 8.8.8.8
 ```
 
-### 3. Dynamic DNS Setup
-
-```bash
-# Configure DDNS
-./scripts/ddns-setup.sh
-
-# Follow prompts for your provider:
-# - DuckDNS: Enter domain and token
-# - No-IP: Enter username and password
-# - Cloudflare: Enter API key and zone
-```
-
 ## Security Deployment
 
 ### 1. SSH Hardening

@@ -218,9 +218,6 @@ User runs: make setup
     │   ├─ Allow VPN (51820)
     │   └─ Apply rate limiting
     │
-    ├─> Optional: Dynamic DNS (ddns-setup.sh)
-    │   └─ Configure DuckDNS / No-IP
-    │
     └─> Completion
         └─ Print summary: SSH key, VPN config, next steps
 ```
@@ -345,8 +342,6 @@ Pi Gateway depends on these external services:
 
 | Integration | Purpose | Optional | How It Works |
 |-------------|---------|----------|------------|
-| **DuckDNS** | Free dynamic DNS | Optional | Cron job updates every 5 min |
-| **No-IP** | Alternative dynamic DNS | Optional | Cron job updates every 5 min |
 | **GitHub Releases** | Version tracking, announcements | Optional | Manual check, RSS feed |
 
 ### Resilience & Timeouts
@@ -354,15 +349,12 @@ Pi Gateway depends on these external services:
 **Network Timeouts:**
 - SSH: 120s idle timeout (configurable)
 - VPN: 3min check interval for client connectivity
-- DNS updates: 5min (acceptable for dynamic DNS)
 
 **Retry Logic:**
-- DNS updates: 3 retries with 1min backoff
 - Package installs: 3 retries on transient failures
 - No exponential backoff (not needed for homelab)
 
 **Circuit Breaker:**
-- If dynamic DNS updates fail 10 times, alert admin
 - If security updates fail, system continues (manual later)
 - No "fail open" pattern (security-first design)
 
@@ -1026,7 +1018,6 @@ sudo make setup
 #   - Confirm hardware type
 #   - Set SSH key (generate or import)
 #   - Configure VPN (set network range)
-#   - Set domain name (DuckDNS)
 
 # 7. Setup completes, prints summary
 #   - SSH key location
@@ -1250,7 +1241,6 @@ Pi Gateway solves:
 
 **Tier 2 (Common, Keep Updated):**
 - fail2ban (brute-force protection)
-- Dynamic DNS integration
 - Documentation
 
 ### Roadmap & Open Questions
