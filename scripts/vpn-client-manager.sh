@@ -147,12 +147,21 @@ peer_keys() {
     sed -nE 's/^[[:space:]]*[Pp][Uu][Bb][Ll][Ii][Cc][Kk][Ee][Yy][[:space:]]*=[[:space:]]*([^[:space:]#]+).*/\1/p' "$SERVER_CONFIG"
 }
 
+# True unless every IPv4 address in wg0.conf is a single one, and none is this client's.
+may_have_peer() { # client file
+    local address
+    address="$(value Address "$1")"
+    address="${address%/32}"
+    [[ "$address" =~ ^[0-9]+(\.[0-9]+){3}$ ]] || return 0
+    peer_addresses | grep -F . | sed 's|/32$||' | grep -E "/|^${address//./\\.}$" >/dev/null
+}
+
 peer_addresses() {
     sed -nE 's/^[[:space:]]*[Aa][Ll][Ll][Oo][Ww][Ee][Dd][Ii][Pp][Ss][[:space:]]*=([^#]*).*/\1/p' "$SERVER_CONFIG" | tr -d ' \t' | tr ',' '\n'
 }
 
 remove_client() {
-    local name="$1" file="$CLIENT_DIR/$1.conf" key
+    local name="$1" file="$CLIENT_DIR/$1.conf" key result="Its access has ended"
 
     if [[ ! -f "$file" ]]; then
         error "Client '$name' not found"
@@ -164,9 +173,12 @@ remove_client() {
     fi
 
     # With no peer left at all, as after a new server file, there is only the client's file to remove.
-    if ! peer_keys | grep -xF "$key" >/dev/null && peer_addresses | grep -xF "$(value Address "$file")" >/dev/null; then
-        error "No peer in $SERVER_CONFIG has the key of '$name', so nothing was removed. Its access may be under another key: remove the peer with $(value Address "$file") by hand"
-        return 1
+    if ! peer_keys | grep -xF "$key" >/dev/null; then
+        if may_have_peer "$file"; then
+            error "No peer in $SERVER_CONFIG has the key of '$name', so nothing was removed. Its access may be under another key: look for a peer that covers $(value Address "$file") and remove it by hand"
+            return 1
+        fi
+        result="It had no peer in $SERVER_CONFIG"
     fi
 
     without_peer "$key" "$name" | write_file "$SERVER_CONFIG" 600
@@ -178,7 +190,7 @@ remove_client() {
 
     mkdir -p "$CLIENT_DIR/archived"
     mv "$file" "$CLIENT_DIR/archived/$name-$(date +%Y%m%d-%H%M%S).conf"
-    success "Removed client '$name'. Its access has ended"
+    success "Removed client '$name'. $result"
 }
 
 list_clients() {

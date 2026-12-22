@@ -470,7 +470,7 @@ scenario_nokey() {
 # Runs without setup: the server file is written by hand.
 scenario_clients() {
     start clients || return 1
-    local manage="sudo ./scripts/vpn-client-manager.sh" name before
+    local manage="sudo ./scripts/vpn-client-manager.sh" name before address
     gw 'apt-get install -y wireguard-tools iptables >/dev/null 2>&1
         umask 077
         printf "[Interface]\nPrivateKey = %s\nAddress = 10.13.13.1/24\nListenPort = 51820\n\n# added by hand\n[Peer]\nPublicKey = %s\nAllowedIPs = 10.13.13.200/32\n" \
@@ -504,6 +504,10 @@ scenario_clients() {
     gw 'cp /etc/wireguard/wg0.conf /root/wg'
     gw "sed -i 's|^PublicKey = $second_key|PublicKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=|' /etc/wireguard/wg0.conf"
     refuses "removing a client whose peer has another key is refused" "nothing was removed" owner "$manage remove second"
+    for address in 10.13.13.3 10.13.13.0/24; do
+        gw "sed -i -E 's#^AllowedIPs = 10.13.13.3(/32)?\$#AllowedIPs = $address#' /etc/wireguard/wg0.conf; grep -x 'AllowedIPs = $address' /etc/wireguard/wg0.conf" >/dev/null || echo "not ok - cannot write $address"
+        refuses "the same when that peer's address is written $address" "nothing was removed" owner "$manage remove second"
+    done
     gw 'cat /root/wg > /etc/wireguard/wg0.conf; echo "[Interface]" > /etc/wireguard/clients/broken.conf'
     ok "a client file without a key does not end the list" owner "$manage list | tee /dev/stderr | grep 'second'"
     ok "vpn setup names peers without a client file" owner 'set -o pipefail; sudo ./scripts/vpn-setup.sh | grep "has access but no file"'
@@ -512,7 +516,7 @@ scenario_clients() {
     gw 'cp /etc/wireguard/wg0.conf /root/wg'
     owner "$manage add third" >/dev/null 2>&1
     gw 'cat /root/wg > /etc/wireguard/wg0.conf'
-    ok "a client without a peer, as after a new server file, can be removed and added again" owner "$manage remove third && $manage add third && $manage remove third"
+    ok "a client without a peer, as after a new server file, can be removed and added again" owner "$manage remove third | tee /dev/stderr | grep 'had no peer' && $manage add third && $manage remove third | grep 'access has ended'"
     fails "the second peer is gone from wg0.conf and from the interface" gw "{ cat /etc/wireguard/wg0.conf; wg show wg0 peers; } | grep -F '$second_key'"
     fails "the second no longer reaches the gateway" client 'ping -I wg0 -c 2 -W 2 10.13.13.1'
     ok "wg0.conf is what it was before the clients" gw 'diff -B /root/before.conf /etc/wireguard/wg0.conf && [[ "$(stat -c %a /etc/wireguard/wg0.conf)" == 600 ]]'
