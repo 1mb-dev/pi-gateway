@@ -112,7 +112,6 @@ pi-gateway/
 ```bash
 make test-unit              # BATS unit tests
 make test-docker            # Docker integration tests
-make test-all-integration   # Complete test suite
 make lint                   # Code quality checks
 ```
 

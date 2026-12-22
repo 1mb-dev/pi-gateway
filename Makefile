@@ -1,4 +1,4 @@
-.PHONY: help install setup test clean lint check validate deploy
+.PHONY: help setup test clean lint check validate deploy
 .DEFAULT_GOAL := help
 
 # Colors for output
@@ -10,8 +10,6 @@ RESET := \033[0m
 
 # Configuration
 SCRIPTS_DIR := scripts
-DOCS_DIR := docs
-ASSETS_DIR := assets
 
 help: ## Show this help message
 	@echo "$(BLUE)Pi Gateway - Homelab Bootstrap$(RESET)"
@@ -33,8 +31,6 @@ validate: ## Validate configuration files and scripts
 setup: check ## Run the main setup script (must be run on target Pi)
 	@echo "$(BLUE)Starting Pi Gateway setup...$(RESET)"
 	@sudo ./setup.sh
-
-install: setup ## Alias for setup
 
 test: ## Run tests and validation
 	@echo "$(BLUE)Running tests...$(RESET)"
@@ -59,10 +55,6 @@ backup-config: ## Backup existing system configurations before setup
 	@if [ -d /etc/wireguard ]; then cp -r /etc/wireguard backups/$(shell date +%Y%m%d_%H%M%S)/; fi
 	@echo "$(GREEN)Backup complete$(RESET)"
 
-generate-keys: ## Generate SSH and WireGuard keys
-	@echo "$(BLUE)Generating keys...$(RESET)"
-	@./scripts/generate-keys.sh
-
 status: ## Check status of Pi Gateway services
 	@echo "$(BLUE)Checking service status...$(RESET)"
 	@systemctl status ssh || true
@@ -75,15 +67,6 @@ logs: ## Show recent logs from Pi Gateway services
 	@journalctl -u ssh --no-pager -n 20 || true
 	@echo "$(YELLOW)WireGuard:$(RESET)"
 	@journalctl -u wg-quick@wg0 --no-pager -n 20 || true
-
-docs: ## Generate documentation
-	@echo "$(BLUE)Generating documentation...$(RESET)"
-	@if [ -f "scripts/generate-docs.sh" ]; then ./scripts/generate-docs.sh; fi
-
-structure: ## Create recommended directory structure
-	@echo "$(BLUE)Creating project structure...$(RESET)"
-	@mkdir -p $(SCRIPTS_DIR) $(CONFIG_DIR)/{wireguard,ssh,vnc,ddns} $(DOCS_DIR) assets extensions tests backups
-	@echo "$(GREEN)Directory structure created$(RESET)"
 
 cli: ## Launch interactive Pi Gateway CLI
 	@./scripts/pi-gateway-cli.sh
@@ -109,7 +92,7 @@ install-deps: ## Install development dependencies (shellcheck, etc.)
 		echo "$(RED)Package manager not found. Please install shellcheck manually.$(RESET)"; \
 	fi
 
-dev-setup: install-deps structure ## Set up development environment
+dev-setup: install-deps ## Set up development environment
 	@echo "$(GREEN)Development environment ready$(RESET)"
 
 test-dry-run-verbose: ## Run dry-run tests with verbose output
@@ -166,10 +149,6 @@ docker-cleanup: ## Clean up Docker test containers and images
 	@./tests/docker/docker-test.sh cleanup
 
 test-all: test-unit ## Run all tests
-
-test-all-integration: test-unit test-docker ## Run all tests including Docker integration
-
-test-all-complete: test-unit test-docker test-docker-systemd ## Run complete test suite (all modes)
 
 format: ## Format shell scripts and fix common issues
 	@echo "$(BLUE)Formatting shell scripts...$(RESET)"
