@@ -33,7 +33,7 @@ apply_kernel_settings() {
     local file=/etc/sysctl.d/99-pi-gateway-hardening.conf
     print_section "Kernel settings"
 
-    # Forwarding is left alone here. The VPN phase turns it on.
+    # Forwarding is left alone here. The firewall phase turns it on.
     write_file "$file" 644 <<'CONF'
 # Written by Pi Gateway
 

@@ -9,14 +9,56 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/common.sh"
 
+# The comment on the WireGuard rule tells a v1.4.0 firewall. This version replaces it, so the
+# same rules added by hand later are kept.
+remove_old_rules() {
+    local rule
+    local -a words
+    if is_dry_run || ! ufw show added | grep "comment 'WireGuard VPN'" >/dev/null; then
+        return 0
+    fi
+    while read -r rule; do
+        rule="${rule#ufw }"
+        rule="${rule% comment *}"
+        if [[ "$rule" == "route "* ]]; then
+            read -ra words <<<"route delete ${rule#route }"
+        else
+            read -ra words <<<"delete $rule"
+        fi
+        run_logged ufw --force "${words[@]}" || die "Cannot delete the old rule: $rule"
+    done < <(ufw show added | grep -E "^ufw route allow in on eth0 out on wg0$|comment '(HTTP for VPN clients|HTTP for local network|DNS for VPN clients)'")
+    success "Removed the rules of an earlier version that let the network into the VPN"
+}
+
+# Rules without a source that let TCP in on 22 or 2222. These files hold what ufw made of each
+# rule: application names, lists and ranges are already ports there.
+open_ssh_rules() {
+    awk -v ssh="$DEFAULT_SSH_PORT" '
+        !/^-A ufw6?-user-input .*-j (ACCEPT|ufw6?-user-limit-accept)( |$)/ { next }
+        / -i wg0 / || / -p (udp|esp|ah|gre|igmp|ipv6) / { next }
+        / -s / && !/ -s (0\.0\.0\.0|::)\/0 / { next }
+        {
+            covered = 1
+            for (i = 1; i < NF; i++) if ($i ~ /^--dports?$/) {
+                covered = 0
+                n = split($(i + 1), parts, ",")
+                for (j = 1; j <= n; j++) {
+                    if (split(parts[j], ends, ":") == 1) ends[2] = ends[1]
+                    if ((ends[1] <= 22 && 22 <= ends[2]) || (ends[1] <= ssh + 0 && ssh + 0 <= ends[2])) covered = 1
+                }
+            }
+            if (covered) print
+        }' /etc/ufw/user.rules /etc/ufw/user6.rules
+}
+
 # Someone else's rule is not ours to delete, and with passwords on it must not stay unseen.
 check_no_open_ssh() {
     local rules
-    rules="$(ufw show added | grep -E '^ufw (allow|limit) (in )?(22|2222|ssh|OpenSSH|22/tcp|2222/tcp)( comment .*)?$' || true)"
+    rules="$(open_ssh_rules)" || return 1
     if [[ -n "$rules" ]]; then
         error "SSH still accepts passwords, and these rules open it to every address:"
         echo "$rules" >&2
-        error "Delete each with 'sudo ufw delete <rule>', then run this again"
+        error "Find each in 'sudo ufw show added', delete it with 'sudo ufw delete <rule>', then run this again"
         return 1
     fi
 }
@@ -64,6 +106,7 @@ main() {
         check_sessions_stay_allowed || exit 1
     fi
 
+    remove_old_rules
     if [[ -f "$WG_CONFIG" ]] || is_dry_run; then
         run_logged ufw allow "$DEFAULT_VPN_PORT/udp" comment "Pi Gateway WireGuard" || die "Cannot set the WireGuard rule"
         # Out only: what comes back belongs to a connection a VPN client opened.
@@ -72,9 +115,19 @@ main() {
 
     run_logged ufw logging on || die "Cannot turn on logging"
     run_logged ufw --force enable || die "ufw does not start"
-    run systemctl enable --quiet ufw
+    run systemctl enable --quiet --now ufw
     if ! is_dry_run && ! LC_ALL=C ufw status | grep '^Status: active' >/dev/null; then
         die "ufw is not active"
+    fi
+
+    # Only now: without ufw, forwarding would let every neighbour through to the VPN clients. The
+    # file sorts after the hardening file, so its value is the one left after a boot.
+    if [[ -f "$WG_CONFIG" ]] || is_dry_run; then
+        write_file /etc/sysctl.d/99-pi-gateway-vpn.conf 644 <<'CONF'
+# Written by Pi Gateway: VPN clients reach other networks through this machine
+net.ipv4.ip_forward = 1
+CONF
+        run_logged sysctl -p /etc/sysctl.d/99-pi-gateway-vpn.conf || die "Cannot turn on forwarding"
     fi
 
     if [[ "$state" == "final" ]]; then

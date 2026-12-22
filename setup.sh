@@ -95,14 +95,13 @@ ask_everything() {
     local answer
 
     SELECTED=(requirements dependencies hardening ssh)
-    if ask "Install the WireGuard VPN?"; then
-        SELECTED+=(vpn)
+    if ask "Install the WireGuard VPN and the firewall it needs?"; then
+        SELECTED+=(vpn firewall)
         if [[ -z "$ENDPOINT" ]] && ! get_endpoint >/dev/null; then
             read -r -p "Name or address VPN clients connect to (empty to set it later): " ENDPOINT
             [[ -z "$ENDPOINT" ]] || check_endpoint "$ENDPOINT" || exit 1
         fi
-    fi
-    if ask "Install the firewall?"; then
+    elif ask "Install the firewall?"; then
         SELECTED+=(firewall)
     fi
     if [[ -z "$SSH_KEYS" ]]; then

@@ -95,13 +95,6 @@ main() {
         die "$WG_CONFIG has no usable PrivateKey line. Repair it or move it away, then run this again"
     fi
 
-    # Sorts after the hardening file, so this value is the one left after a boot.
-    write_file /etc/sysctl.d/99-pi-gateway-vpn.conf 644 <<'CONF'
-# Written by Pi Gateway: VPN clients reach other networks through this machine
-net.ipv4.ip_forward = 1
-CONF
-    run_logged sysctl -p /etc/sysctl.d/99-pi-gateway-vpn.conf || die "Cannot turn on forwarding"
-
     run systemctl enable --quiet wg-quick@wg0
     run systemctl reset-failed wg-quick@wg0
     run systemctl start wg-quick@wg0 || die "WireGuard does not start. See: journalctl -u wg-quick@wg0"
@@ -109,6 +102,7 @@ CONF
         die "wg0 is not up"
     fi
     success "WireGuard listens on port $DEFAULT_VPN_PORT"
+    info "Clients reach other networks once the firewall phase has run: it turns on forwarding"
 }
 
 main "$@"
