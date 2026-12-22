@@ -1,6 +1,4 @@
-# Example values in commented-out ddclient blocks, not credentials. Commit-pinned lines match
-# CI's history scan; file-pinned lines match a scan of the working tree.
+# Example values in commented-out ddclient blocks, not credentials. The file is gone from the
+# tree; these lines match CI's history scan.
 87b7bd9cf15edaa9efeb51837923fca169bb8ff7:config/ddns/ddclient.conf.template:generic-api-key:97
 87b7bd9cf15edaa9efeb51837923fca169bb8ff7:config/ddns/ddclient.conf.template:generic-api-key:138
-config/ddns/ddclient.conf.template:generic-api-key:97
-config/ddns/ddclient.conf.template:generic-api-key:138

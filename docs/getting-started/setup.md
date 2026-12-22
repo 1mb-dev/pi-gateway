@@ -28,7 +28,6 @@ Steps covered in this guide:
 3. Run interactive setup
 4. Verify installation
 5. Configure and customize
-5. [Configuration Options](#configuration-options)
 6. [First Run Setup](#first-run-setup)
 7. [Post-Installation](#post-installation)
 8. [Verification](#verification)
@@ -150,74 +149,6 @@ make check
 # - Required packages
 # - Network connectivity
 # - Permissions
-```
-
-### 3. Review Configuration
-
-```bash
-# Copy configuration template
-cp config/setup.conf.template config/setup.conf
-
-# Edit configuration (optional)
-nano config/setup.conf
-```
-
-## Configuration Options
-
-### Basic Configuration
-
-Edit `config/setup.conf` to customize your installation:
-
-```bash
-# Core Components
-ENABLE_SSH=true                    # SSH hardening and security
-ENABLE_VPN=true                    # WireGuard VPN server
-ENABLE_FIREWALL=true               # UFW firewall configuration
-ENABLE_REMOTE_DESKTOP=false        # VNC/RDP (set true if needed)
-ENABLE_DDNS=true                   # Dynamic DNS (recommended)
-
-# Network Settings
-SSH_PORT=2222                      # Custom SSH port
-VPN_PORT=51820                     # WireGuard port
-VPN_NETWORK="10.13.13.0/24"        # VPN network range
-```
-
-### Advanced Configuration
-
-```bash
-# Security Settings
-FAIL2BAN_ENABLED=true              # Intrusion detection
-FAIL2BAN_BAN_TIME=3600             # Ban duration (1 hour)
-FAIL2BAN_MAX_RETRY=3               # Failed attempts before ban
-
-# Dynamic DNS Configuration
-DDNS_PROVIDER="duckdns"            # Provider choice
-DDNS_HOSTNAME="your-domain"        # Your hostname
-DDNS_TOKEN="your-token"            # Provider API token
-```
-
-### Dynamic DNS Setup
-
-#### DuckDNS (Recommended)
-
-1. Visit [DuckDNS.org](https://www.duckdns.org)
-2. Create account and domain (e.g., `myhome.duckdns.org`)
-3. Copy your token
-4. Update configuration:
-
-```bash
-DDNS_PROVIDER="duckdns"
-DUCKDNS_DOMAIN="myhome.duckdns.org"
-DUCKDNS_TOKEN="your-token-here"
-```
-
-#### Cloudflare
-
-```bash
-DDNS_PROVIDER="cloudflare"
-CLOUDFLARE_EMAIL="your@email.com"
-CLOUDFLARE_API_KEY="your-api-key"
-CLOUDFLARE_DOMAIN="yourdomain.com"
 ```
 
 ## First Run Setup

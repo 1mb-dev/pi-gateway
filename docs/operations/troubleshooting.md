@@ -87,28 +87,6 @@ sudo nano /etc/apt/apt.conf.d/95proxies
 # Add: Acquire::http::Proxy "http://proxy:port";
 ```
 
-### Configuration Issues
-
-#### Problem: Invalid configuration values
-
-```bash
-# Error: Invalid port number in setup.conf
-```
-
-**Solution:**
-```bash
-# Review configuration file
-nano config/setup.conf
-
-# Common issues and fixes:
-# - Port numbers: Must be 1-65535
-# - IP ranges: Use valid CIDR notation (e.g., 10.13.13.0/24)
-# - Booleans: Use true/false (lowercase)
-
-# Validate configuration
-./setup.sh --dry-run --validate-config
-```
-
 ## SSH Connection Problems
 
 ### Cannot Connect to SSH

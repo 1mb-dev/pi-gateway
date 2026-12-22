@@ -102,7 +102,6 @@ Full documentation at [1mb-dev.github.io/pi-gateway](https://1mb-dev.github.io/p
 pi-gateway/
 ├── setup.sh                      # Master setup script
 ├── scripts/                      # Modular service scripts
-├── config/                       # Configuration templates
 ├── docs/                         # Documentation
 ├── extensions/                   # Optional future services
 └── tests/                       # Validation scripts

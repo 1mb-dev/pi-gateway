@@ -56,13 +56,11 @@ config/secrets/
 *secrets*
 
 # Generated configuration files
-config/generated/
 *.generated.conf
 
 # Backup files
 *.bak
 *.backup
-config/*.bak
 scripts/*.bak
 
 # WireGuard keys and configs (will be generated)

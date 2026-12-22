@@ -9,7 +9,6 @@ BLUE := \033[34m
 RESET := \033[0m
 
 # Configuration
-CONFIG_DIR := config
 SCRIPTS_DIR := scripts
 DOCS_DIR := docs
 ASSETS_DIR := assets
@@ -51,7 +50,6 @@ clean: ## Clean up temporary files and generated configs
 	@find . -name "*.tmp" -delete
 	@find . -name "*.temp" -delete
 	@find . -name "*.bak" -delete
-	@rm -rf $(CONFIG_DIR)/generated/
 	@echo "$(GREEN)Cleanup complete$(RESET)"
 
 backup-config: ## Backup existing system configurations before setup

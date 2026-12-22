@@ -41,15 +41,6 @@ The system demonstrates **excellent modularity** with:
 - **Clear Interfaces**: Standardized error handling, logging, and state management
 
 #### **Infrastructure as Code Implementation**
-```bash
-# Configuration management through structured files
-config/
-├── setup.conf              # Environment-specific settings
-├── security-hardening.conf # Security policy definitions
-├── monitoring.conf         # Metrics and alerting rules
-└── container-support.conf  # Service orchestration
-```
-
 **IaC Principles Well Implemented:**
 - ✅ **Declarative Configuration**: JSON/conf-based state management
 - ✅ **Version Control**: All configurations tracked in Git

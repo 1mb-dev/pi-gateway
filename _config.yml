@@ -61,7 +61,6 @@ exclude:
   - scripts/
   - tests/
   - extensions/
-  - config/
   - todos/
   - CHANGELOG.md
   - LICENSE
