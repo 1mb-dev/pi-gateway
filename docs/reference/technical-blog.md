@@ -60,11 +60,6 @@ graph TB
         F
         G
     end
-
-    subgraph "Optional Components"
-        H
-        I
-    end
 ```
 
 Each phase is implemented as an independent bash script in the `scripts/` directory. The master orchestrator (`setup.sh`) coordinates execution, handles failures, and maintains state. This design allows users to run individual components or compose them based on requirements.
