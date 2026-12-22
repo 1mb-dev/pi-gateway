@@ -227,13 +227,13 @@ sudo journalctl -u ssh
 sudo ufw status verbose
 
 # Add new rule
-sudo ufw allow from 192.168.1.0/24 to any port 22
+sudo ufw allow from 192.168.1.0/24 to any port 443 proto tcp
 
 # Remove rule
-sudo ufw delete allow 22
+sudo ufw delete allow from 192.168.1.0/24 to any port 443 proto tcp
 
-# Reset firewall (caution!)
-sudo ufw --force reset
+# Bring back the rules for SSH and WireGuard
+sudo ./scripts/firewall-setup.sh
 ```
 
 #### Fail2ban
@@ -393,8 +393,8 @@ sudo crontab -l
 #### Update Security Rules
 
 ```bash
-# Update fail2ban filters
-sudo nano /etc/fail2ban/jail.local
+# Change fail2ban limits, in a file read after the one setup writes
+sudo nano /etc/fail2ban/jail.d/zz-local.local
 
 # Restart fail2ban
 sudo systemctl restart fail2ban
@@ -447,7 +447,7 @@ rsync -av /opt/pi-gateway/ /mnt/backup/pi-gateway/
 sudo systemctl status ssh
 
 # Verify port configuration
-sudo grep Port /etc/ssh/sshd_config
+sudo sshd -T | grep '^port'
 
 # Check firewall
 sudo ufw status

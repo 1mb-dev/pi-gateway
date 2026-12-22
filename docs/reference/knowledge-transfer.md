@@ -668,7 +668,7 @@ Before merging to main:
 
 1. **"I made an SSH config change without testing fail2ban interaction"**
    - Lesson: Test SSH + fail2ban together (not in isolation)
-   - Action: Always run `make test-integration` before pushing SSH changes
+   - Action: Always run `make test-docker` before pushing SSH changes
 
 2. **"I assumed all Raspberry Pi models have the same hardware"**
    - Lesson: Pi Zero, Pi 1, Pi 4 have different capabilities

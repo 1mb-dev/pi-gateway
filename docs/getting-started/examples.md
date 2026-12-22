@@ -44,7 +44,7 @@ sudo journalctl -u wg-quick -f   # VPN logs
 sudo ufw status                   # Firewall rules
 
 # Test SSH connection
-ssh -i ~/.ssh/pi-gateway-key user@your-domain.duckdns.org
+ssh -p 2222 you@your-domain.duckdns.org
 
 # Export VPN client config for new device
 sudo ./scripts/vpn-client-manager.sh show my-client

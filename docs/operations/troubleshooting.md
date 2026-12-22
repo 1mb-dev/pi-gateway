@@ -348,18 +348,11 @@ sudo /path/to/service --debug
 # Check firewall status
 sudo ufw status verbose
 
-# Allow specific service
-sudo ufw allow 22/tcp
-sudo ufw allow 51820/udp
+# Bring back the rules for SSH and WireGuard
+sudo ./scripts/firewall-setup.sh
 
-# Allow from specific network
-sudo ufw allow from 192.168.1.0/24
-
-# Temporarily disable firewall for testing
-sudo ufw disable
-# Test service
-# Re-enable firewall
-sudo ufw enable
+# Allow another service, from one network only
+sudo ufw allow from 192.168.1.0/24 to any port 443 proto tcp
 ```
 
 ## Performance Issues

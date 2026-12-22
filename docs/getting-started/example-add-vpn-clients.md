@@ -36,7 +36,7 @@ sudo ./scripts/vpn-client-manager.sh show phone
 
 **macOS and Windows:** copy the file to the computer and import it in the WireGuard app. Delete the copy afterwards.
 
-**Linux:** save it as `/etc/wireguard/gateway.conf`, mode 600, then `sudo wg-quick up gateway`.
+**Linux:** save it as `/etc/wireguard/gateway.conf`, mode 600, then `sudo wg-quick up gateway`. The file sets a DNS server, which needs `resolvconf` on Debian: `sudo apt install openresolv`.
 
 All of the client's traffic goes through the Pi. The tunnel carries IPv4 only: IPv6 traffic is sent into it and stops there.
 

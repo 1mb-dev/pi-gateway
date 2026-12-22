@@ -100,7 +100,7 @@ make test-docker            # The real setup, in Docker containers
 make lint                   # Code quality checks
 ```
 
-`make test-docker` needs privileged containers and WireGuard in the kernel. It runs Debian trixie, not Raspberry Pi hardware or Raspberry Pi OS.
+`make test-docker` needs privileged containers and WireGuard in the kernel. Setup's kernel settings reach the machine Docker runs on, and stay until it restarts. It runs Debian trixie, not Raspberry Pi hardware or Raspberry Pi OS.
 
 ## Contributing
 

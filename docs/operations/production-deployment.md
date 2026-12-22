@@ -101,8 +101,14 @@ make check
 ### 2. Run Setup
 
 ```bash
+# On your computer
+scp ~/.ssh/id_ed25519.pub you@raspberrypi.local:
+
+# On the Pi
 sudo ./setup.sh --ssh-key-file ~/id_ed25519.pub --endpoint home.example.org
 ```
+
+Setup turns off avahi, so `raspberrypi.local` stops working. Use the Pi's address from then on.
 
 Then finalize SSH, as described in [Configure SSH Access]({{ site.baseurl }}/getting-started/example-configure-ssh/).
 
@@ -287,8 +293,8 @@ sudo dhclient -r && sudo dhclient
 # Restart networking
 sudo systemctl restart networking
 
-# Reset firewall
-sudo ufw --force reset
+# Bring back the firewall rules for SSH and WireGuard
+sudo ./scripts/firewall-setup.sh
 ```
 
 ## Production Deployment Checklist

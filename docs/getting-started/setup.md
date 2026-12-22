@@ -114,6 +114,10 @@ cd pi-gateway
 ### 2. Run Setup
 
 ```bash
+# On your computer
+scp ~/.ssh/id_ed25519.pub you@192.168.1.100:
+
+# On the Pi
 sudo ./setup.sh --ssh-key-file ~/id_ed25519.pub --endpoint home.example.org
 ```
 
@@ -126,6 +130,8 @@ sudo ./setup.sh --ssh-key-file ~/id_ed25519.pub --endpoint home.example.org
 | `--dry-run` | Print the changes, make none |
 
 Run it with `sudo` from the account you log in with. It is safe to run again.
+
+Setup turns off avahi, so names such as `raspberrypi.local` stop working. Use the Pi's address from then on.
 
 ### 3. Finalize SSH
 

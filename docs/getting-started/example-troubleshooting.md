@@ -316,7 +316,7 @@ sudo cat /etc/wireguard/wg0.conf
 # Restart WireGuard:
 sudo systemctl restart wg-quick@wg0
 
-# If still broken, regenerate:
+# If still broken, let setup check it. It keeps the server and its clients:
 sudo ./scripts/vpn-setup.sh
 ```
 
@@ -605,7 +605,7 @@ sudo journalctl -p err -n 100 > errors.txt
 | `Permission denied` | Not authorized | Use sudo for system commands |
 | `Connection refused` | Service not listening | Start the service |
 | `Connection timeout` | Host unreachable or blocked | Check firewall, routing, network |
-| `Host key verification failed` | First-time connection | Answer `yes` to accept key |
+| `Host key verification failed` | The host key is not the one stored: the Pi was reinstalled, or another machine answers | Compare with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the Pi before accepting |
 | `Device or resource busy` | File/device locked | Restart service or reboot |
 
 ## FAQ
