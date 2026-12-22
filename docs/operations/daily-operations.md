@@ -393,7 +393,8 @@ sudo crontab -l
 #### Update Security Rules
 
 ```bash
-# Change fail2ban limits, in a file read after the one setup writes
+# Change fail2ban limits or the addresses it never bans (ignoreip), under a [sshd] line,
+# in a file read after the one setup writes
 sudo nano /etc/fail2ban/jail.d/zz-local.local
 
 # Restart fail2ban

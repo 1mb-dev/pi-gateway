@@ -865,14 +865,11 @@ sudo ufw status | grep 51820
 # 1. Check it's not in deny-all mode
 sudo ufw status
 
-# 2. Allow SSH if locked out
-sudo ufw allow 22
+# 2. Bring back the rules for SSH and WireGuard
+sudo ./scripts/firewall-setup.sh
 
 # 3. Check rules are correct
 sudo ufw status numbered
-
-# 4. If misconfigured, reset carefully
-sudo ufw reset  # WARNING: Removes all rules!
 ```
 
 ### Safe Production Debugging
@@ -1080,8 +1077,7 @@ Recovery:
 # 1. Connect keyboard + monitor to Pi
 # 2. Become root: sudo su
 # 3. Check UFW: ufw status
-# 4. Allow SSH: ufw allow 22
-# 5. Or reset: ufw reset
+# 4. Bring back the rules for SSH and WireGuard: ./scripts/firewall-setup.sh
 ```
 
 **Issue 3: VPN Not Working**
