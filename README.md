@@ -102,7 +102,6 @@ Full documentation at [1mb-dev.github.io/pi-gateway](https://1mb-dev.github.io/p
 pi-gateway/
 ├── setup.sh                      # Master setup script
 ├── scripts/                      # Modular service scripts
-├── config/                       # Configuration templates
 ├── docs/                         # Documentation
 ├── extensions/                   # Optional future services
 └── tests/                       # Validation scripts
@@ -113,7 +112,6 @@ pi-gateway/
 ```bash
 make test-unit              # BATS unit tests
 make test-docker            # Docker integration tests
-make test-all-integration   # Complete test suite
 make lint                   # Code quality checks
 ```
 

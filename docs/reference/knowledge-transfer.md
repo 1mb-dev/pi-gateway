@@ -116,7 +116,7 @@ Homelab users and small businesses need secure remote access without the complex
 - Rate limiting and DDoS protection
 - Purpose: Network security boundary
 
-**4. System Hardening (security-hardening.sh, system-hardening.sh)**
+**4. System Hardening (system-hardening.sh)**
 - OS security best practices
 - Automatic security updates
 - Audit logging configuration
@@ -214,9 +214,6 @@ Key Pattern: Each extension is self-contained and installable independently
 
 ```
 User runs: make setup
-    │
-    ├─> Pre-flight Check (pre-flight-check.sh)
-    │   └─ Verify OS, architecture, hardware
     │
     ├─> Check Requirements (check-requirements.sh)
     │   └─ Verify dependencies available
@@ -472,13 +469,8 @@ pi-gateway/
 │   ├── vpn-setup.sh           # VPN configuration
 │   ├── firewall-setup.sh      # Firewall rules
 │   ├── system-hardening.sh    # OS hardening
-│   ├── security-hardening.sh  # Additional security
 │   ├── pi-gateway-cli.sh      # Interactive CLI
 │   └── ... (other scripts)
-├── config/                     # Configuration templates
-│   ├── ssh_config             # SSH daemon config template
-│   ├── wireguard.conf         # VPN config template
-│   └── ... (other configs)
 ├── docs/                       # Documentation
 │   ├── quick-start.md
 │   ├── setup-guide.md
@@ -527,7 +519,7 @@ bash -x ./scripts/check-requirements.sh
 6. Test locally before pushing
 
 **Modifying Configuration:**
-1. Edit template in `config/`
+1. Edit the setting in the phase script that writes it
 2. Test with: `./scripts/check-requirements.sh --dry-run`
 3. Run full test suite: `make test`
 4. Document changes in PR
@@ -647,8 +639,7 @@ Example: Testing SSH hardening
 ```bash
 # Test: Verify SSH key-based auth is enforced
 @test "SSH disables password authentication" {
-  # Mock: Simulate /etc/ssh/sshd_config
-  run grep "PasswordAuthentication no" config/ssh_config
+  run grep "PasswordAuthentication no" scripts/ssh-setup.sh
   [ "$status" -eq 0 ]
 }
 ```
@@ -847,19 +838,13 @@ read -r -p "text" var
 
 **Priority: Medium**
 
-1. **Consolidate Hardening Scripts**
-   - Current: `security-hardening.sh` + `system-hardening.sh` (overlap)
-   - Better: Single unified hardening script
-   - Effort: 2 hours
-   - Impact: Simpler maintenance, clearer logic
-
-2. **Improve Error Messages**
+1. **Improve Error Messages**
    - Current: Generic failures ("ssh-setup failed")
    - Better: Specific errors ("SSH key generation failed: permission denied")
    - Effort: 3-4 hours
    - Impact: Faster troubleshooting for users
 
-3. **Add Dry-Run for All Scripts**
+2. **Add Dry-Run for All Scripts**
    - Current: Only some scripts have --dry-run
    - Better: All scripts support preview mode
    - Effort: 4-5 hours
@@ -1039,7 +1024,7 @@ UFW BLOCK IN=eth0 OUT= MAC=... SRC=203.0.113.5 DST=192.168.1.1 PROTO=TCP SPT=543
 sudo sshd -t
 
 # 2. Look for recent config changes
-git log --oneline config/ssh_config
+git log --oneline scripts/ssh-setup.sh
 
 # 3. Check permissions
 ls -la /etc/ssh/sshd_config
@@ -1398,10 +1383,10 @@ make test  # All 40 tests pass
 head -30 setup.sh
 
 # 4. Show SSH hardening
-grep "PasswordAuthentication" config/ssh_config
+grep "PasswordAuthentication" scripts/ssh-setup.sh
 
 # 5. Show VPN configuration
-cat config/wireguard.conf
+grep -A 20 "^\[Interface\]" scripts/vpn-setup.sh
 
 # 6. Show documentation
 ls docs/
@@ -1429,8 +1414,8 @@ grep "apt-get install" scripts/install-dependencies.sh
 ./scripts/ssh-setup.sh --dry-run
 
 # 6. Review the configurations that would be applied
-cat config/ssh_config
-cat config/wireguard.conf
+grep -E "^(Port|PermitRootLogin|PasswordAuthentication)" scripts/ssh-setup.sh
+grep -A 20 "^\[Interface\]" scripts/vpn-setup.sh
 ```
 
 ### Hands-On Exercise: Deploy to Docker (45 minutes)

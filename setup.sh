@@ -18,9 +18,6 @@ set -eo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/scripts/common.sh"
 
-# Configuration
-readonly CONFIG_FILE="$SCRIPT_DIR/config/setup.conf"
-
 # Setup phases
 readonly PHASES=(
     "requirements"

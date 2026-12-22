@@ -41,15 +41,6 @@ The system demonstrates **excellent modularity** with:
 - **Clear Interfaces**: Standardized error handling, logging, and state management
 
 #### **Infrastructure as Code Implementation**
-```bash
-# Configuration management through structured files
-config/
-├── setup.conf              # Environment-specific settings
-├── security-hardening.conf # Security policy definitions
-├── monitoring.conf         # Metrics and alerting rules
-└── container-support.conf  # Service orchestration
-```
-
 **IaC Principles Well Implemented:**
 - ✅ **Declarative Configuration**: JSON/conf-based state management
 - ✅ **Version Control**: All configurations tracked in Git
@@ -100,7 +91,7 @@ The security implementation is **exemplary** with multiple layers:
 
 ```bash
 # Security layers implemented:
-1. Kernel Hardening (security-hardening.sh)
+1. Kernel Hardening (system-hardening.sh)
    - Address space randomization (ASLR)
    - Kernel pointer restrictions
    - Memory protection
@@ -121,17 +112,9 @@ The security implementation is **exemplary** with multiple layers:
    - Audit logging
 ```
 
-#### **Compliance Framework**
-```bash
-# CIS Benchmark compliance implemented
-./scripts/security-hardening.sh check
-# Outputs compliance score with detailed findings
-```
-
 **Security Best Practices Implemented:**
 - ✅ **Principle of Least Privilege**: Service accounts with minimal permissions
 - ✅ **Secure by Default**: All services start with hardened configurations
-- ✅ **Audit Trail**: Comprehensive logging with auditd integration
 - ✅ **Key Management**: Proper SSH key lifecycle and rotation
 - ✅ **Container Security**: seccomp profiles and capability dropping
 

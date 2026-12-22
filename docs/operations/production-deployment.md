@@ -206,19 +206,6 @@ sudo ufw allow 80/tcp     # HTTP (if needed)
 sudo ufw allow 443/tcp    # HTTPS (if needed)
 ```
 
-### 3. Security Hardening
-
-```bash
-# Apply comprehensive security hardening
-./scripts/security-hardening.sh harden
-
-# Run compliance checks
-./scripts/security-hardening.sh check
-
-# Generate security report
-./scripts/security-hardening.sh report
-```
-
 ## Production Hardening
 
 ### 1. System Optimization
@@ -451,9 +438,6 @@ git pull && make update
 ### 2. Access Control
 
 ```bash
-# Regular security audit
-./scripts/security-hardening.sh check
-
 # Review access logs
 sudo journalctl -u ssh -f
 

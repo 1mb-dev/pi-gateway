@@ -252,7 +252,6 @@ The testing infrastructure mirrors the modular architecture. We use BATS (Bash A
 }
 
 # Integration tests use Docker
-# tests/docker/e2e-test.sh
 
 docker run --privileged \
   -v "$PWD:/workspace" \
