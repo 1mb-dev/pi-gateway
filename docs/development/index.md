@@ -1,17 +1,12 @@
 ---
 title: Development
 nav_order: 5
-has_children: true
 layout: default
 ---
 
 # Development
 
-Contributing to Pi Gateway, extending functionality, and working with the codebase.
-
-## Guides
-
-- **[Extensions]({{ site.baseurl }}/development/extensions/)** — Building custom extensions for Pi Gateway
+Contributing to Pi Gateway and working with the codebase.
 
 ## Development Setup
 

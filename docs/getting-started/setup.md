@@ -193,7 +193,6 @@ Configure your router to forward these ports to your Pi:
 
 - **SSH**: External port → Pi IP:2222
 - **VPN**: External port → Pi IP:51820
-- **VNC**: External port → Pi IP:5900 (if enabled)
 
 Example router configuration:
 ```

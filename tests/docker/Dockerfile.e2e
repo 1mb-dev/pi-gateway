@@ -110,7 +110,7 @@ RUN echo '#!/bin/bash' > /opt/vc/bin/vcgencmd && \
 ENV PATH="/opt/vc/bin:${PATH}"
 
 # Expose common Pi Gateway ports
-EXPOSE 22 2222 51820/udp 5901
+EXPOSE 22 2222 51820/udp
 
 # Set up systemd as init system for realistic testing
 ENTRYPOINT ["/sbin/init"]

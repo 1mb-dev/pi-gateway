@@ -44,17 +44,6 @@ readonly NETWORK_PACKAGES=(
     "netfilter-persistent"
 )
 
-readonly REMOTE_DESKTOP_PACKAGES=(
-    "realvnc-vnc-server"
-    "realvnc-vnc-viewer"
-    "xrdp"
-)
-
-readonly DDNS_PACKAGES=(
-    "ddclient"
-    "dnsutils"
-)
-
 readonly MONITORING_PACKAGES=(
     "htop"
     "iotop"
@@ -236,32 +225,6 @@ install_wireguard() {
     fi
 }
 
-install_realvnc() {
-    print_section "RealVNC Installation"
-
-    # Check if we're on Raspberry Pi OS (RealVNC comes pre-installed)
-    if [[ -f /etc/os-release ]] && grep -q "Raspberry Pi OS" /etc/os-release; then
-        info "Raspberry Pi OS detected - RealVNC should be pre-installed"
-
-        if (command -v mock_systemctl >/dev/null 2>&1 && (is_dry_run || is_mocked "system") && mock_systemctl list-unit-files | grep -q vncserver) || systemctl list-unit-files 2>/dev/null | grep -q vncserver; then
-            success "RealVNC server found"
-            ((PACKAGES_INSTALLED++))
-        else
-            warning "RealVNC server not found, attempting manual installation"
-            install_package_category "RealVNC Fallback" "${REMOTE_DESKTOP_PACKAGES[@]}"
-        fi
-    else
-        info "Installing alternative VNC server..."
-        if (command -v mock_apt >/dev/null 2>&1 && (is_dry_run || is_mocked "system") && mock_apt install -y tightvncserver) || apt install -y tightvncserver 2>&1 | tee -a "$LOG_FILE"; then
-            success "TightVNC server installed as alternative"
-            ((PACKAGES_INSTALLED++))
-        else
-            error "Failed to install VNC server"
-            ((PACKAGES_FAILED++))
-        fi
-    fi
-}
-
 configure_services() {
     print_section "Service Configuration"
 
@@ -367,7 +330,6 @@ backup_original_configs() {
         "/etc/ssh/sshd_config"
         "/etc/ufw/ufw.conf"
         "/etc/fail2ban/jail.conf"
-        "/etc/ddclient.conf"
     )
 
     for config_file in "${config_files[@]}"; do
@@ -511,10 +473,6 @@ main() {
         echo "   wireguard installed successfully"
         echo "WireGuard tools verification skipped in dry-run mode"
 
-        echo "--- VNC Server ---"
-        echo "Installing alternative VNC server..."
-        echo "   TightVNC server installed as alternative"
-
         echo "--- Service Configuration ---"
         echo "Creating Pi Gateway service user..."
         echo "   Service user created"
@@ -546,13 +504,11 @@ main() {
     install_package_category "Core System Packages" "${CORE_PACKAGES[@]}"
     install_package_category "Security Packages" "${SECURITY_PACKAGES[@]}"
     install_package_category "Network Packages" "${NETWORK_PACKAGES[@]}"
-    install_package_category "Dynamic DNS Packages" "${DDNS_PACKAGES[@]}"
     install_package_category "Monitoring Tools" "${MONITORING_PACKAGES[@]}"
     install_package_category "Optional Packages" "${OPTIONAL_PACKAGES[@]}"
 
     # Special installations
     install_wireguard
-    install_realvnc
     install_python_packages
 
     # Configuration

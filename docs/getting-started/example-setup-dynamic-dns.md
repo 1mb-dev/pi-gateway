@@ -8,6 +8,8 @@ layout: default
 
 # Example 4: Set Up Dynamic DNS
 
+> **Not in setup.** `setup.sh` has no dynamic DNS step. Run the update client from your provider.
+
 Keep your Pi Gateway accessible even when your ISP changes your IP address.
 
 ## Why Dynamic DNS?

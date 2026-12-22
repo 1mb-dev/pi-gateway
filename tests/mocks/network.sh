@@ -66,8 +66,8 @@ EOF
         fi
     fi
 
-    # Fall back to real nslookup
-    nslookup "$target"
+    # Fall back to a real lookup
+    getent hosts "$target"
 }
 
 # Mock network interface detection

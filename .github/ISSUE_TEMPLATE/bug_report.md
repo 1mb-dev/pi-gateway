@@ -24,7 +24,7 @@ What actually happened.
 - **Pi Gateway Version:** (run `cat VERSION`)
 - **Raspberry Pi Model:** (e.g., Pi 4 Model B 8GB)
 - **OS:** (run `cat /etc/os-release | grep PRETTY_NAME`)
-- **Installation Method:** (quick-install / manual / git clone)
+- **Installation Method:** (git clone / manual)
 
 ## Logs
 ```

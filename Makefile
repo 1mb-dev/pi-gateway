@@ -59,7 +59,6 @@ status: ## Check status of Pi Gateway services
 	@echo "$(BLUE)Checking service status...$(RESET)"
 	@systemctl status ssh || true
 	@systemctl status wg-quick@wg0 || true
-	@systemctl status vncserver-x11-serviced || true
 
 logs: ## Show recent logs from Pi Gateway services
 	@echo "$(BLUE)Recent service logs:$(RESET)"
@@ -67,9 +66,6 @@ logs: ## Show recent logs from Pi Gateway services
 	@journalctl -u ssh --no-pager -n 20 || true
 	@echo "$(YELLOW)WireGuard:$(RESET)"
 	@journalctl -u wg-quick@wg0 --no-pager -n 20 || true
-
-cli: ## Launch interactive Pi Gateway CLI
-	@./scripts/pi-gateway-cli.sh
 
 vpn-add: ## Add VPN client (usage: make vpn-add CLIENT=name)
 	@if [ -z "$(CLIENT)" ]; then echo "$(RED)Usage: make vpn-add CLIENT=client-name$(RESET)"; exit 1; fi

@@ -25,13 +25,12 @@ Pi Gateway is a modular homelab automation project. This page reviews its design
 
 #### **Modular Architecture Excellence**
 ```bash
-# Clean separation of concerns with 21 specialized scripts
+# Clean separation of concerns
 scripts/
 ├── Core Infrastructure (setup.sh, check-requirements.sh)
 ├── Security Layer (ssh-setup.sh, firewall-setup.sh, system-hardening.sh)
-├── Connectivity (vpn-setup.sh, ddns-setup.sh, remote-desktop.sh)
-├── Management (pi-gateway-cli.sh, vpn-client-manager.sh)
-└── Advanced Features (monitoring-system.sh, auto-maintenance.sh)
+├── Connectivity (vpn-setup.sh)
+└── Management (vpn-client-manager.sh)
 ```
 
 The system demonstrates **excellent modularity** with:
@@ -46,14 +45,11 @@ The system demonstrates **excellent modularity** with:
 - ✅ **Version Control**: All configurations tracked in Git
 - ✅ **Idempotency**: Scripts can be run multiple times safely
 - ✅ **Reproducibility**: Consistent deployments across environments
-- ✅ **Immutable Infrastructure**: Container-based service deployment
 
 #### **Service Boundary Design**
 The architecture properly separates core services:
 - **VPN Layer**: Isolated WireGuard configuration with client lifecycle management
 - **SSH Security**: Independent hardening with key management
-- **Network Services**: DDNS and remote desktop as separate concerns
-- **Monitoring**: Decoupled observability with pluggable alerting
 
 ### ⚠️ **Areas for Improvement**
 
@@ -116,7 +112,6 @@ The security implementation is **exemplary** with multiple layers:
 - ✅ **Principle of Least Privilege**: Service accounts with minimal permissions
 - ✅ **Secure by Default**: All services start with hardened configurations
 - ✅ **Key Management**: Proper SSH key lifecycle and rotation
-- ✅ **Container Security**: seccomp profiles and capability dropping
 
 #### **VPN Security Excellence**
 ```bash
@@ -171,7 +166,7 @@ containers/
 ```bash
 # Multi-layer testing approach
 tests/
-├── unit/               # 40 BATS unit tests (92.5% pass rate)
+├── unit/               # BATS unit tests
 ├── integration/        # End-to-end workflow testing
 ├── docker/            # Container integration tests
 ├── qemu/              # Hardware emulation testing
@@ -233,36 +228,11 @@ tests/
 ### ✅ **Networking Strengths**
 
 #### **Dynamic IP Resilience**
-```bash
-# Robust DDNS implementation supporting multiple providers
-./scripts/ddns-setup.sh
-# Supports: DuckDNS, No-IP, Cloudflare, FreeDNS, Namecheap
-```
 
 **Dynamic Environment Handling:**
-- ✅ **Multi-provider DDNS**: Fallback options for reliability
 - ✅ **Network Detection**: Automatic interface and IP detection
 - ✅ **Connectivity Validation**: Internet and DNS resolution checks
 - ✅ **Router Integration**: Port forwarding validation and setup guides
-
-#### **Network Performance Optimization**
-```bash
-# Advanced network tuning (network-optimizer.sh)
-- TCP BBR congestion control
-- Buffer optimization for high throughput
-- QoS traffic classification
-- VPN performance tuning
-```
-
-#### **Fault Tolerance**
-```bash
-# Comprehensive monitoring and recovery
-./scripts/monitoring-system.sh
-- Service health checks with automatic restart
-- Performance threshold monitoring
-- Multi-channel alerting (email, webhook, Slack)
-- Automated log rotation and cleanup
-```
 
 ### ⚠️ **Resilience Improvements**
 
@@ -282,7 +252,6 @@ scripts/
 scripts/
 ├── backup-strategies/
 │   ├── local-backup.sh     # Local SSD/USB backup
-│   ├── cloud-backup.sh     # S3/B2 cloud backup
 │   └── network-backup.sh   # NAS/remote backup
 ```
 
@@ -302,41 +271,10 @@ config/
 
 ### ✅ **Extensibility Excellence**
 
-#### **Container Platform Foundation**
-```bash
-# Comprehensive container support
-scripts/container-support.sh
-- Docker and Podman support
-- Service templates for common applications
-- Resource management and monitoring
-- Security profiles and network isolation
-```
-
-**Pre-built Service Templates:**
-```bash
-containers/
-├── homeassistant/     # Home automation
-├── monitoring/        # Grafana + InfluxDB
-├── pihole/           # DNS ad blocking
-├── nodered/          # Automation flows
-└── nextcloud/        # File sharing (ready to add)
-```
-
-#### **Extension Framework**
-```bash
-# Well-designed extension system
-extensions/
-├── example-dashboard/ # Template for new extensions
-├── api/              # Extension API documentation
-└── templates/        # Scaffolding for new services
-```
-
 #### **API-First Design**
 ```bash
 # RESTful interfaces for all major components
-- Monitoring API for metrics collection
 - VPN management API for client lifecycle
-- Container management API for service orchestration
 - Configuration API for dynamic updates
 ```
 
@@ -405,7 +343,6 @@ info() { echo -e "  ${BLUE}ℹ${NC} $1"; }
 
 #### **Comprehensive Documentation**
 - **User Documentation**: Quick start, deployment guides, troubleshooting
-- **Developer Documentation**: Extension development, API references
 - **Operational Documentation**: Maintenance procedures, security practices
 
 ### ⚠️ **Code Quality Recommendations**
@@ -511,9 +448,7 @@ Pi Gateway represents a **mature, well-architected solution** that successfully 
 
 #### **Production Readiness**
 - ✅ **Reliability**: Robust error handling and recovery mechanisms
-- ✅ **Scalability**: Container platform ready for service expansion
 - ✅ **Maintainability**: Clean code with standardized patterns
-- ✅ **Extensibility**: Well-designed extension framework
 
 #### **Business Value**
 - ✅ **Cost-Effective**: Transform commodity hardware into professional infrastructure

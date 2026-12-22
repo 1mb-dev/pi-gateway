@@ -26,7 +26,6 @@ readonly MIN_RAM_MB=1024
 readonly MIN_STORAGE_GB=8
 readonly DEFAULT_SSH_PORT=2222
 readonly DEFAULT_VPN_PORT=51820
-readonly DEFAULT_VNC_PORT=5901
 
 # Dry-run support
 DRY_RUN="${DRY_RUN:-false}"

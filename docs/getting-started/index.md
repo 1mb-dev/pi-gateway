@@ -37,7 +37,6 @@ After completing setup, you'll have:
 - **SSH Access**: Secure remote shell to your Pi
 - **VPN Tunnel**: Encrypted access to home network
 - **Firewall**: Hardened network security
-- **Dynamic DNS**: Domain name that stays in sync
 
 ## Next Steps
 

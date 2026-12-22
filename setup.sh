@@ -26,8 +26,6 @@ readonly PHASES=(
     "ssh"
     "vpn"
     "firewall"
-    "remote-desktop"
-    "ddns"
 )
 
 declare -A PHASE_SCRIPTS=(
@@ -37,8 +35,6 @@ declare -A PHASE_SCRIPTS=(
     ["ssh"]="scripts/ssh-setup.sh"
     ["vpn"]="scripts/vpn-setup.sh"
     ["firewall"]="scripts/firewall-setup.sh"
-    ["remote-desktop"]="scripts/remote-desktop.sh"
-    ["ddns"]="scripts/ddns-setup.sh"
 )
 
 declare -A PHASE_NAMES=(
@@ -48,8 +44,6 @@ declare -A PHASE_NAMES=(
     ["ssh"]="SSH Setup"
     ["vpn"]="VPN Setup"
     ["firewall"]="Firewall"
-    ["remote-desktop"]="Remote Desktop"
-    ["ddns"]="Dynamic DNS"
 )
 
 # Setup options
@@ -108,12 +102,11 @@ select_components() {
     echo ""
     echo "Select installation type:"
     echo "  1. Full Installation (All components)"
-    echo "  2. Core Security (SSH + VPN + Firewall)"
-    echo "  3. Custom Selection"
+    echo "  2. Custom Selection"
     echo ""
 
     while true; do
-        read -r -p "Choice [1-3]: " choice
+        read -r -p "Choice [1-2]: " choice
         case $choice in
             1)
                 SELECTED_PHASES=("${PHASES[@]}")
@@ -121,16 +114,11 @@ select_components() {
                 break
                 ;;
             2)
-                SELECTED_PHASES=("requirements" "dependencies" "hardening" "ssh" "vpn" "firewall")
-                info "Selected: Core Security"
-                break
-                ;;
-            3)
                 select_custom_components
                 break
                 ;;
             *)
-                warning "Invalid choice. Please enter 1, 2, or 3."
+                warning "Invalid choice. Please enter 1 or 2."
                 ;;
         esac
     done
@@ -158,18 +146,6 @@ select_custom_components() {
     read -r -p "Install Firewall? [Y/n]: " response
     if [[ ! "$response" =~ ^[Nn]$ ]]; then
         SELECTED_PHASES+=("firewall")
-    fi
-
-    # Remote Desktop
-    read -r -p "Install Remote Desktop (VNC)? [y/N]: " response
-    if [[ "$response" =~ ^[Yy]$ ]]; then
-        SELECTED_PHASES+=("remote-desktop")
-    fi
-
-    # DDNS
-    read -r -p "Install Dynamic DNS? [y/N]: " response
-    if [[ "$response" =~ ^[Yy]$ ]]; then
-        SELECTED_PHASES+=("ddns")
     fi
 }
 
@@ -243,12 +219,6 @@ show_connection_info() {
         echo "VPN Access:"
         echo "  Server: $local_ip:51820"
         echo "  Add clients: sudo ./scripts/vpn-client-manager.sh add <name>"
-        echo ""
-    fi
-
-    if [[ " ${SELECTED_PHASES[*]} " =~ " remote-desktop " ]]; then
-        echo "Remote Desktop:"
-        echo "  VNC: $local_ip:5900"
         echo ""
     fi
 }

@@ -34,7 +34,7 @@ The traditional approach to remote access configuration involves manually config
 - Key management becomes ad-hoc and inconsistent
 - Updates to one component can break others
 
-Pi Gateway uses a modular architecture where each security component is independently configurable but designed to work together. The shell script foundation provides transparency - users can inspect exactly what changes will be made to their system. Combined with comprehensive testing (40 unit tests with 100% pass rate), this creates a trustworthy automation layer.
+Pi Gateway uses a modular architecture where each security component is independently configurable but designed to work together. The shell script foundation provides transparency - users can inspect exactly what changes will be made to their system. Combined with comprehensive testing (BATS unit tests), this creates a trustworthy automation layer.
 
 ## Architecture Overview
 
@@ -48,8 +48,6 @@ graph TB
     D --> E[SSH Hardening]
     E --> F[VPN Setup]
     F --> G[Firewall Config]
-    G --> H[Optional: VNC]
-    G --> I[Optional: DDNS]
 
     style A fill:#2563eb
     style E fill:#dc2626
@@ -61,11 +59,6 @@ graph TB
         E
         F
         G
-    end
-
-    subgraph "Optional Components"
-        H
-        I
     end
 ```
 
@@ -150,7 +143,6 @@ Each security component (SSH, VPN, firewall) is implemented as a standalone scri
 This modularity enables several workflows:
 
 - Full installation: All components in sequence
-- Core security: SSH + VPN + Firewall only
 - Custom selection: Interactive component choice
 - Individual updates: Re-run single components
 
@@ -267,7 +259,7 @@ qemu-system-aarch64 \
   -dtb bcm2710-rpi-3-b-plus.dtb
 ```
 
-The 40-test suite covers:
+The suite covers:
 
 - Configuration parsing and validation
 - Dry-run mode completeness
@@ -283,7 +275,7 @@ The 40-test suite covers:
 The primary use case: secure access to a home lab environment. A typical deployment:
 
 1. Fresh Raspberry Pi 4 with Pi OS Lite
-2. Run quick-install script: `curl -sSL https://raw.githubusercontent.com/.../quick-install.sh | bash`
+2. Clone the repository and run `make setup`
 3. Configure router port forwarding: 2222 → Pi IP, 51820 → Pi IP
 4. Add VPN clients: `sudo wg-add-client phone`
 5. Connect from anywhere with WireGuard client
@@ -399,8 +391,6 @@ The modular architecture enables several extensions without core changes:
 **Monitoring integration**: Export metrics to Prometheus, Grafana, or other observability platforms.
 
 **Automatic security updates**: Automated testing and deployment of security patches.
-
-The `extensions/` directory already contains experimental implementations for container orchestration, web dashboards, and cloud backup integration.
 
 ## Conclusion
 

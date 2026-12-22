@@ -24,7 +24,6 @@ Once setup can complete, you'll have:
 - ✅ Secure SSH access with key-based authentication
 - ✅ Personal VPN server for remote access
 - ✅ Hardened firewall with fail2ban protection
-- ✅ Dynamic DNS support
 - ✅ System security hardening applied
 
 ## Next Steps

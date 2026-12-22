@@ -37,7 +37,7 @@ Homelab users and small businesses need secure remote access without the complex
 **Ownership & Responsibilities:**
 | Role | Owner | Responsibilities |
 |------|-------|-----------------|
-| Architecture & Design | Maintainers | Core design, extension system, security strategy |
+| Architecture & Design | Maintainers | Core design, security strategy |
 | Code Quality | All Contributors | Testing, linting, documentation |
 | Security | Maintainers + Community | Security audits, hardening validation, CVE response |
 | Documentation | All Contributors | Guides, troubleshooting, examples |
@@ -123,13 +123,6 @@ Homelab users and small businesses need secure remote access without the complex
 - Service hardening
 - Purpose: Baseline security posture
 
-**5. Extension System (extensions/)**
-- Modular, optional features
-- Backup, containers, monitoring, networking
-- Not required for core functionality
-- Can be added independently
-- Purpose: Extensibility without bloat
-
 ### Technology Stack
 
 | Layer | Technology | Purpose |
@@ -186,26 +179,6 @@ Homelab users and small businesses need secure remote access without the complex
    └─> Client disconnects, route removed
 ```
 
-### Extension Architecture
-
-Extensions live in `extensions/` with a standard structure:
-
-```
-extensions/backup/
-├── README.md          # What it does, how to use
-├── install.sh         # Installation script
-├── config/            # Configuration templates
-└── scripts/           # Implementation
-
-Key Pattern: Each extension is self-contained and installable independently
-```
-
-**Why Extensions?**
-- Core stays focused on SSH + VPN + Firewall
-- Users only install what they need
-- Reduces complexity, maintenance burden
-- Clear separation of concerns
-
 ---
 
 ## 3. Key Data Flows
@@ -244,9 +217,6 @@ User runs: make setup
     │   ├─ Allow SSH (22)
     │   ├─ Allow VPN (51820)
     │   └─ Apply rate limiting
-    │
-    ├─> Optional: Dynamic DNS (ddns-setup.sh)
-    │   └─ Configure DuckDNS / No-IP
     │
     └─> Completion
         └─ Print summary: SSH key, VPN config, next steps
@@ -351,7 +321,6 @@ These are the users/clients connecting to the services:
 |---------|----------|------|-------------|
 | SSH | SSH (over TLS) | 22 | Remote terminal, file transfer |
 | VPN | WireGuard (UDP) | 51820 | VPN client app on PC/phone |
-| Status (optional) | HTTP | 80/443 | Web dashboard, monitoring |
 
 **Integration Pattern:**
 - Clients initiate connections outbound
@@ -373,8 +342,6 @@ Pi Gateway depends on these external services:
 
 | Integration | Purpose | Optional | How It Works |
 |-------------|---------|----------|------------|
-| **DuckDNS** | Free dynamic DNS | Optional | Cron job updates every 5 min |
-| **No-IP** | Alternative dynamic DNS | Optional | Cron job updates every 5 min |
 | **GitHub Releases** | Version tracking, announcements | Optional | Manual check, RSS feed |
 
 ### Resilience & Timeouts
@@ -382,15 +349,12 @@ Pi Gateway depends on these external services:
 **Network Timeouts:**
 - SSH: 120s idle timeout (configurable)
 - VPN: 3min check interval for client connectivity
-- DNS updates: 5min (acceptable for dynamic DNS)
 
 **Retry Logic:**
-- DNS updates: 3 retries with 1min backoff
 - Package installs: 3 retries on transient failures
 - No exponential backoff (not needed for homelab)
 
 **Circuit Breaker:**
-- If dynamic DNS updates fail 10 times, alert admin
 - If security updates fail, system continues (manual later)
 - No "fail open" pattern (security-first design)
 
@@ -428,7 +392,7 @@ sudo apt-get install shellcheck bats git make
 #### 1. Clone Repository
 
 ```bash
-git clone https://github.com/1mb-dev/pi-gateway.git
+git clone --recurse-submodules https://github.com/1mb-dev/pi-gateway.git
 cd pi-gateway
 ```
 
@@ -451,8 +415,8 @@ make check-tools
 # Quick smoke test (linting only, no execution)
 make validate
 
-# Full unit test suite (should pass all 40 tests)
-make test
+# Full unit test suite (all should pass)
+make test-unit
 
 # Docker-based E2E test (requires Docker)
 ./tests/docker/quick-e2e-test.sh
@@ -469,18 +433,12 @@ pi-gateway/
 │   ├── vpn-setup.sh           # VPN configuration
 │   ├── firewall-setup.sh      # Firewall rules
 │   ├── system-hardening.sh    # OS hardening
-│   ├── pi-gateway-cli.sh      # Interactive CLI
 │   └── ... (other scripts)
 ├── docs/                       # Documentation
 │   ├── quick-start.md
 │   ├── setup-guide.md
 │   ├── usage.md
 │   └── ... (other guides)
-├── extensions/                 # Optional modules
-│   ├── backup/
-│   ├── containers/
-│   ├── monitoring/
-│   └── ... (other extensions)
 └── tests/                      # Test suite
     ├── unit/                   # BATS unit tests
     ├── integration/            # Integration tests
@@ -550,34 +508,7 @@ git push origin fix/issue-123-ssh-timeout
 # 6. Create PR on GitHub
 ```
 
-#### Workflow 2: New Feature (Extension)
-
-```bash
-# 1. Create extension directory
-mkdir extensions/my-feature
-cd extensions/my-feature
-
-# 2. Create structure
-touch README.md install.sh
-
-# 3. Write installation script
-# - Source common.sh
-# - Follow existing patterns
-# - Add tests
-
-# 4. Create unit tests
-# tests/unit/extensions/my-feature.bats
-
-# 5. Test thoroughly
-make test
-
-# 6. Submit PR with:
-# - Feature implementation
-# - Tests
-# - Documentation
-```
-
-#### Workflow 3: Documentation
+#### Workflow 2: Documentation
 
 ```bash
 # 1. Create or edit doc
@@ -743,7 +674,7 @@ GitHub Push
     │   └─ Find syntax errors, style issues
     │
     ├─ Unit Tests (1 min)
-    │   └─ 40 tests, isolated execution
+    │   └─ Isolated execution
     │
     ├─ Docker Build (2 min)
     │   └─ Build Docker image for testing
@@ -760,7 +691,7 @@ GitHub Push
 
 Before merging to main:
 - ✅ All linting passes (no shellcheck warnings)
-- ✅ All unit tests pass (40/40)
+- ✅ All unit tests pass
 - ✅ Docker E2E test completes successfully
 - ✅ Code review approval
 - ✅ Security review (if touching hardening)
@@ -804,21 +735,6 @@ Before merging to main:
 - Common mistake: Forgetting to allow port 22 before enabling UFW
 
 ### Bugs & Limitations
-
-#### Known Bug: SC2116 Linting Warnings
-
-**Status:** Low priority (style issue, no functional impact)
-**Location:** `scripts/pi-gateway-cli.sh` (lines 472, 524, 531, 537)
-**Issue:** Useless echo in read command
-```bash
-# Current (warns):
-read -r -p "$(echo "text")" var
-
-# Should be:
-read -r -p "text" var
-```
-**Fix Priority:** Nice-to-have (cosmetic)
-**Timeline:** Next release
 
 #### Known Limitation: One-Command Installation
 
@@ -1102,7 +1018,6 @@ sudo make setup
 #   - Confirm hardware type
 #   - Set SSH key (generate or import)
 #   - Configure VPN (set network range)
-#   - Set domain name (DuckDNS)
 
 # 7. Setup completes, prints summary
 #   - SSH key location
@@ -1326,20 +1241,11 @@ Pi Gateway solves:
 
 **Tier 2 (Common, Keep Updated):**
 - fail2ban (brute-force protection)
-- Dynamic DNS integration
-- CLI management tool
 - Documentation
-
-**Tier 3 (Optional, Via Extensions):**
-- Containers (Docker/Podman)
-- Monitoring (Prometheus, Grafana)
-- Backup (cloud integration)
-- Dashboard (web UI)
 
 ### Roadmap & Open Questions
 
 **Planned for Next Release:**
-- Fix SC2116 linting warnings
 - Consolidate hardening scripts
 - Improve error messages
 - Add dry-run to all scripts
@@ -1362,7 +1268,7 @@ What the business cares about:
 - **Adoption:** Number of stars, forks, downloads
 - **User Satisfaction:** GitHub issues (positive), discussions
 - **Quality:** Test pass rate, security audits
-- **Community:** Contributions, extensions built by others
+- **Community:** Contributions
 
 ---
 
@@ -1377,7 +1283,7 @@ What the business cares about:
 ls -la pi-gateway/
 
 # 2. Show test results (prove it works)
-make test  # All 40 tests pass
+make test-unit  # All tests pass
 
 # 3. Show the main setup script
 head -30 setup.sh
@@ -1506,9 +1412,6 @@ A: Run with `bash -x script.sh` to trace execution, or add `set -v` to see each 
 **Q: Who approves security-related changes?**
 A: Maintainers review all changes. Security changes require additional scrutiny and may need external audit.
 
-**Q: Can I add a new optional feature?**
-A: Yes, as an extension in `extensions/`. Keep core focused on SSH + VPN + Firewall.
-
 **Q: How is versioning handled?**
 A: Semantic versioning (MAJOR.MINOR.PATCH). Maintainers decide when to release.
 
@@ -1531,8 +1434,8 @@ A: Maintainers update periodically. File issue if tests are failing due to stale
 Before your first contribution:
 
 - [ ] Read this document (you're doing it!)
-- [ ] Clone the repository locally
-- [ ] Run `make test` to verify baseline (should be 40/40 passing)
+- [ ] Clone the repository with `git clone --recurse-submodules`
+- [ ] Run `make test-unit` to verify baseline (all should pass)
 - [ ] Read one guide from `docs/` (pick interesting one)
 - [ ] Try the hands-on demo exercises above
 - [ ] Find a "good-first-issue" on GitHub

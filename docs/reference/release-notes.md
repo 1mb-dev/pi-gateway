@@ -200,16 +200,6 @@ Pi Gateway v1.0.0 marks the completion of a comprehensive Raspberry Pi homelab b
 
 ### 🚀 **Installation Options**
 
-#### Quick Install (Recommended)
-```bash
-curl -sSL https://raw.githubusercontent.com/1mb-dev/pi-gateway/main/scripts/quick-install.sh | bash
-```
-
-#### Interactive Setup
-```bash
-curl -sSL https://raw.githubusercontent.com/1mb-dev/pi-gateway/main/scripts/quick-install.sh | bash -s -- --interactive
-```
-
 #### Manual Installation
 ```bash
 git clone https://github.com/1mb-dev/pi-gateway.git
@@ -303,7 +293,6 @@ make setup
 
 #### Technical Documentation
 - [System Architecture]({{ site.baseurl }}/guides/architecture/) - System design
-- [Extension Development]({{ site.baseurl }}/development/extensions/) - Plugin creation
 - [Security Updates]({{ site.baseurl }}/operations/security-updates/) - Security hardening and compliance
 
 ### 🔄 **Migration & Compatibility**
