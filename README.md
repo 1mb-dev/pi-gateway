@@ -63,7 +63,7 @@ make setup
 - Dynamic DNS provider account (DuckDNS, No-IP, etc.)
 - SSH client for initial access
 
-Extensions and remote desktop are not in this tree. v1.4.0 is the last release that carries them; they are unmaintained, and some open unauthenticated ports.
+Extensions and remote desktop are not in this tree. v1.4.0 is the last release that carries them; they are unmaintained, and some open unauthenticated ports. An upgrade does not uninstall them. Remove installed copies by hand.
 
 ## Documentation
 
