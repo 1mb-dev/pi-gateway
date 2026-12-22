@@ -43,58 +43,10 @@ remove_old_route_rules() { # default interface
     done < <(ufw show added | grep "comment 'Pi Gateway VPN clients'")
 }
 
-# Someone else's rules that let TCP in on a port sshd has: interface, source, rule. ufw's own files
-# hold what it made of each: application names, lists and ranges are already ports there.
-other_ssh_rules() {
-    local ports ours
-    # Gone when ssh was stopped, and sshd answers nothing without it.
-    install -d -m 755 /run/sshd
-    ports="$({ echo 22; echo "$DEFAULT_SSH_PORT"; sshd_settings root | awk '/^port / { print $2 }'; } | sort -u | xargs)" || return 1
-    # Comments are in hexadecimal there. The last two are those of v1.4.0.
-    ours="$(for rule in "$SSH_RULE" "SSH access on custom port" "SSH rate limiting"; do
-        printf '%s' "$rule" | od -An -v -tx1 | tr -d ' \n'
-        echo
-    done | xargs)"
-    awk -v ports="$ports" -v ours="$ours" '
-        BEGIN { count = split(ports, ssh, " "); split(ours, list, " "); for (i in list) own[list[i]] = 1 }
-        /^### tuple ###/ { comment = ""; if (match($0, /comment=[0-9a-f]+/)) comment = substr($0, RSTART + 8, RLENGTH - 8); next }
-        comment in own { next }
-        !/^-A ufw6?-user-input .*-j (ACCEPT|ufw6?-user-limit-accept)( |$)/ { next }
-        / -p (udp|esp|ah|gre|igmp|ipv6) / { next }
-        {
-            covered = 1; interface = "any"; source = "any"
-            for (i = 1; i < NF; i++) {
-                if ($i == "-i") interface = $(i + 1)
-                if ($i == "-s") source = $(i + 1)
-                if ($i ~ /^--dports?$/) {
-                    covered = 0
-                    n = split($(i + 1), parts, ",")
-                    for (j = 1; j <= n; j++) {
-                        if (split(parts[j], ends, ":") == 1) ends[2] = ends[1]
-                        for (k = 1; k <= count; k++) if (ends[1] <= ssh[k] + 0 && ssh[k] + 0 <= ends[2]) covered = 1
-                    }
-                }
-            }
-            if (covered) print interface, source, $0
-        }' /etc/ufw/user.rules /etc/ufw/user6.rules
-}
-
 # Every interface with a default route, not only the one in use: a Pi can be on a cable and Wi-Fi.
 get_uplinks() {
     { ip -o -4 route show default && { [[ ! -e /proc/net/if_inet6 ]] || ip -o -6 route show default; }; } |
         awk '{ for (i = 1; i < NF; i++) if ($i == "dev") print $(i + 1) }' | sort -u | xargs
-}
-
-# In a rule, eth+ stands for every interface that starts with eth.
-rule_covers() { # interface of a rule, interfaces
-    local interface
-    [[ "$1" != "any" ]] || return 0
-    for interface in $2; do
-        if [[ "$interface" == "$1" ]] || [[ "$1" == *+ && "$interface" == "${1%+}"* ]]; then
-            return 0
-        fi
-    done
-    return 1
 }
 
 # With passwords on, a rule that opens SSH to the internet must not stay unseen. A rule for
@@ -121,54 +73,6 @@ check_no_open_ssh() {
     if [[ -n "$limited" ]]; then
         warning "Rules of your own also open SSH, passwords included, on: $(tr ' ' '\n' <<<"$limited" | sort -u | xargs)"
     fi
-}
-
-# Addresses with a login open over SSH, and the interface each comes in on. Before the login only
-# root and the sshd account hold the connection.
-logged_in_peers() {
-    local connections peer process pid uid address
-    connections="$(ss -Htnp state established)" || return 1
-    while read -r _ _ _ peer process; do
-        address="${peer%:*}"
-        address="${address#\[}"
-        address="${address%\]}"
-        # shellcheck disable=SC2013  # words are what this wants
-        for pid in $(grep -oE 'pid=[0-9]+' <<<"$process" | cut -d= -f2); do
-            uid="$(ps -o uid= -p "$pid" | tr -d ' ')"
-            if [[ -n "$uid" && "$uid" != 0 && "$uid" != "$(id -u sshd)" ]]; then
-                echo "${address%%%*} $(ip -o route get "${address%%%*}" 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p')"
-                break
-            fi
-        done
-    done < <(awk '/"sshd/' <<<"$connections")
-}
-
-# Whoever runs setup from a network the new rules leave out would be shut out by them.
-check_sessions_stay_allowed() {
-    local address interface name source rest allowed networks peers rules
-    networks="$(get_lan_networks)" || return 1
-    peers="$(logged_in_peers)" || { error "Cannot tell who is logged in over SSH"; return 1; }
-    rules="$(other_ssh_rules)" || { error "Cannot tell which firewall rules open SSH"; return 1; }
-    while read -r address interface; do
-        [[ -n "$address" && "$interface" != "lo" && "$interface" != "wg0" ]] || continue
-        allowed="$networks"
-        while read -r name source rest; do
-            if [[ -n "$name" ]] && rule_covers "$name" "$interface"; then
-                allowed+=$'\n'"${source/#any/$address}"
-            fi
-        done <<<"$rules"
-        # python3 is there: ufw is written in it.
-        if ! python3 -I -c '
-import ipaddress, sys
-address = ipaddress.ip_address(sys.argv[1])
-address = getattr(address, "ipv4_mapped", None) or address
-networks = [ipaddress.ip_network(n, strict=False) for n in sys.argv[2].split()]
-sys.exit(not any(address in n for n in networks if n.version == address.version))' "$address" "$allowed"; then
-            error "Someone is logged in over SSH from $address, outside the local network, and could not come back"
-            error "If that is you, allow your network first, then run this again: sudo ufw allow from <network> to any port $DEFAULT_SSH_PORT proto tcp"
-            return 1
-        fi
-    done <<<"$peers"
 }
 
 main() {

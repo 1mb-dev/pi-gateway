@@ -79,12 +79,14 @@ add_keys() {
     local line blob present
     [[ -n "$NEW_KEYS" ]] || return 0
 
-    # Only lines that start with the key: one with options may not give a shell.
-    present="$(read_authorized_keys | grep -E '^(ssh-|ecdsa-|sk-)' || true)"
+    present="$(read_authorized_keys | grep -vE '^[[:space:]]*#' || true)"
     while IFS= read -r line; do
         blob="$(awk '{ print $2 }' <<<"$line")"
-        if grep -qF -- "$blob" <<<"$present"; then
+        if grep -E '^(ssh-|ecdsa-|sk-)' <<<"$present" | grep -F -- "$blob" >/dev/null; then
             info "The key $(fingerprint "$line") is already there"
+        elif grep -qF -- "$blob" <<<"$present"; then
+            # A second line without them would lift the limits they set.
+            warning "The key $(fingerprint "$line") is already there, with options in front of it. It stays as it is"
         elif is_dry_run; then
             echo "[DRY-RUN] add the key $(fingerprint "$line") for $LOGIN_USER"
         else
@@ -120,9 +122,14 @@ for_each_user() { # command...
 }
 
 print_keys() {
-    local line
+    local line keys
+    keys="$(read_authorized_keys | grep -vE '^[[:space:]]*(#|$)' || true)"
+    if [[ -z "$keys" ]]; then
+        warning "$LOGIN_USER has no key, so this account cannot log in over SSH"
+        return 0
+    fi
     info "These keys can log in as $LOGIN_USER:"
-    read_authorized_keys | grep -vE '^[[:space:]]*(#|$)' | while IFS= read -r line; do ssh-keygen -l -f - <<<"$line" 2>/dev/null || true; done
+    while IFS= read -r line; do ssh-keygen -l -f - <<<"$line" 2>/dev/null || true; done <<<"$keys"
 }
 
 # Earlier versions made a login key on the gateway and printed its private half.
@@ -356,6 +363,7 @@ setup_ssh() {
         # The way back from finalize: 2222 must not take passwords while it is open to everyone.
         if ! is_dry_run && command -v ufw >/dev/null &&
             ufw show added | grep -xF "ufw limit $DEFAULT_SSH_PORT/tcp comment '$SSH_RULE'" >/dev/null; then
+            check_sessions_stay_allowed || exit 1
             set_ssh_rules open || die "SSH is open to every address in the firewall, so password login stays off"
         fi
         install_dropin open || die "SSH setup failed"
