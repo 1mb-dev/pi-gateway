@@ -76,7 +76,7 @@ vpn-remove: ## Remove VPN client (usage: make vpn-remove CLIENT=name)
 	@sudo ./scripts/vpn-client-manager.sh remove $(CLIENT)
 
 vpn-list: ## List VPN clients
-	@./scripts/vpn-client-manager.sh list
+	@sudo ./scripts/vpn-client-manager.sh list
 
 install-deps: ## Install development dependencies (shellcheck, etc.)
 	@echo "$(BLUE)Installing development dependencies...$(RESET)"

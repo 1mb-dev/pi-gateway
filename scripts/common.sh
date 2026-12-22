@@ -20,6 +20,7 @@ readonly PI_GATEWAY_LOG_DIR="/var/log/pi-gateway"
 readonly PI_GATEWAY_CONFIG_DIR="/etc/pi-gateway"
 readonly PI_GATEWAY_BACKUP_DIR="/var/backups/pi-gateway"
 readonly PI_GATEWAY_RUN_DIR="/var/run/pi-gateway"
+readonly PI_GATEWAY_SETUP_CONF="$PI_GATEWAY_CONFIG_DIR/setup.conf"
 
 # System constants
 readonly MIN_RAM_MB=1024
@@ -106,6 +107,40 @@ execute_command() {
         debug "Executing: $cmd"
         eval "$cmd"
     fi
+}
+
+# Replace a file with what is on stdin, in one step: a reader sees the old file or the new one.
+write_file() { # path, mode
+    local path="$1" mode="$2" temp
+    if is_dry_run; then
+        cat >/dev/null
+        echo "[DRY-RUN] write $path"
+        return 0
+    fi
+    temp="$(mktemp "$path.XXXXXX")" || return 1
+    if ! { cat >"$temp" && chmod "$mode" "$temp" && sync "$temp" && mv "$temp" "$path" && sync "$(dirname "$path")"; }; then
+        rm -f "$temp"
+        return 1
+    fi
+}
+
+# The name or address VPN clients connect to. Nothing here guesses it.
+get_endpoint() {
+    [[ -f "$PI_GATEWAY_SETUP_CONF" ]] && sed -n 's/^ENDPOINT=//p' "$PI_GATEWAY_SETUP_CONF"
+}
+
+set_endpoint() {
+    local endpoint="$1"
+    local name='^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$' ipv6='^[0-9A-Fa-f:]*:[0-9A-Fa-f:.]*$'
+    if [[ "$endpoint" =~ $ipv6 ]]; then
+        endpoint="[$endpoint]"
+    elif [[ ! "$endpoint" =~ $name ]]; then
+        error "The endpoint must be a host name or an IP address, without a port"
+        return 1
+    fi
+    is_dry_run || mkdir -p "$PI_GATEWAY_CONFIG_DIR" || return 1
+    { [[ ! -f "$PI_GATEWAY_SETUP_CONF" ]] || sed '/^ENDPOINT=/d' "$PI_GATEWAY_SETUP_CONF"; echo "ENDPOINT=$endpoint"; } |
+        write_file "$PI_GATEWAY_SETUP_CONF" 600
 }
 
 # System check functions

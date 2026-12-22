@@ -1,336 +1,252 @@
 #!/bin/bash
 #
 # Pi Gateway VPN Client Manager
-# Simple WireGuard client management utility
+# Adds, removes and lists WireGuard clients
 #
 
 set -euo pipefail
+umask 077
 
-# Colors
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/common.sh"
 
+readonly SERVER_CONFIG="/etc/wireguard/wg0.conf"
+readonly CLIENT_DIR="/etc/wireguard/clients"
+readonly VPN_PREFIX="10.13.13"
 
-
-
-readonly CYAN='\033[0;36m'
-
-
-# Configuration
-readonly WG_CONFIG_DIR="/etc/wireguard"
-readonly CLIENT_CONFIG_DIR="$WG_CONFIG_DIR/clients"
-readonly SERVER_CONFIG="$WG_CONFIG_DIR/wg0.conf"
-readonly VPN_NETWORK="10.13.13.0/24"
-
-# Logging functions
-success() { echo -e "  $1"; }
-error() { echo -e "  $1"; }
-warning() { echo -e "  $1"; }
-info() { echo -e "  $1"; }
-
-# Check requirements
 check_requirements() {
-    if [[ $EUID -ne 0 ]]; then
-        error "This script must be run as root (use sudo)"
-        exit 1
-    fi
+    check_root || exit 1
 
     if ! command -v wg >/dev/null 2>&1; then
-        error "WireGuard not installed"
+        error "WireGuard is not installed"
+        exit 1
+    fi
+    if [[ ! -s "$SERVER_CONFIG" ]]; then
+        error "No WireGuard server configuration at $SERVER_CONFIG. Run setup first"
         exit 1
     fi
 
-    if [[ ! -f "$SERVER_CONFIG" ]]; then
-        error "WireGuard server configuration not found: $SERVER_CONFIG"
-        exit 1
-    fi
-
-    mkdir -p "$CLIENT_CONFIG_DIR"
+    mkdir -p "$CLIENT_DIR"
+    exec 9>/run/lock/pi-gateway-vpn
+    flock 9
 }
 
-# Get next available IP
-get_next_client_ip() {
-    local network_base="10.13.13"
-    local used_ips
+# The name becomes a file name and a line in wg0.conf.
+check_name() {
+    if [[ ! "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]]; then
+        error "A client name starts with a letter or a digit and holds only letters, digits, '.', '_' and '-'"
+        exit 1
+    fi
+}
 
-    # Get IPs from server config and existing client configs
-    used_ips=$(grep -h "Address\|AllowedIPs" "$SERVER_CONFIG" "$CLIENT_CONFIG_DIR"/*.conf 2>/dev/null | \
-               grep -oE "$network_base\.[0-9]+" | sort -n -t. -k4 | uniq || true)
+value() { # key, file
+    awk -v key="$1" '$1 == key && $2 == "=" { print $3; exit }' "$2"
+}
 
-    # Find first available IP (starting from .2)
+public_key() { # file holding a PrivateKey line
+    value PrivateKey "$1" | wg pubkey
+}
+
+next_ip() {
+    local used i
+    used="$(cat "$SERVER_CONFIG" "$CLIENT_DIR"/*.conf 2>/dev/null | grep -oE "$VPN_PREFIX\.[0-9]+" || true)"
     for i in {2..254}; do
-        local test_ip="$network_base.$i"
-        if ! echo "$used_ips" | grep -q "^$test_ip$"; then
-            echo "$test_ip"
-            return
+        if ! grep -qx "$VPN_PREFIX\.$i" <<<"$used"; then
+            echo "$VPN_PREFIX.$i"
+            return 0
         fi
     done
-
-    error "No available IP addresses in VPN network"
-    exit 1
+    return 1
 }
 
-# Generate key pair
-generate_keypair() {
-    local private_key public_key
-    private_key=$(wg genkey)
-    public_key=$(echo "$private_key" | wg pubkey)
-    echo "$private_key $public_key"
+# syncconf leaves the sessions of unchanged peers alone; a service restart drops them.
+apply_config() {
+    if ip link show wg0 >/dev/null 2>&1; then
+        wg syncconf wg0 <(wg-quick strip wg0)
+    else
+        warning "wg0 is not up. The change applies when it starts: sudo systemctl start wg-quick@wg0"
+    fi
 }
 
-# Add VPN client
 add_client() {
-    local client_name="$1"
-    local client_config="$CLIENT_CONFIG_DIR/$client_name.conf"
+    local name="$1" file="$CLIENT_DIR/$1.conf"
+    local endpoint ip private_key server_key client_key
 
-    if [[ -f "$client_config" ]]; then
-        error "Client '$client_name' already exists"
+    if [[ -e "$file" ]]; then
+        error "Client '$name' already exists"
         return 1
     fi
-
-    info "Generating client configuration for '$client_name'..."
-
-    # Generate client keys
-    local keys client_private_key client_public_key
-    keys=$(generate_keypair)
-    client_private_key=$(echo "$keys" | cut -d' ' -f1)
-    client_public_key=$(echo "$keys" | cut -d' ' -f2)
-
-    # Get server public key
-    local server_public_key
-    server_public_key=$(grep "PrivateKey" "$SERVER_CONFIG" | cut -d' ' -f3 | wg pubkey)
-
-    # Get next available IP
-    local client_ip
-    client_ip=$(get_next_client_ip)
-
-    # Get server endpoint
-    local server_endpoint
-    if command -v curl >/dev/null 2>&1; then
-        local external_ip
-        external_ip=$(curl -s ifconfig.me 2>/dev/null || echo "YOUR_SERVER_IP")
-        server_endpoint="$external_ip:51820"
-    else
-        server_endpoint="YOUR_SERVER_IP:51820"
+    endpoint="$(get_endpoint || true)"
+    if [[ -z "$endpoint" ]]; then
+        error "No endpoint is stored. Set the name or address clients connect to: sudo $0 endpoint <host>"
+        return 1
     fi
+    if ! ip="$(next_ip)"; then
+        error "No free address in $VPN_PREFIX.0/24"
+        return 1
+    fi
+    server_key="$(public_key "$SERVER_CONFIG")"
+    private_key="$(wg genkey)"
+    client_key="$(wg pubkey <<<"$private_key")"
 
-    # Create client configuration
-    cat > "$client_config" << EOF
+    write_file "$file" 600 <<CLIENT
 [Interface]
-PrivateKey = $client_private_key
-Address = $client_ip/32
-DNS = 1.1.1.1
+PrivateKey = $private_key
+Address = $ip/32
+DNS = 1.1.1.1, 1.0.0.1
 
 [Peer]
-PublicKey = $server_public_key
-Endpoint = $server_endpoint
-AllowedIPs = 0.0.0.0/0
-PersistentKeepalive = 21
-EOF
+PublicKey = $server_key
+Endpoint = $endpoint:$DEFAULT_VPN_PORT
+AllowedIPs = 0.0.0.0/0, ::/0
+PersistentKeepalive = 25
+CLIENT
+    { cat "$SERVER_CONFIG"; printf '\n# Client: %s\n[Peer]\nPublicKey = %s\nAllowedIPs = %s/32\n' "$name" "$client_key" "$ip"; } |
+        write_file "$SERVER_CONFIG" 600
+    apply_config
 
-    # Add client to server configuration
-    cat >> "$SERVER_CONFIG" << EOF
-
-# Client: $client_name
-[Peer]
-PublicKey = $client_public_key
-AllowedIPs = $client_ip/32
-EOF
-
-    # Restart WireGuard service
-    if systemctl is-active --quiet wg-quick@wg0; then
-        info "Restarting WireGuard service..."
-        systemctl restart wg-quick@wg0
-    fi
-
-    success "Client '$client_name' added successfully"
-    info "Client IP: $client_ip"
-    info "Configuration saved to: $client_config"
-
-    # Generate QR code if qrencode is available
+    success "Added client '$name' ($ip)"
+    info "Configuration: $file"
     if command -v qrencode >/dev/null 2>&1; then
-        echo
-        info "QR Code for mobile devices:"
-        qrencode -t ansiutf8 < "$client_config"
-    else
-        warning "Install 'qrencode' to generate QR codes for mobile devices"
-        info "Run: sudo apt install qrencode"
+        qrencode -t ansiutf8 <"$file"
     fi
 }
 
-# Remove VPN client
+# Prints wg0.conf without the peer that has this key. A section owns the comments above it; of
+# those, only the client's own marker goes with it.
+without_peer() { # public key, name
+    awk -v key="$1" -v marker="# Client: $2" '
+        function flush(    i, line, lines) {
+            if (!drop) {
+                printf "%s", section
+            } else {
+                lines = split(comments, line, "\n")
+                for (i = 1; i < lines; i++)
+                    if (line[i] != "" && line[i] != marker) print line[i]
+            }
+            section = ""; drop = 0
+        }
+        /^[[:space:]]*(#|$)/ { pending = pending $0 "\n"; next }
+        /^[[:space:]]*\[/ { flush(); comments = pending; peer = tolower($0) ~ /\[peer\]/ }
+        {
+            section = section pending $0 "\n"; pending = ""
+            line_key = $0; sub(/^[^=]*=[[:space:]]*/, "", line_key); sub(/[[:space:]]*(#.*)?$/, "", line_key)
+            if (peer && tolower($0) ~ /^[[:space:]]*publickey[[:space:]]*=/ && line_key == key) drop = 1
+        }
+        END { flush(); printf "%s", pending }
+    ' "$SERVER_CONFIG"
+}
+
 remove_client() {
-    local client_name="$1"
-    local client_config="$CLIENT_CONFIG_DIR/$client_name.conf"
+    local name="$1" file="$CLIENT_DIR/$1.conf" key
 
-    if [[ ! -f "$client_config" ]]; then
-        error "Client '$client_name' not found"
+    if [[ ! -f "$file" ]]; then
+        error "Client '$name' not found"
+        return 1
+    fi
+    if ! key="$(public_key "$file")" || [[ -z "$key" ]]; then
+        error "No usable PrivateKey in $file, so its peer cannot be told apart. Remove the peer from $SERVER_CONFIG by hand"
         return 1
     fi
 
-    # Get client public key
-    local client_public_key
-    client_public_key=$(grep "PrivateKey" "$client_config" | cut -d' ' -f3 | wg pubkey)
-
-    # Remove client from server configuration
-    local temp_config
-    temp_config=$(mktemp)
-    awk -v client="$client_name" -v pubkey="$client_public_key" '
-        /^# Client: / { if ($3 == client) skip=1; next }
-        /^\[Peer\]/ && skip { skip=2; next }
-        /^PublicKey = / && skip==2 { if ($3 == pubkey) skip=3; else skip=0 }
-        /^AllowedIPs = / && skip==3 { skip=0; next }
-        /^$/ && skip { skip=0; next }
-        !skip { print }
-    ' "$SERVER_CONFIG" > "$temp_config"
-
-    mv "$temp_config" "$SERVER_CONFIG"
-
-    # Archive client configuration
-    local archive_dir="$CLIENT_CONFIG_DIR/archived"
-    mkdir -p "$archive_dir"
-    mv "$client_config" "$archive_dir/$client_name-$(date +%Y%m%d-%H%M%S).conf"
-
-    # Restart WireGuard service
-    if systemctl is-active --quiet wg-quick@wg0; then
-        info "Restarting WireGuard service..."
-        systemctl restart wg-quick@wg0
+    without_peer "$key" "$name" | write_file "$SERVER_CONFIG" 600
+    apply_config
+    if { cat "$SERVER_CONFIG"; wg show wg0 peers 2>/dev/null || true; } | grep -F "$key" >/dev/null; then
+        error "Client '$name' still has access"
+        return 1
     fi
 
-    success "Client '$client_name' removed successfully"
-    info "Configuration archived to: $archive_dir/"
+    mkdir -p "$CLIENT_DIR/archived"
+    mv "$file" "$CLIENT_DIR/archived/$name-$(date +%Y%m%d-%H%M%S).conf"
+    success "Removed client '$name'. Its access has ended"
 }
 
-# List VPN clients
 list_clients() {
-    echo -e "${CYAN}📋 VPN Client Status"
-    echo
+    local file name key known=""
 
-    if [[ ! -d "$CLIENT_CONFIG_DIR" ]] || [[ -z "$(ls -A "$CLIENT_CONFIG_DIR"/*.conf 2>/dev/null || true)" ]]; then
-        warning "No VPN clients configured"
-        return
-    fi
-
-    echo "Configured Clients:"
-    for config in "$CLIENT_CONFIG_DIR"/*.conf; do
-        if [[ -f "$config" ]]; then
-            local client_name
-            client_name=$(basename "$config" .conf)
-            local client_ip
-            client_ip=$(grep "Address" "$config" | cut -d' ' -f3)
-            success "$client_name (IP: $client_ip)"
-        fi
+    for file in "$CLIENT_DIR"/*.conf; do
+        [[ -f "$file" ]] || continue
+        name="$(basename "$file" .conf)"
+        known+="$(public_key "$file") "
+        echo "$name $(value Address "$file")"
     done
-    echo
+    if [[ -z "$known" ]]; then
+        info "No clients"
+    fi
+    while read -r key; do
+        [[ " $known" == *" $key "* ]] || warning "Peer $key has access but no file in $CLIENT_DIR"
+    done < <(awk 'tolower($1) == "publickey" { print $3 }' "$SERVER_CONFIG")
 
-    # Show active connections if WireGuard is running
-    if command -v wg >/dev/null 2>&1 && wg show wg0 >/dev/null 2>&1; then
-        echo "Active Connections:"
-        local peer_count
-        peer_count=$(wg show wg0 peers | wc -l)
-        info "Connected peers: $peer_count"
-
-        if [[ $peer_count -gt 0 ]]; then
-            echo
-            wg show wg0
-        fi
+    if ip link show wg0 >/dev/null 2>&1; then
+        echo
+        wg show wg0
     else
-        warning "WireGuard interface not active"
+        warning "wg0 is not up"
     fi
 }
 
-# Show client configuration
 show_client() {
-    local client_name="$1"
-    local client_config="$CLIENT_CONFIG_DIR/$client_name.conf"
+    local file="$CLIENT_DIR/$1.conf"
 
-    if [[ ! -f "$client_config" ]]; then
-        error "Client '$client_name' not found"
+    if [[ ! -f "$file" ]]; then
+        error "Client '$1' not found"
         return 1
     fi
-
-    echo -e "${CYAN}📄 Client Configuration: $client_name"
-    echo
-    cat "$client_config"
-    echo
-
-    # Generate QR code if available
+    cat "$file"
     if command -v qrencode >/dev/null 2>&1; then
-        echo "QR Code:"
-        qrencode -t ansiutf8 < "$client_config"
+        qrencode -t ansiutf8 <"$file"
     fi
 }
 
-# Show help
 show_help() {
-    echo "Pi Gateway VPN Client Manager"
-    echo
-    echo "Usage: $(basename "$0") <command> [options]"
-    echo
-    echo "Commands:"
-    echo "  add <name>       Add new VPN client"
-    echo "  remove <name>    Remove VPN client"
-    echo "  list             List all VPN clients"
-    echo "  show <name>      Show client configuration and QR code"
-    echo "  help             Show this help message"
-    echo
-    echo "Examples:"
-    echo "  $(basename "$0") add laptop"
-    echo "  $(basename "$0") remove old-phone"
-    echo "  $(basename "$0") list"
-    echo "  $(basename "$0") show mobile"
-    echo
+    cat <<HELP
+Pi Gateway VPN Client Manager
+
+Usage: sudo $(basename "$0") <command>
+
+  add <name>        Add a client and print its QR code
+  remove <name>     Remove a client and end its access
+  list              List clients and connections
+  show <name>       Print a client's configuration and QR code
+  endpoint [host]   Print or set the name or address clients connect to
+HELP
 }
 
-# Main execution
 main() {
-    local command="${1:-}"
+    local command="${1:-}" name="${2:-}"
 
-    case $command in
-        add)
+    case "$command" in
+        add | remove | rm | show)
+            check_name "$name"
             check_requirements
-            local client_name="${2:-}"
-            if [[ -z "$client_name" ]]; then
-                error "Client name required"
-                echo "Usage: $(basename "$0") add <client-name>"
-                exit 1
-            fi
-            add_client "$client_name"
+            case "$command" in
+                add) add_client "$name" ;;
+                show) show_client "$name" ;;
+                *) remove_client "$name" ;;
+            esac
             ;;
-        remove|rm)
+        list | ls)
             check_requirements
-            local client_name="${2:-}"
-            if [[ -z "$client_name" ]]; then
-                error "Client name required"
-                echo "Usage: $(basename "$0") remove <client-name>"
-                exit 1
-            fi
-            remove_client "$client_name"
-            ;;
-        list|ls)
             list_clients
             ;;
-        show)
-            local client_name="${2:-}"
-            if [[ -z "$client_name" ]]; then
-                error "Client name required"
-                echo "Usage: $(basename "$0") show <client-name>"
-                exit 1
+        endpoint)
+            check_root || exit 1
+            if [[ $# -gt 1 ]]; then
+                set_endpoint "$name"
+                success "Clients added from now on connect to $(get_endpoint)"
+            else
+                get_endpoint || info "No endpoint is stored"
             fi
-            show_client "$client_name"
             ;;
-        help|--help|-h)
+        help | --help | -h)
             show_help
             ;;
         *)
-            if [[ -n "$command" ]]; then
-                error "Unknown command: $command"
-            else
-                error "No command specified"
-            fi
-            echo "Use '$(basename "$0") help' for available commands"
+            error "Unknown command: ${command:-none}"
+            show_help
             exit 1
             ;;
     esac
 }
 
-# Run main function
 main "$@"
