@@ -418,8 +418,8 @@ make validate
 # Full unit test suite (all should pass)
 make test-unit
 
-# Docker-based E2E test (requires Docker)
-./tests/docker/quick-e2e-test.sh
+# The real setup, in Docker containers (requires Docker, privileged containers and WireGuard in the kernel)
+make test-docker
 ```
 
 ### Directory Layout for Development
@@ -595,19 +595,19 @@ Example: Testing full SSH + Firewall
 
 #### E2E Tests (Real Environment)
 
-**What:** Test on actual Raspberry Pi or Pi simulation
-**How:** Docker container running Raspberry Pi OS
+**What:** The real setup, checked from a second and a third machine
+**How:** Docker containers running Debian trixie with systemd; no Raspberry Pi hardware or Raspberry Pi OS
 **Speed:** 2-10 minutes per test
 **Coverage Target:** End-to-end workflows
-**Location:** `tests/docker/*.sh`
+**Location:** `tests/docker/run.sh`
 
 Example: Setup and SSH
 
 ```bash
 # Full workflow test
-1. Start Docker container (Raspberry Pi OS)
-2. Copy setup scripts inside
-3. Run: make setup
+1. Start the gateway container (Debian trixie)
+2. Copy the scripts inside
+3. Run: sudo ./setup.sh
 4. Verify: SSH service running
 5. Test: Remote SSH connection
 6. Cleanup: Stop container
@@ -1324,35 +1324,6 @@ grep -E "^(Port|PermitRootLogin|PasswordAuthentication)" scripts/ssh-setup.sh
 grep -A 20 "^\[Interface\]" scripts/vpn-setup.sh
 ```
 
-### Hands-On Exercise: Deploy to Docker (45 minutes)
-
-**Goal:** Actually deploy Pi Gateway in a container
-
-```bash
-# 1. Start Docker-based Pi simulation
-./tests/docker/quick-e2e-test.sh
-
-# 2. Watch the setup happen in real-time
-#    (scripts installing, services starting)
-
-# 3. Once done, access the container
-docker exec -it pi-gateway bash
-
-# 4. Verify services are running
-systemctl status ssh
-systemctl status wg-quick@wg0
-
-# 5. Test SSH connection
-ssh -i tests/docker/id_rsa pi@localhost -p 2222
-
-# 6. Inspect configurations
-cat /etc/ssh/sshd_config
-wg show wg0
-
-# 7. Clean up
-docker stop pi-gateway
-```
-
 ### Key API/Commands to Try
 
 **SSH Operations:**
@@ -1398,7 +1369,7 @@ sudo systemctl restart wg-quick@wg0
 ## 12. FAQs for New Developers
 
 **Q: How do I test my changes before deploying?**
-A: Use `make test` for local validation, then `./tests/docker/quick-e2e-test.sh` for Docker-based deployment simulation.
+A: Use `make test` for local validation, then `make test-docker` to run the real setup in Debian containers.
 
 **Q: What if my changes break SSH and I can't access the Pi?**
 A: You'll need physical access. Connect keyboard + monitor, log in locally, and manually fix the config. Use `sshd -t` to test syntax.

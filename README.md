@@ -97,11 +97,11 @@ pi-gateway/
 
 ```bash
 make test-unit              # BATS unit tests
-make test-docker            # Docker integration tests
+make test-docker            # The real setup, in Docker containers
 make lint                   # Code quality checks
 ```
 
-For end-to-end testing with Pi simulation, see `tests/docker/`.
+`make test-docker` needs privileged containers and WireGuard in the kernel. It runs Debian trixie, not Raspberry Pi hardware or Raspberry Pi OS.
 
 ## Contributing
 

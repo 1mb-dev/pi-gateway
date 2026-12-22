@@ -1,0 +1,401 @@
+#!/bin/bash
+#
+# Runs the real setup in systemd containers and checks the result from a second and third machine.
+#
+# Usage: tests/docker/run.sh [-r REF] [flow|nokey|clients ...]
+#   -r REF       test a commit instead of the working tree
+#   SETUP_ARGS   replaces the arguments given to setup.sh
+#   LOG_DIR      keeps the logs there
+#
+# Containers are privileged and share the host kernel, WireGuard included. No Raspberry Pi is
+# involved: this shows what the scripts do on Debian trixie, not on Pi hardware or Pi OS.
+
+# shellcheck disable=SC2016,SC2015  # single quotes: expanded in the container, not here
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+REF=""
+if [[ "${1:-}" == "-r" ]]; then
+    REF="${2:?-r needs a commit}"
+    shift 2
+fi
+ENDPOINT="gw.example.test"
+SETUP_ARGS="${SETUP_ARGS---non-interactive --ssh-key-file /home/owner/key.pub --endpoint $ENDPOINT}"
+LOG_DIR="${LOG_DIR:-$(mktemp -d)}"
+RUN="pgw-$$"
+SSH="ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=4"
+KEY_SSH="$SSH -i /root/key -o BatchMode=yes"
+PASS_SSH="sshpass -p owner-password $SSH -o PubkeyAuthentication=no -o PreferredAuthentications=password"
+# Off-LAN addresses, both on the outside machine: INTERNET connects in, FAR is reached through the VPN.
+INTERNET="10.77.0.2"
+FAR="10.99.0.1"
+
+# --- machines ---------------------------------------------------------------------------------
+
+gw() { docker exec "$NET-gw" bash -c "$1"; }
+owner() { docker exec -u owner -w /home/owner/pi-gateway "$NET-gw" bash -c "$1"; }
+client() { docker exec "$NET-client" bash -c "$1"; }
+outside() { docker exec "$NET-outside" bash -c "$1"; }
+
+address() {
+    docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$NET-$1"
+}
+
+wait_boot() {
+    docker exec "$NET-$1" timeout 60 systemctl is-system-running --wait >/dev/null 2>&1
+    return 0
+}
+
+machine() {
+    docker run -d --name "$NET-$1" --hostname "$1" --label "$RUN" --network "$NET" --privileged \
+        --cgroupns=private --tmpfs /run --tmpfs /tmp "$2" >/dev/null
+}
+
+tree() {
+    if [[ -n "$REF" ]]; then
+        git -C "$ROOT" archive "$REF"
+    else
+        git -C "$ROOT" ls-files -co --exclude-standard -- ':!tests/bats-core' |
+            while read -r file; do [[ -e "$ROOT/$file" ]] && echo "$file"; done |
+            COPYFILE_DISABLE=1 tar -C "$ROOT" -cf - -T -
+    fi
+}
+
+start() {
+    NET="$RUN-$1"
+    docker network create --ipv6 --label "$RUN" "$NET" >/dev/null || exit 1
+    machine gw pgw-gateway
+    machine client pgw-peer
+    machine outside pgw-peer
+    wait_boot gw
+    docker exec -u owner "$NET-gw" mkdir -p /home/owner/pi-gateway
+    tree | docker exec -i -u owner "$NET-gw" tar -C /home/owner/pi-gateway -xf - 2>/dev/null
+    owner 'sudo true' # leaves a marker in the home directory, before any snapshot
+    client 'ssh-keygen -q -t ed25519 -N "" -f /root/key; ssh-keygen -q -t ed25519 -N "" -f /root/old'
+    client 'cat /root/key.pub' | docker exec -i -u owner "$NET-gw" bash -c 'cat > /home/owner/key.pub'
+    outside "ip addr add $INTERNET/32 dev lo; ip addr add $FAR/32 dev lo; sysctl -qw net.ipv4.ip_forward=1"
+    docker exec -d "$NET-outside" socat TCP-LISTEN:8080,fork,reuseaddr 'SYSTEM:echo $SOCAT_PEERADDR'
+    route
+}
+
+# Addresses can change when the gateway restarts, and its extra routes are gone.
+route() {
+    GW="$(address gw)"
+    gw "ip route replace $INTERNET via $(address outside); ip route replace $FAR via $(address outside)"
+    outside "ip route replace 10.13.13.0/24 via $GW"
+    client "sed '/$ENDPOINT/d' /etc/hosts > /tmp/hosts; echo '$GW $ENDPOINT' >> /tmp/hosts; cat /tmp/hosts > /etc/hosts"
+}
+
+# shellcheck disable=SC2317,SC2329  # called by the trap
+clean() {
+    local ids
+    ids="$(docker ps -aq --filter "label=$RUN")"
+    # shellcheck disable=SC2086
+    [[ -n "$ids" ]] && docker rm -f $ids >/dev/null
+    docker network ls -q --filter "label=$RUN" | while read -r id; do docker network rm "$id" >/dev/null; done
+}
+
+# --- checks -----------------------------------------------------------------------------------
+
+SETUP_OK=true
+
+report() { # result, description, output
+    echo "$1 - $2"
+    [[ "$1" == "ok" ]] || tail -n 6 <<<"$3" | sed 's/^/      /'
+}
+
+ok() { # description, command...: passes when the command succeeds
+    local description="$1" output
+    shift
+    if output="$("$@" 2>&1)"; then report ok "$description" ""; else report "not ok" "$description" "$output"; fi
+}
+
+fails() { # description, command...: passes when the command fails
+    local description="$1" output
+    shift
+    if output="$("$@" 2>&1)"; then report "not ok" "$description" "succeeded: $output"; else report ok "$description" ""; fi
+}
+
+refuses() { # description, text, command...: passes when the command fails and says why
+    local description="$1" text="$2" output
+    shift 2
+    if output="$("$@" 2>&1)"; then
+        report "not ok" "$description" "succeeded: $output"
+    elif grep -qi -- "$text" <<<"$output"; then
+        report ok "$description" ""
+    else
+        report "not ok" "$description" "failed without '$text': $output"
+    fi
+}
+
+# For what is also true of a machine nothing ran on.
+ok_after_setup() {
+    if [[ "$SETUP_OK" == "true" ]]; then ok "$@"; else report "not ok" "$1" "setup did not finish"; fi
+}
+
+# Two empty results are not a match.
+same() { [[ -n "$1" && "$1" == "$2" ]] || { diff <(echo "$1") <(echo "$2"); return 1; }; }
+
+snapshot() {
+    gw 'find /etc /usr/local /home/owner -xdev \( -type f -o -type l \) -printf "%p %m %u:%g %l " \
+            \( -type l -printf "\n" -o -exec sha256sum {} \; \) | awk "{\$NF=\"\"; print}" | sort'
+}
+
+setup() { # description, arguments
+    if owner "sudo ./setup.sh $2" >"$LOG_DIR/$NET-setup.log" 2>&1 </dev/null; then
+        SETUP_OK=true
+        report ok "$1" ""
+    else
+        SETUP_OK=false
+        report "not ok" "$1" "$(cat "$LOG_DIR/$NET-setup.log")"
+    fi
+}
+
+sshd_has() { gw "sshd -T -C user=owner,host=x,addr=192.0.2.1" | grep -qx "$1"; }
+sshd_ports() { same "$(gw "sshd -T" | awk '/^port /{print $2}' | sort -n | xargs)" "$1"; }
+
+# Every rule for a port names a LAN network or the VPN interface as its source.
+only_from_lan() {
+    local rules
+    rules="$(gw 'ufw status' | grep -E "^$1/tcp" | grep -v 'on wg0')"
+    [[ -n "$rules" ]] && ! grep -E 'Anywhere' <<<"$rules"
+}
+
+check_common() {
+    ok "firewall is active and denies incoming" gw 'ufw status verbose | tee /dev/stderr | grep "^Status: active" >/dev/null && ufw status verbose | grep "^Default: deny (incoming)" >/dev/null'
+    ok "root login is off" sshd_has 'permitrootlogin no'
+    ok "keyboard-interactive login is off" sshd_has 'kbdinteractiveauthentication no'
+    ok "WireGuard listens on 51820" gw '[[ "$(wg show wg0 listen-port)" == 51820 ]]'
+    ok "IPv4 forwarding is on" gw '[[ "$(< /proc/sys/net/ipv4/ip_forward)" == 1 ]]'
+    ok "IPv6 is not forwarded" gw '[[ "$(< /proc/sys/net/ipv6/conf/all/forwarding)" == 0 ]]'
+    ok "fail2ban watches sshd" gw 'fail2ban-client status sshd'
+    ok "the services start at boot" gw 'for unit in ssh ufw fail2ban wg-quick@wg0; do systemctl is-enabled $unit || exit 1; done'
+    ok "port 22 is closed to the internet" outside "! nc -z -w 3 -s $INTERNET $GW 22"
+    ok "WireGuard keys are readable by root only" gw 'test -d /etc/wireguard && ! find /etc/wireguard -perm /077 -type f | grep .'
+}
+
+check_open() {
+    check_common
+    ok "ssh listens on 22 and 2222" sshd_ports '22 2222'
+    ok "port 22 is allowed from the LAN only" only_from_lan 22
+    ok "port 2222 is allowed from the LAN only" only_from_lan 2222
+    ok "port 2222 is closed to the internet" outside "! nc -z -w 3 -s $INTERNET $GW 2222 && nc -z -w 3 $GW 2222"
+    ok "the supplied key logs in on 2222" client "$KEY_SSH -p 2222 owner@$GW true"
+    ok_after_setup "password login still works" client "$PASS_SSH -p 22 owner@$GW true"
+}
+
+check_final() {
+    check_common
+    ok "ssh listens on 2222 only" sshd_ports '2222'
+    ok "password login is off" sshd_has 'passwordauthentication no'
+    ok "a new key session connects on 2222" client "$KEY_SSH -p 2222 owner@$GW true"
+    ok "a key session connects on 2222 over IPv6" client "$KEY_SSH -p 2222 owner@$(gw "ip -6 -o addr show dev eth0 scope global" | awk '{sub("/.*","",$4); print $4; exit}') true"
+    refuses "a password login on 2222 is refused" "denied" client "$PASS_SSH -p 2222 owner@$GW true"
+    fails "port 22 is closed to the LAN" client "nc -z -w 3 $GW 22"
+    ok "port 2222 is open to the internet" outside "nc -z -w 3 -s $INTERNET $GW 2222"
+    gw 'fail2ban-client unban --all' >/dev/null 2>&1
+}
+
+tunnel_up() { # client file on the gateway
+    gw "cat $1" | grep -v '^DNS' | docker exec -i "$NET-client" bash -c 'umask 077; cat > /etc/wireguard/wg0.conf'
+    client 'wg-quick down wg0; wg-quick up wg0' >/dev/null 2>&1
+    client 'ping -I wg0 -c 1 -W 5 10.13.13.1'
+}
+
+handshake() { client '[[ "$(wg show wg0 latest-handshakes | cut -f2)" -gt 0 ]]'; }
+
+# --- scenarios --------------------------------------------------------------------------------
+
+scenario_flow() {
+    start flow
+    client 'cat /root/old.pub' | docker exec -i -u owner "$NET-gw" bash -c \
+        'umask 077; mkdir -p ~/.ssh; tr -d "\n" > ~/.ssh/authorized_keys'
+    gw 'sysctl -qw net.ipv4.ip_forward=0'
+
+    setup "setup finishes" "$SETUP_ARGS"
+    check_open
+    ok_after_setup "the key that was there still logs in" client "$SSH -i /root/old -o BatchMode=yes -p 22 owner@$GW true"
+    ok_after_setup "no private key was made in the login account" gw '! grep -rl "PRIVATE KEY" /home/owner --exclude-dir=pi-gateway'
+    ok "setup says ssh is not finalized" grep -qi 'not finalized' "$LOG_DIR/$NET-setup.log"
+    ok "setup advises a fixed address in the router" grep -q 'DHCP reservation' "$LOG_DIR/$NET-setup.log"
+
+    outside "for i in 1 2 3; do sshpass -p wrong $SSH -o PubkeyAuthentication=no -p 22 owner@$GW true; done" >/dev/null 2>&1
+    sleep 3
+    ok "failed logins are banned" gw "fail2ban-client get sshd banip | grep -F '$(address outside)'"
+    fails "a banned address cannot connect" outside "nc -z -w 3 $GW 22"
+    gw 'fail2ban-client unban --all' >/dev/null 2>&1
+
+    ok "a client can be added" owner 'sudo ./scripts/vpn-client-manager.sh add phone'
+    ok "the client reaches the gateway through the tunnel" tunnel_up /etc/wireguard/clients/phone.conf
+    ok "the client reaches another network, from the gateway's address" same "$(client "nc -w 4 $FAR 8080")" "$GW"
+    docker exec -d "$NET-client" socat TCP-LISTEN:8081,fork,reuseaddr 'SYSTEM:echo open'
+    sleep 1
+    ok "the gateway reaches a port on the client" gw 'timeout 4 bash -c "< /dev/tcp/10.13.13.2/8081"'
+    fails "another machine does not" outside 'nc -z -w 3 10.13.13.2 8081'
+
+    gw 'ufw allow 9999/tcp' >/dev/null 2>&1
+    local before
+    before="$(snapshot)"
+    setup "setup runs a second time" "$SETUP_ARGS"
+    ok_after_setup "the second run changes nothing" same "$before" "$(snapshot)"
+    ok_after_setup "peers and an added firewall rule survive it" gw 'wg show wg0 peers | grep . && ufw status | grep 9999/tcp'
+
+    finalize="sudo ./scripts/ssh-setup.sh --finalize"
+    refuses "finalize refuses with nobody on 2222" "no key login" owner "$finalize"
+    docker exec -d "$NET-client" bash -c "sleep 300 | nc $GW 2222"
+    sleep 1
+    refuses "finalize refuses with a bare connection to 2222" "no key login" owner "$finalize"
+    docker exec -d "$NET-client" bash -c "$KEY_SSH -p 22 owner@$GW sleep 300"
+    sleep 2
+    refuses "finalize refuses with a key login on 22 beside it" "no key login" owner "$finalize"
+    docker exec -d "$NET-client" bash -c "$PASS_SSH -p 2222 owner@$GW sleep 300"
+    sleep 2
+    refuses "finalize refuses with a password login on 2222" "no key login" owner "$finalize"
+    docker exec "$NET-client" cat /root/key | docker exec -i "$NET-gw" bash -c 'umask 077; cat > /root/key'
+    docker exec -d "$NET-gw" bash -c "$KEY_SSH -p 2222 owner@127.0.0.1 sleep 300"
+    sleep 2
+    refuses "finalize refuses with a login from the gateway itself" "no key login" owner "$finalize"
+    gw 'rm /root/key; pkill -f "[s]sh .*127.0.0.1"' >/dev/null 2>&1
+    ok_after_setup "refusing changed nothing" sshd_ports '22 2222'
+
+    gw 'echo "PasswordAuthentication yes" > /etc/ssh/sshd_config.d/50-cloud-init.conf'
+    docker exec -d "$NET-client" bash -c "$KEY_SSH -p 2222 owner@$GW sleep 300"
+    sleep 2
+    gw 'printf "Match Address fd00:77::/64\n    PasswordAuthentication yes\n" > /etc/ssh/sshd_config.d/60-match.conf'
+    refuses "finalize refuses beside a Match block" "Match block" owner "$finalize"
+    gw 'rm /etc/ssh/sshd_config.d/60-match.conf; echo "AuthenticationMethods publickey,password" > /etc/ssh/sshd_config.d/00-first.conf'
+    refuses "finalize refuses when an earlier file decides" "authenticationmethods" owner "$finalize"
+    gw 'rm /etc/ssh/sshd_config.d/00-first.conf'
+    owner 'ssh-keygen -q -t ed25519 -N "" -C pi@pi-gateway -f ~/.ssh/id_ed25519 && { echo; cat ~/.ssh/id_ed25519.pub; } >> ~/.ssh/authorized_keys'
+    refuses "finalize refuses while a key made on the gateway can log in" "made on this machine" owner "$finalize"
+    owner 'sed -i "/pi@pi-gateway/d" ~/.ssh/authorized_keys; rm ~/.ssh/id_ed25519 ~/.ssh/id_ed25519.pub'
+    ok_after_setup "refusing changed nothing, again" sshd_ports '22 2222'
+    ok "finalize accepts a key login on 2222" owner "$finalize"
+    client 'pkill ssh; pkill nc' >/dev/null 2>&1
+    check_final
+
+    # As if the power went between installing the file and reloading sshd, with nobody logged in.
+    gw 'cd /etc/ssh/sshd_config.d && mv 10-pi-gateway.conf /root/final.conf && printf "Port 22\nPort 2222\n" > 10-pi-gateway.conf &&
+        systemctl reload ssh && sleep 1 && mv /root/final.conf 10-pi-gateway.conf && ufw delete limit 2222/tcp && ufw allow from any to any port 22 proto tcp comment "Pi Gateway SSH"' >/dev/null 2>&1
+    ok "finalize finishes an interrupted finalize" owner "$finalize"
+    check_final
+
+    before="$(snapshot)"
+    setup "setup runs after finalize" "$SETUP_ARGS"
+    ok_after_setup "it changes nothing" same "$before" "$(snapshot)"
+
+    gw 'printf "net.ipv4.ip_forward=0\nnet.ipv6.conf.all.forwarding=0\n" > /etc/sysctl.d/00-harness.conf'
+    docker restart -t 10 "$NET-gw" >/dev/null
+    wait_boot gw
+    route
+    echo "# after a restart"
+    check_final
+    ok "the client reconnects" tunnel_up /etc/wireguard/clients/phone.conf
+    ok "the client has a handshake" handshake
+    ok "the client reaches another network, from the gateway's address" same "$(client "nc -w 4 $FAR 8080")" "$GW"
+}
+
+scenario_nokey() {
+    start nokey
+    local before
+    before="$(snapshot)"
+    ok "a dry run finishes" owner 'sudo ./setup.sh --dry-run --non-interactive </dev/null'
+    ok "a dry run without sudo finishes" owner './setup.sh --dry-run --non-interactive </dev/null'
+    SETUP_OK=true
+    ok "a dry run changes nothing" same "$before" "$(snapshot)"
+    ok "a dry run goes through every phase" owner './setup.sh --dry-run --non-interactive </dev/null | grep "\[6/6\]"'
+
+    setup "setup finishes without a key" "--non-interactive"
+    ok "ssh listens on 22 and 2222" sshd_ports '22 2222'
+    ok "it says passwords stay on" grep -qi 'password login stays on' "$LOG_DIR/$NET-setup.log"
+    ok_after_setup "password login works" client "$PASS_SSH -p 22 owner@$GW true"
+    docker exec -d "$NET-client" bash -c "$PASS_SSH -p 2222 owner@$GW sleep 60"
+    sleep 2
+    refuses "finalize refuses" "no key login" owner 'sudo ./scripts/ssh-setup.sh --finalize'
+    refuses "adding a client refuses without an endpoint" "endpoint" owner 'sudo ./scripts/vpn-client-manager.sh add phone'
+
+    # The codename in the first pattern is Debian's own; main's file matched no security update.
+    ok "security updates come from Debian and the Raspberry Pi archive" gw \
+        'unattended-upgrade --dry-run --debug 2>&1 | grep "^Allowed origins are:" | grep "codename=trixie-security,label=Debian-Security" | grep "origin=Raspberry Pi Foundation,codename=trixie"'
+
+    gw ': > /etc/wireguard/wg0.conf; echo "[Interface" > /etc/wireguard/wg0.conf.tmp; systemctl stop wg-quick@wg0' >/dev/null 2>&1
+    ok "setup recovers from an empty wg0.conf" owner 'sudo ./scripts/vpn-setup.sh'
+    ok "WireGuard is up again" gw 'wg show wg0 public-key | grep = && ! grep -x "\[Interface" /etc/wireguard/wg0.conf'
+    gw 'rm -f /etc/ssh/sshd_config.d/10-pi-gateway.conf; echo "Nonsense yes" > /etc/ssh/sshd_config.d/90-bad.conf'
+    refuses "ssh setup refuses beside a broken sshd file" "Nonsense" owner 'sudo ./scripts/ssh-setup.sh'
+    ok_after_setup "it leaves nothing behind" gw 'cd /etc/ssh/sshd_config.d && rm 90-bad.conf && sshd -t && [[ -z "$(ls -A | grep pi-gateway)" ]]'
+    refuses "phase scripts refuse unknown arguments" "unknown option" owner 'sudo ./scripts/vpn-setup.sh regenerate-keys'
+}
+
+# Runs without setup: the server file is written by hand.
+scenario_clients() {
+    start clients
+    local manage="sudo ./scripts/vpn-client-manager.sh" name before
+    gw 'apt-get install -y wireguard-tools iptables >/dev/null 2>&1
+        umask 077
+        printf "[Interface]\nPrivateKey = %s\nAddress = 10.13.13.1/24\nListenPort = 51820\n\n# added by hand\n[Peer]\nPublicKey = %s\nAllowedIPs = 10.13.13.200/32\n" \
+            "$(wg genkey)" "$(wg genkey | wg pubkey)" > /etc/wireguard/wg0.conf
+        cp /etc/wireguard/wg0.conf /root/before.conf
+        systemctl start wg-quick@wg0' >/dev/null 2>&1
+
+    refuses "add refuses until an endpoint is stored" "endpoint" owner "$manage add first"
+    ok "an endpoint can be stored" owner "$manage endpoint $ENDPOINT"
+    refuses "an endpoint that is not a name or an address is refused" "endpoint" owner "$manage endpoint 'x; id'"
+    for name in first second; do
+        ok "add $name" owner "$manage add $name"
+    done
+    ok "both are live and in wg0.conf" gw '[[ "$(wg show wg0 peers | wc -l)" == 3 && "$(grep -c "^\[Peer\]" /etc/wireguard/wg0.conf)" == 3 ]]'
+    ok "client files are 0600 and carry the endpoint" gw "[[ \"\$(stat -c %a /etc/wireguard/clients/first.conf /etc/wireguard/clients/second.conf | xargs)\" == '600 600' ]] && grep -x 'Endpoint = $ENDPOINT:51820' /etc/wireguard/clients/first.conf"
+    ok "client files send IPv6 into the tunnel" gw 'grep "^AllowedIPs = .*::/0" /etc/wireguard/clients/first.conf'
+    for name in ../x 'a b' 'a/b' -x .hidden '*'; do
+        refuses "the name '$name' is refused" "name" owner "$manage add '$name'"
+        refuses "removing '$name' is refused" "name" owner "$manage remove '$name'"
+    done
+    refuses "a name in use is refused" "exists" owner "$manage add first"
+
+    first_key="$(gw 'grep PrivateKey /etc/wireguard/clients/first.conf | cut -d" " -f3 | wg pubkey')"
+    second_key="$(gw 'grep PrivateKey /etc/wireguard/clients/second.conf | cut -d" " -f3 | wg pubkey')"
+    ok "the second client connects" tunnel_up /etc/wireguard/clients/second.conf
+    before="$(gw "wg show wg0 latest-handshakes | grep -F '$second_key'")"
+    ok "remove first" owner "$manage remove first"
+    fails "the first peer is gone from wg0.conf and from the interface" gw "{ cat /etc/wireguard/wg0.conf; wg show wg0 peers; } | grep -F '$first_key'"
+    ok "the second keeps its handshake" same "$before" "$(gw "wg show wg0 latest-handshakes | grep -F '$second_key'")"
+    ok "the second still reaches the gateway" client 'ping -I wg0 -c 1 -W 5 10.13.13.1'
+    ok "remove second" owner "$manage remove second"
+    fails "the second peer is gone from wg0.conf and from the interface" gw "{ cat /etc/wireguard/wg0.conf; wg show wg0 peers; } | grep -F '$second_key'"
+    fails "the second no longer reaches the gateway" client 'ping -I wg0 -c 2 -W 2 10.13.13.1'
+    ok "wg0.conf is what it was before the clients" gw 'diff -B /root/before.conf /etc/wireguard/wg0.conf && [[ "$(stat -c %a /etc/wireguard/wg0.conf)" == 600 ]]'
+}
+
+# --- run --------------------------------------------------------------------------------------
+
+command -v docker >/dev/null || { echo "docker is needed"; exit 1; }
+trap clean EXIT
+trap 'exit 130' INT TERM
+mkdir -p "$LOG_DIR"
+for target in gateway peer; do
+    docker build -q --target "$target" -t "pgw-$target" - <"$ROOT/tests/docker/Dockerfile" >"$LOG_DIR/build-$target.log" 2>&1 ||
+        { cat "$LOG_DIR/build-$target.log"; exit 1; }
+done
+
+run_all() { for scenario in "$@"; do ("scenario_$scenario") >"$LOG_DIR/$scenario.log" 2>&1; done; }
+if [[ $# -eq 0 ]]; then
+    set -- clients nokey flow
+    run_all clients nokey &
+    run_all flow &
+else
+    for scenario in "$@"; do run_all "$scenario" & done
+fi
+wait
+
+for scenario in "$@"; do
+    echo "== $scenario"
+    cat "$LOG_DIR/$scenario.log"
+done
+passed=0 failed=0
+for scenario in "$@"; do
+    passed=$((passed + $(grep -c '^ok' "$LOG_DIR/$scenario.log")))
+    failed=$((failed + $(grep -c '^not ok' "$LOG_DIR/$scenario.log")))
+done
+echo "== $passed passed, $failed failed, logs in $LOG_DIR"
+[[ $failed -eq 0 && $passed -gt 0 ]]
