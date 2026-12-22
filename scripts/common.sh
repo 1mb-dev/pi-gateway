@@ -42,6 +42,7 @@ init_logging() {
         return 0
     fi
     mkdir -p "$PI_GATEWAY_LOG_DIR"
+    chown root:root "$PI_GATEWAY_LOG_DIR"
     chmod 700 "$PI_GATEWAY_LOG_DIR"
     LOGGING=true
     log INFO "Started $(basename "$0")"
@@ -191,7 +192,7 @@ set_endpoint() {
 # printed: it may be a private key.
 read_public_keys() {
     local LC_ALL=C line keys="" bits
-    local pattern='^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com) [A-Za-z0-9+/]+=*( [[:print:]]*)?$'
+    local pattern='^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com) [A-Za-z0-9+/]+=*( [^[:cntrl:]]*)?$'
     while IFS= read -r line || [[ -n "$line" ]]; do
         line="${line%$'\r'}"
         if [[ -z "${line// /}" || "$line" == \#* ]]; then
@@ -216,10 +217,16 @@ read_public_keys() {
 
 # --- SSH state and its firewall rules ---------------------------------------------------------
 
-# sshd -T needs a whole connection to answer for. The account is the only part that matters:
-# finalize refuses Match blocks, so nothing else can change the answer.
+# sshd -T needs a whole connection to answer for. The account is the only part that matters
+# where there are no Match blocks.
 sshd_settings() { # user
     sshd -T -C "user=$1,host=gateway.invalid,addr=192.0.2.1,laddr=192.0.2.2,lport=$DEFAULT_SSH_PORT"
+}
+
+# Reads what sshd -T -ddd prints. A Match block can turn passwords back on for some connections,
+# and sshd -T answers for one connection at a time.
+count_match_blocks() {
+    grep -c 'checking match for' || true
 }
 
 has_final_dropin() {
@@ -234,25 +241,29 @@ is_ssh_final() { # user
     settings="$(sshd_settings "$1" 2>/dev/null)" || return 1
     grep -qx 'passwordauthentication no' <<<"$settings" || return 1
     grep -qx 'kbdinteractiveauthentication no' <<<"$settings" || return 1
+    [[ "$(sshd -T -ddd -C "user=$1,host=gateway.invalid,addr=192.0.2.1,laddr=192.0.2.2,lport=$DEFAULT_SSH_PORT" 2>&1 | count_match_blocks)" -eq 0 ]] || return 1
     listening="$(ss -Hltnp | awk '/"sshd"/ { sub(/.*:/, "", $4); print $4 }' | sort -u)"
     [[ "$listening" == "$DEFAULT_SSH_PORT" ]]
 }
 
 readonly SSH_RULE="Pi Gateway SSH"
 
-# Networks the default interface is directly on.
+# Networks the default interface is directly on. Any neighbour can announce an IPv6 network, so
+# one wider than a LAN has is not taken.
 get_lan_networks() {
     local interface
     interface="$(get_default_interface)" || return 1
-    ip -o -4 route show dev "$interface" scope link | awk '$1 ~ /\// { print $1 }'
-    ip -o -6 route show dev "$interface" | awk '$1 ~ /\// && $0 !~ / via / { print $1 }'
+    ip -o -4 route show dev "$interface" scope link | awk '{ split($1, part, "/") } part[2] >= 8 { print $1 }'
+    if grep -qix 'IPV6=yes' /etc/default/ufw 2>/dev/null; then
+        ip -o -6 route show dev "$interface" | awk '{ split($1, part, "/") } part[2] >= 64 && $0 !~ / via / { print $1 }'
+    fi
 }
 
 # Before finalize 22 and 2222 are open to the LAN, afterwards 2222 to everyone. New rules go in
 # before old ones leave, so an interruption leaves too many of ours, never none.
 set_ssh_rules() { # open|final
     local -a rules=("allow in on wg0 to any port $DEFAULT_SSH_PORT proto tcp") words
-    local networks network port rule
+    local networks network port rule wanted
 
     if [[ "$1" == "final" ]]; then
         rules+=("limit $DEFAULT_SSH_PORT/tcp")
@@ -276,10 +287,11 @@ set_ssh_rules() { # open|final
         return 0
     fi
 
+    wanted="$(printf '%s\n' "${rules[@]}")"
     while read -r rule; do
         rule="${rule#ufw }"
         rule="${rule% comment *}"
-        if ! printf '%s\n' "${rules[@]}" | grep -qxF -- "$rule"; then
+        if ! grep -qxF -- "$rule" <<<"$wanted"; then
             read -ra words <<<"$rule"
             run_logged ufw --force delete "${words[@]}" || return 1
         fi

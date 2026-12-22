@@ -79,7 +79,8 @@ add_keys() {
     local line blob present
     [[ -n "$NEW_KEYS" ]] || return 0
 
-    present="$(read_authorized_keys)"
+    # Only lines that start with the key: one with options may not give a shell.
+    present="$(read_authorized_keys | grep -E '^(ssh-|ecdsa-|sk-)' || true)"
     while IFS= read -r line; do
         blob="$(awk '{ print $2 }' <<<"$line")"
         if grep -qF -- "$blob" <<<"$present"; then
@@ -98,6 +99,30 @@ add_keys() {
             success "The key $(fingerprint "$line") can log in as $LOGIN_USER"
         fi
     done <<<"$NEW_KEYS"
+}
+
+# Every account that sshd lets in: the ones earlier runs added, and this one.
+allowed_users() {
+    { [[ ! -f "$SSH_DROPIN" ]] || sed -n 's/^AllowUsers //p' "$SSH_DROPIN"; echo "$LOGIN_USER"; } | tr ' ' '\n' | sort -u
+}
+
+# Finalize opens 2222 to everyone for all of them, so what it checks and prints covers all.
+for_each_user() { # command...
+    local users user status=0
+    users="$(allowed_users)"
+    local LOGIN_USER LOGIN_HOME # what the command sees
+    for user in $users; do
+        LOGIN_USER="$user"
+        LOGIN_HOME="$(getent passwd "$user" | cut -d: -f6 || true)"
+        [[ -z "$LOGIN_HOME" ]] || "$@" || status=1
+    done
+    return "$status"
+}
+
+print_keys() {
+    local line
+    info "These keys can log in as $LOGIN_USER:"
+    read_authorized_keys | grep -vE '^[[:space:]]*(#|$)' | while IFS= read -r line; do ssh-keygen -l -f - <<<"$line" 2>/dev/null || true; done
 }
 
 # Earlier versions made a login key on the gateway and printed its private half.
@@ -125,7 +150,7 @@ check_no_local_keys() {
 # must not shut out the first.
 print_dropin() { # open|final
     local users
-    users="$({ [[ ! -f "$SSH_DROPIN" ]] || sed -n 's/^AllowUsers //p' "$SSH_DROPIN"; echo "$LOGIN_USER"; } | tr ' ' '\n' | sort -u | xargs)"
+    users="$(allowed_users | xargs)"
     echo "# Written by Pi Gateway. sshd uses the first value it finds, and reads this directory first."
     if [[ "$1" == "open" ]]; then
         echo "# Not finalized: run scripts/ssh-setup.sh --finalize to end password login and port 22."
@@ -137,9 +162,7 @@ AllowUsers $users
 PermitRootLogin no
 KbdInteractiveAuthentication no
 LoginGraceTime 30
-AllowAgentForwarding no
-AllowTcpForwarding no
-X11Forwarding no
+DisableForwarding yes
 ClientAliveInterval 300
 ClientAliveCountMax 2
 CONF
@@ -154,21 +177,20 @@ with_candidate() {
     unshare -m bash -c 'mount --bind "$1" /etc/ssh/sshd_config.d || exit 1; shift; "$@"' _ "$WORK_DIR/sshd_config.d" "$@"
 }
 
-count_match_blocks() { # extra sshd arguments
+match_blocks() { # extra sshd arguments
     with_candidate sshd -T -ddd "$@" \
         -C "user=$LOGIN_USER,host=gateway.invalid,addr=192.0.2.1,laddr=192.0.2.2,lport=$DEFAULT_SSH_PORT" 2>&1 |
-        grep -c 'checking match for' || true
+        count_match_blocks
 }
 
-# A Match block can turn passwords back on for some connections, and sshd -T answers for one
-# connection at a time. The control shows that this sshd reports Match blocks at all.
+# The control shows that this sshd reports Match blocks at all.
 check_no_match_blocks() {
     printf 'Match User nobody\n    X11Forwarding no\n' >"$WORK_DIR/control"
-    if [[ "$(count_match_blocks -f "$WORK_DIR/control")" -lt 1 ]]; then
+    if [[ "$(match_blocks -f "$WORK_DIR/control")" -lt 1 ]]; then
         error "Cannot tell whether this sshd has Match blocks"
         return 1
     fi
-    if [[ "$(count_match_blocks)" -ne 0 ]]; then
+    if [[ "$(match_blocks)" -ne 0 ]]; then
         error "The sshd configuration has a Match block, which can override these settings. Remove it, then run this again"
         return 1
     fi
@@ -179,6 +201,8 @@ check_candidate() { # open|final
     local -a required=("port $DEFAULT_SSH_PORT" "permitrootlogin no" "kbdinteractiveauthentication no"
         "pubkeyauthentication yes" "allowusers $LOGIN_USER")
 
+    # Gone when ssh was stopped, and sshd checks nothing without it.
+    install -d -m 755 /run/sshd
     # sshd says what is wrong, and with which file.
     with_candidate sshd -t || return 1
     if ! with_candidate sshd -T -ddd 2>&1 | grep -F "$SSH_DROPIN" >/dev/null; then
@@ -305,7 +329,7 @@ finalize() {
     if ! has_final_dropin && ! is_dry_run && ! has_key_login; then
         die "There is no key login on port $DEFAULT_SSH_PORT from another machine. Open one, leave it open, and run this again: ssh -p $DEFAULT_SSH_PORT $LOGIN_USER@<this machine>"
     fi
-    check_no_local_keys || exit 1
+    for_each_user check_no_local_keys || exit 1
     install_dropin final || die "SSH is not finalized"
     if command -v ufw >/dev/null; then
         set_ssh_rules final || die "sshd is finalized, its firewall rules are not. Run this again"
@@ -316,8 +340,7 @@ finalize() {
     is_ssh_final "$LOGIN_USER" || die "SSH is not finalized"
 
     success "SSH is finalized: port $DEFAULT_SSH_PORT, keys only, open to every address that can reach this machine"
-    info "These keys can log in as $LOGIN_USER:"
-    plain_fingerprints
+    for_each_user print_keys
 }
 
 setup_ssh() {
@@ -330,6 +353,11 @@ setup_ssh() {
         install_dropin final || die "SSH setup failed"
         success "SSH stays finalized: port $DEFAULT_SSH_PORT, keys only"
     else
+        # The way back from finalize: 2222 must not take passwords while it is open to everyone.
+        if ! is_dry_run && command -v ufw >/dev/null &&
+            ufw show added | grep -xF "ufw limit $DEFAULT_SSH_PORT/tcp comment '$SSH_RULE'" >/dev/null; then
+            set_ssh_rules open || die "SSH is open to every address in the firewall, so password login stays off"
+        fi
         install_dropin open || die "SSH setup failed"
         success "SSH listens on ports 22 and $DEFAULT_SSH_PORT"
     fi

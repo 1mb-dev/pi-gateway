@@ -51,6 +51,14 @@ setup() {
     [[ "$output" == *"Not an SSH public key"* ]]
 }
 
+@test "a key comment may hold any letter, but no control character" {
+    ssh-keygen -q -t ed25519 -N "" -C "josé@laptop" -f one
+    run read_public_keys <one.pub
+    [ "$status" -eq 0 ]
+    run read_public_keys <<<"$(cat one.pub)"$'\e[2J'
+    [ "$status" -eq 1 ]
+}
+
 @test "one bad line refuses the whole file" {
     ssh-keygen -q -t ed25519 -N "" -f one
     { cat one.pub; echo "ssh-ed25519 AAAA nonsense"; } >keys
