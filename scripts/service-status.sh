@@ -134,7 +134,7 @@ check_port_availability() {
     local service_name="$2"
 
     if command -v netstat >/dev/null 2>&1; then
-        if netstat -ln | grep -q ":$port "; then
+        if netstat -ln | grep ":$port " >/dev/null; then
             success "Port $port ($service_name): Listening"
             return 0
         else
@@ -142,7 +142,7 @@ check_port_availability() {
             return 1
         fi
     elif command -v ss >/dev/null 2>&1; then
-        if ss -ln | grep -q ":$port "; then
+        if ss -ln | grep ":$port " >/dev/null; then
             success "Port $port ($service_name): Listening"
             return 0
         else
@@ -157,10 +157,12 @@ check_port_availability() {
 
 check_ssh_finalized() {
     local user
-    if user="$(get_login_user)" && is_ssh_final "$user"; then
+    # From a timer or a root shell there is no login account to ask for.
+    user="$(sed -n 's/^AllowUsers \([^ ]*\).*/\1/p' "$SSH_DROPIN" 2>/dev/null || true)"
+    if [[ -n "$user" ]] && is_ssh_final "$user"; then
         success "SSH: finalized, keys only"
     else
-        warning "SSH is not finalized: password login is on. Run: sudo ./scripts/ssh-setup.sh --finalize"
+        warning "SSH is not finalized: password login can be on. Run: sudo ./scripts/ssh-setup.sh --finalize"
         WARNING_SERVICES=$((WARNING_SERVICES + 1))
     fi
 }
@@ -258,7 +260,8 @@ check_firewall_status() {
                 info "  └─ Active rules: $rule_count"
                 ;;
             "inactive")
-                warning "UFW Firewall: Inactive"
+                error "UFW Firewall: Inactive. Run: sudo ./scripts/firewall-setup.sh"
+                FAILED_SERVICES=$((FAILED_SERVICES + 1))
                 ;;
             *)
                 warning "UFW Firewall: Status unknown"
@@ -363,6 +366,11 @@ main() {
     # Check core services
     echo "🔧 Core Services:"
     for service in "${!SERVICES[@]}"; do
+        # The package brings the unit, setup brings the file: without it the VPN was not chosen.
+        if [[ "$service" == "wg-quick@wg0" && ! -e "$WG_CONFIG" ]]; then
+            info "WireGuard VPN: not set up"
+            continue
+        fi
         check_systemd_service "$service" "${SERVICES[$service]}" || true
         echo
     done
