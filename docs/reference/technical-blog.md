@@ -148,7 +148,6 @@ Each security component (SSH, VPN, firewall) is implemented as a standalone scri
 This modularity enables several workflows:
 
 - Full installation: All components in sequence
-- Core security: SSH + VPN + Firewall only
 - Custom selection: Interactive component choice
 - Individual updates: Re-run single components
 

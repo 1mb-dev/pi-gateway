@@ -416,7 +416,7 @@ make check-tools
 make validate
 
 # Full unit test suite (all should pass)
-make test
+make test-unit
 
 # Docker-based E2E test (requires Docker)
 ./tests/docker/quick-e2e-test.sh
@@ -1283,7 +1283,7 @@ What the business cares about:
 ls -la pi-gateway/
 
 # 2. Show test results (prove it works)
-make test  # All tests pass
+make test-unit  # All tests pass
 
 # 3. Show the main setup script
 head -30 setup.sh
@@ -1435,7 +1435,7 @@ Before your first contribution:
 
 - [ ] Read this document (you're doing it!)
 - [ ] Clone the repository locally
-- [ ] Run `make test` to verify baseline (all should pass)
+- [ ] Run `make test-unit` to verify baseline (all should pass)
 - [ ] Read one guide from `docs/` (pick interesting one)
 - [ ] Try the hands-on demo exercises above
 - [ ] Find a "good-first-issue" on GitHub
