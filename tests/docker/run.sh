@@ -227,6 +227,8 @@ scenario_flow() {
 
     ok "setup raised no warning but the one about ssh" same "$(grep -c WARNING "$LOG_DIR/$NET-setup.log") $(grep -c 'WARNING. SSH is not finalized' "$LOG_DIR/$NET-setup.log")" "2 1"
 
+    ok "status says ssh is not finalized" owner 'sudo ./scripts/service-status.sh | grep -i "not finalized"'
+
     outside "for i in 1 2 3 4 5 6; do sshpass -p wrong $SSH -o PubkeyAuthentication=no -p 22 owner@$GW true; done" >/dev/null 2>&1
     sleep 3
     ok "failed logins are banned" gw "fail2ban-client get sshd banip | grep -F '$(address outside)'"
@@ -282,6 +284,8 @@ scenario_flow() {
     client 'pkill ssh; pkill nc' >/dev/null 2>&1
     check_final
 
+    ok "status finds everything well" owner 'sudo ./scripts/service-status.sh'
+
     # As if the power went between installing the file and reloading sshd, with nobody logged in.
     gw 'cd /etc/ssh/sshd_config.d && mv 10-pi-gateway.conf /root/final.conf && printf "Port 22\nPort 2222\n" > 10-pi-gateway.conf &&
         systemctl reload ssh && sleep 1 && mv /root/final.conf 10-pi-gateway.conf && ufw delete limit 2222/tcp && ufw allow from any to any port 22 proto tcp comment "Pi Gateway SSH"' >/dev/null 2>&1
@@ -301,6 +305,12 @@ scenario_flow() {
     ok "the client reconnects" tunnel_up /etc/wireguard/clients/phone.conf
     ok "the client has a handshake" handshake
     ok "the client reaches another network, from the gateway's address" same "$(client "nc -w 4 $FAR 8080")" "$GW"
+
+    # The way back that the SSH guide gives to someone locked out.
+    gw 'rm /etc/ssh/sshd_config.d/10-pi-gateway.conf; systemctl reload ssh'
+    ok "finalize can be taken back" owner 'sudo ./scripts/ssh-setup.sh && sudo ./scripts/firewall-setup.sh'
+    ok "ssh listens on 22 and 2222 again" sshd_ports '22 2222'
+    ok "port 2222 is allowed from the LAN only again" only_from_lan 2222
 }
 
 scenario_nokey() {
@@ -311,6 +321,8 @@ scenario_nokey() {
     ok "a dry run without sudo finishes" owner './setup.sh --dry-run --non-interactive </dev/null'
     ok "a dry run changes nothing" same "$before" "$(snapshot)"
     ok "a dry run goes through every phase" owner './setup.sh --dry-run --non-interactive </dev/null | grep "\[6/6\]"'
+
+    ok "the questions lead to every phase" owner 'printf "y\ngw.example.test\n\ny\n" | ./setup.sh --dry-run | grep "\[6/6\] Firewall"'
 
     setup "setup finishes without a key" "--non-interactive"
     ok "ssh listens on 22 and 2222" sshd_ports '22 2222'
@@ -334,15 +346,31 @@ scenario_nokey() {
 
     # What v1.4.0 leaves: SSH open to everyone, the LAN forwarded into the VPN.
     gw 'ufw allow 2222/tcp comment "SSH access on custom port"; ufw limit 2222/tcp comment "SSH rate limiting"
+        ufw allow 51820/udp comment "WireGuard VPN"; ufw route allow in on eth0 out on wg0
+        ufw allow from 192.168.0.0/16 to any port 80 comment "HTTP for local network"
+        rm /etc/sysctl.d/99-pi-gateway-vpn.conf; sysctl -qw net.ipv4.ip_forward=0
         systemctl stop wg-quick@wg0
         sed -i -e "/^Post/d" -e "/^ListenPort/a DNS = 1.1.1.1,1.0.0.1\nPostUp = iptables -A FORWARD -i %i -j ACCEPT; iptables -A FORWARD -o %i -j ACCEPT; iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE\nPostUp = ip6tables -A FORWARD -i %i -j ACCEPT; ip6tables -A FORWARD -o %i -j ACCEPT; ip6tables -t nat -A POSTROUTING -o eth0 -j MASQUERADE\nPostDown = iptables -D FORWARD -i %i -j ACCEPT; iptables -D FORWARD -o %i -j ACCEPT; iptables -t nat -D POSTROUTING -o eth0 -j MASQUERADE\nPostDown = ip6tables -D FORWARD -i %i -j ACCEPT; ip6tables -D FORWARD -o %i -j ACCEPT; ip6tables -t nat -D POSTROUTING -o eth0 -j MASQUERADE" /etc/wireguard/wg0.conf
         grep PrivateKey /etc/wireguard/wg0.conf > /root/old-key' >/dev/null 2>&1
-    ok "setup over an older version finishes" owner 'sudo ./scripts/ssh-setup.sh && sudo ./scripts/vpn-setup.sh && sudo ./scripts/firewall-setup.sh'
+    ok "the old rules are there first" gw 'ufw show added | grep -x "ufw route allow in on eth0 out on wg0" && grep -c "FORWARD" /etc/wireguard/wg0.conf'
+    ok "ssh and vpn setup over an older version finish" owner 'sudo ./scripts/ssh-setup.sh && sudo ./scripts/vpn-setup.sh'
+    ok "the vpn alone does not turn on forwarding" gw '[[ "$(< /proc/sys/net/ipv4/ip_forward)" == 0 ]]'
+    ok "firewall setup over an older version finishes" owner 'sudo ./scripts/firewall-setup.sh'
+    ok "forwarding is on behind the firewall" gw '[[ "$(< /proc/sys/net/ipv4/ip_forward)" == 1 ]]'
     ok "it closes ssh to the internet" only_from_lan 2222
+    fails "it closes the way into the vpn and port 80" gw 'ufw show added | grep -E "out on wg0|port 80"'
+    gw 'ufw route allow in on eth0 out on wg0' >/dev/null 2>&1
+    ok "the same rule added by hand later stays" owner 'sudo ./scripts/firewall-setup.sh && sudo ufw show added | grep "out on wg0"'
     ok "it keeps the server key and drops the old rules" gw 'grep -xF "$(cat /root/old-key)" /etc/wireguard/wg0.conf && ! grep -E "FORWARD|^DNS|ip6tables" /etc/wireguard/wg0.conf && [[ "$(grep -c MASQUERADE /etc/wireguard/wg0.conf)" == 2 ]]'
-    gw 'ufw allow 22/tcp' >/dev/null 2>&1
-    refuses "the firewall refuses beside an open ssh rule" "open it to every address" owner 'sudo ./scripts/firewall-setup.sh'
-    gw 'ufw delete allow 22/tcp; ufw disable' >/dev/null 2>&1
+    local rule
+    for rule in 'allow 22/tcp' 'allow OpenSSH' 'limit 20:30/tcp' 'allow in on eth0' 'allow proto tcp from any to any port 80,2222'; do
+        gw "ufw $rule" >/dev/null 2>&1
+        refuses "the firewall refuses beside '$rule'" "open it to every address" owner 'sudo ./scripts/firewall-setup.sh'
+        gw "ufw delete $rule" >/dev/null 2>&1
+    done
+    gw 'ufw allow 80,443/tcp; ufw allow 2222/udp; ufw allow from 172.16.0.0/12 to any port 22 proto tcp' >/dev/null 2>&1
+    ok "the firewall accepts rules that do not open ssh" owner 'sudo ./scripts/firewall-setup.sh'
+    gw 'ufw delete allow from 172.16.0.0/12 to any port 22 proto tcp; ufw disable' >/dev/null 2>&1
     docker exec -d "$NET-outside" bash -c "$PASS_SSH -b $INTERNET -p 22 owner@$GW sleep 60"
     sleep 2
     refuses "the firewall refuses to shut out a session from another network" "outside the local network" owner 'sudo ./scripts/firewall-setup.sh'
