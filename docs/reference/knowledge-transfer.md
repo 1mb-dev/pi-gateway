@@ -469,7 +469,6 @@ pi-gateway/
 │   ├── vpn-setup.sh           # VPN configuration
 │   ├── firewall-setup.sh      # Firewall rules
 │   ├── system-hardening.sh    # OS hardening
-│   ├── pi-gateway-cli.sh      # Interactive CLI
 │   └── ... (other scripts)
 ├── docs/                       # Documentation
 │   ├── quick-start.md
@@ -804,21 +803,6 @@ Before merging to main:
 - Common mistake: Forgetting to allow port 22 before enabling UFW
 
 ### Bugs & Limitations
-
-#### Known Bug: SC2116 Linting Warnings
-
-**Status:** Low priority (style issue, no functional impact)
-**Location:** `scripts/pi-gateway-cli.sh` (lines 472, 524, 531, 537)
-**Issue:** Useless echo in read command
-```bash
-# Current (warns):
-read -r -p "$(echo "text")" var
-
-# Should be:
-read -r -p "text" var
-```
-**Fix Priority:** Nice-to-have (cosmetic)
-**Timeline:** Next release
 
 #### Known Limitation: One-Command Installation
 
@@ -1327,7 +1311,6 @@ Pi Gateway solves:
 **Tier 2 (Common, Keep Updated):**
 - fail2ban (brute-force protection)
 - Dynamic DNS integration
-- CLI management tool
 - Documentation
 
 **Tier 3 (Optional, Via Extensions):**
@@ -1339,7 +1322,6 @@ Pi Gateway solves:
 ### Roadmap & Open Questions
 
 **Planned for Next Release:**
-- Fix SC2116 linting warnings
 - Consolidate hardening scripts
 - Improve error messages
 - Add dry-run to all scripts

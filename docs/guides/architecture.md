@@ -30,7 +30,7 @@ scripts/
 ├── Core Infrastructure (setup.sh, check-requirements.sh)
 ├── Security Layer (ssh-setup.sh, firewall-setup.sh, system-hardening.sh)
 ├── Connectivity (vpn-setup.sh, ddns-setup.sh, remote-desktop.sh)
-├── Management (pi-gateway-cli.sh, vpn-client-manager.sh)
+├── Management (vpn-client-manager.sh)
 └── Advanced Features (monitoring-system.sh, auto-maintenance.sh)
 ```
 

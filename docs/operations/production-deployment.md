@@ -118,9 +118,6 @@ make setup
 ### 3. Verify Installation
 
 ```bash
-# Check system status
-./scripts/pi-gateway-cli.sh status
-
 # Verify services
 ./scripts/service-status.sh
 

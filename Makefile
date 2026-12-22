@@ -68,9 +68,6 @@ logs: ## Show recent logs from Pi Gateway services
 	@echo "$(YELLOW)WireGuard:$(RESET)"
 	@journalctl -u wg-quick@wg0 --no-pager -n 20 || true
 
-cli: ## Launch interactive Pi Gateway CLI
-	@./scripts/pi-gateway-cli.sh
-
 vpn-add: ## Add VPN client (usage: make vpn-add CLIENT=name)
 	@if [ -z "$(CLIENT)" ]; then echo "$(RED)Usage: make vpn-add CLIENT=client-name$(RESET)"; exit 1; fi
 	@sudo ./scripts/vpn-client-manager.sh add $(CLIENT)

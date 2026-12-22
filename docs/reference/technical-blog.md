@@ -283,7 +283,7 @@ The 40-test suite covers:
 The primary use case: secure access to a home lab environment. A typical deployment:
 
 1. Fresh Raspberry Pi 4 with Pi OS Lite
-2. Run quick-install script: `curl -sSL https://raw.githubusercontent.com/.../quick-install.sh | bash`
+2. Clone the repository and run `make setup`
 3. Configure router port forwarding: 2222 → Pi IP, 51820 → Pi IP
 4. Add VPN clients: `sudo wg-add-client phone`
 5. Connect from anywhere with WireGuard client
