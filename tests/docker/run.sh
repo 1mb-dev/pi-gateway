@@ -663,12 +663,15 @@ scenario_day2() {
     ok "no ping without the firewall" sends_no_ping "the firewall is off"
     gw 'ufw --force enable; systemctl stop fail2ban' >/dev/null
     ok "no ping without fail2ban" sends_no_ping "fail2ban is not running"
-    gw 'systemctl start fail2ban; cd /var/lib/apt/periodic && touch upgrade-stamp && touch -d "4 days ago" pi-gateway-lists-stamp'
-    gw 'apt-get -o Acquire::Retries=0 -o Acquire::http::Proxy=http://127.0.0.1:9 update' >/dev/null 2>&1
-    ok "no ping when no package list has arrived for four days" sends_no_ping "automatic updates"
-    refuses "status sees them" "Last package lists: none in three days" owner 'sudo ./scripts/service-status.sh'
-    gw 'apt-get update' >/dev/null 2>&1
-    ok "a ping again once they arrive" gw '/usr/local/sbin/pi-gateway-health'
+    gw 'systemctl start fail2ban; mkdir /root/lists; mv /var/lib/apt/lists/*-security_InRelease /root/lists/'
+    ok "no ping without a list of security updates" sends_no_ping "no current list"
+    gw 'cd /root/lists && for file in *; do sed "s/^Valid-Until: .*/Valid-Until: $(date -Ru -d "1 hour ago")/" "$file" > "/var/lib/apt/lists/$file"; done'
+    ok "nor with one that has expired" sends_no_ping "no current list"
+    refuses "status sees it as well" "security updates is out of date" owner 'sudo ./scripts/service-status.sh'
+    gw 'cp -p /root/lists/* /var/lib/apt/lists/; sed -i.saved s/debian-security/no-such-archive/ /etc/apt/sources.list.d/*.sources; apt-get update' >/dev/null 2>&1
+    ok "apt keeps the list when only that archive fails" gw 'cmp /root/lists/*-security_InRelease /var/lib/apt/lists/*-security_InRelease'
+    gw 'cd /etc/apt/sources.list.d && for file in *.saved; do mv "$file" "${file%.saved}"; done'
+    ok "a ping again with a current list" gw '/usr/local/sbin/pi-gateway-health'
     gw 'touch -d "4 days ago" /var/lib/apt/periodic/upgrade-stamp'
     ok "no ping when the last upgrade is four days old" sends_no_ping "automatic updates"
     refuses "status sees that upgrade" "Last automatic update: none in three days" owner 'sudo ./scripts/service-status.sh'
@@ -676,9 +679,7 @@ scenario_day2() {
     ok "the nightly upgrade renews the file" gw 'test -e /var/lib/apt/periodic/upgrade-stamp'
     ok "a ping again once all is back" gw '/usr/local/sbin/pi-gateway-health'
     gw 'cp /etc/pi-gateway/health.curl /root/; sed -i "s#/ping/abc#/moved#" /etc/pi-gateway/health.curl'
-    before="$(hits /ping/moved)"
-    ok "a ping follows a redirect" gw '/usr/local/sbin/pi-gateway-health'
-    ok "it arrives there" more_hits /ping/moved "$before" 1
+    ok "a redirect is refused" sends_no_ping "answers with a redirect"
     gw 'cp /root/health.curl /etc/pi-gateway/; systemctl disable ufw pi-gateway-health.timer; systemctl reset-failed pi-gateway-health.service' >/dev/null 2>&1 # it can have run meanwhile
     before="$(owner 'sudo ./scripts/service-status.sh' 2>&1)"
     ok "status sees a firewall that will not start again" grep "sudo systemctl enable ufw" <<<"$before"

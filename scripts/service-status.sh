@@ -128,16 +128,32 @@ check_timer() { # name, description, configuration
     fi
 }
 
-check_stamp() { # file, what it tells, unit
-    local stamp="/var/lib/apt/periodic/$1"
+# Debian signs this list anew every day and lets it expire after a week. apt keeps the old one when
+# it cannot fetch the next.
+security_list_is_current() {
+    local file expires
+    for file in /var/lib/apt/lists/*-security_InRelease; do
+        expires="$(sed -n 's/^Valid-Until: //p' "$file" 2>/dev/null || true)"
+        [[ -z "$expires" || "$(date -d "$expires" +%s)" -le "$(date +%s)" ]] || return 0
+    done
+    return 1
+}
+
+check_updates() {
+    local stamp=/var/lib/apt/periodic/upgrade-stamp
+    if security_list_is_current; then
+        success "The list of security updates is current"
+    else
+        needs_a_look "The list of security updates is out of date or missing. See: journalctl -u apt-daily"
+    fi
     # Until the first run the file setup wrote for it tells the time since.
     [[ -e "$stamp" ]] || stamp=/etc/apt/apt.conf.d/52pi-gateway
     if [[ -z "$(find "$stamp" -mtime -3 2>/dev/null)" ]]; then
-        needs_a_look "$2: none in three days. See: journalctl -u $3"
+        needs_a_look "Last automatic update: none in three days. See: journalctl -u apt-daily-upgrade"
     elif [[ "$stamp" == /etc/* ]]; then
-        info "$2: none yet"
+        info "Last automatic update: none yet"
     else
-        success "$2: $(age "$(stat -c %Y "$stamp")")"
+        success "Last automatic update: $(age "$(stat -c %Y "$stamp")")"
     fi
 }
 
@@ -145,8 +161,7 @@ check_upkeep() {
     local used
     print_section "Upkeep"
 
-    check_stamp pi-gateway-lists-stamp "Last package lists" apt-daily
-    check_stamp upgrade-stamp "Last automatic update" apt-daily-upgrade
+    check_updates
 
     used="$(df -P / | awk 'NR == 2 { sub("%", "", $5); print $5 }')"
     if ((used >= 90)); then

@@ -43,7 +43,7 @@ The gateway can request a URL every 15 minutes while it is well. A service that 
 
 The URL stays in sudo's log, and other accounts on the Pi can see it while the command runs. Whoever has it can keep the check green. If that happens, make a new check.
 
-No request is sent while SSH, fail2ban, the firewall, WireGuard or its forwarding is down, or when automatic updates have not worked for three days. `journalctl -u pi-gateway-health` has the reason. The ping needs the firewall, and leaves out WireGuard when it is not set up.
+No request is sent while SSH, fail2ban, the firewall, WireGuard or its forwarding is down, when the list of security updates has expired, which takes a week, or when automatic updates have not worked for three days. A URL that answers with a redirect is refused: use the address it leads to. `journalctl -u pi-gateway-health` has the reason. The ping needs the firewall, and leaves out WireGuard when it is not set up.
 
 It shows that the gateway can reach out, not that anyone can reach in: a missing port forward stays unseen.
 

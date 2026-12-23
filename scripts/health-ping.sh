@@ -29,12 +29,25 @@ if [[ -e /etc/wireguard/wg0.conf ]] || systemctl is-enabled --quiet wg-quick@wg0
     [[ "$(</proc/sys/net/ipv4/ip_forward)" == 1 ]] || unwell "forwarding is off, so VPN clients reach only the gateway"
 fi
 
-# The first is renewed when the package lists arrive, the second when the upgrade went through.
-# Until the first run there is no stamp, and the file setup wrote for it tells the time since.
-for stamp in /var/lib/apt/periodic/{pi-gateway-lists,upgrade}-stamp; do
-    [[ -e "$stamp" ]] || stamp=/etc/apt/apt.conf.d/52pi-gateway
-    [[ -n "$(find "$stamp" -mtime -3 2>/dev/null)" ]] || unwell "automatic updates have not worked for three days"
-done
+# Debian signs this list anew every day and lets it expire after a week. apt keeps the old one when
+# it cannot fetch the next.
+security_list_is_current() {
+    local file expires
+    for file in /var/lib/apt/lists/*-security_InRelease; do
+        expires="$(sed -n 's/^Valid-Until: //p' "$file" 2>/dev/null)"
+        [[ -z "$expires" || "$(date -d "$expires" +%s)" -le "$(date +%s)" ]] || return 0
+    done
+    return 1
+}
+security_list_is_current || unwell "no current list of security updates, see journalctl -u apt-daily"
 
-# -g: brackets in the URL are no list of URLs. -L: a redirect is not an answer yet.
-curl -q -g -L -fsS -m 10 -o /dev/null -K "$CONF" || unwell "the health URL did not answer"
+# Renewed when the nightly upgrade went through. Until then the file setup wrote for it tells the
+# time since.
+stamp=/var/lib/apt/periodic/upgrade-stamp
+[[ -e "$stamp" ]] || stamp=/etc/apt/apt.conf.d/52pi-gateway
+[[ -n "$(find "$stamp" -mtime -3 2>/dev/null)" ]] || unwell "automatic updates have not worked for three days, see journalctl -u apt-daily-upgrade"
+
+# -g: brackets in the URL are no list of URLs. A redirect is not followed: the answer could send
+# root's request to any machine at home.
+code="$(curl -q -g -fsS -m 10 -o /dev/null -w '%{http_code}' -K "$CONF")" || unwell "the health URL did not answer"
+[[ "$code" != 3* ]] || unwell "the health URL answers with a redirect. Store the address it leads to"
