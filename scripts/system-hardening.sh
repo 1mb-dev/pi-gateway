@@ -18,6 +18,8 @@ configure_automatic_updates() {
 Unattended-Upgrade::Origins-Pattern {
     "origin=Raspberry Pi Foundation,codename=${distro_codename}";
 };
+// Status and the health ping tell from this file whether package lists arrive.
+APT::Update::Post-Invoke-Success { "touch /var/lib/apt/periodic/pi-gateway-lists-stamp || true"; };
 Unattended-Upgrade::Automatic-Reboot "true";
 Unattended-Upgrade::Automatic-Reboot-Time "04:00";
 CONF

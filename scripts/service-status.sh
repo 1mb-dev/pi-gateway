@@ -51,10 +51,12 @@ check_ssh() {
 
 check_firewall() {
     print_section "Firewall"
-    if LC_ALL=C ufw status 2>/dev/null | grep '^Status: active' >/dev/null; then
-        success "The firewall is on"
-    else
+    if ! LC_ALL=C ufw status 2>/dev/null | grep '^Status: active' >/dev/null; then
         failed "The firewall is off. Run: sudo ./scripts/firewall-setup.sh"
+    elif ! systemctl is-enabled --quiet ufw; then
+        needs_a_look "The firewall is on, but does not start after a restart. Run: sudo systemctl enable ufw"
+    else
+        success "The firewall is on"
     fi
 }
 
@@ -119,24 +121,32 @@ check_timer() { # name, description, configuration
         failed "$2: configured, but its timer is off. Run: sudo ./scripts/timers-setup.sh"
     elif systemctl is-failed --quiet "$unit.service"; then
         failed "$2: the last run failed. See: journalctl -u $unit"
+    elif ! systemctl is-enabled --quiet "$unit.timer"; then
+        needs_a_look "$2: on, but its timer does not start after a restart. Run: sudo ./scripts/timers-setup.sh"
     else
         success "$2: on"
     fi
 }
 
+check_stamp() { # file, what it tells, unit
+    local stamp="/var/lib/apt/periodic/$1"
+    # Until the first run the file setup wrote for it tells the time since.
+    [[ -e "$stamp" ]] || stamp=/etc/apt/apt.conf.d/52pi-gateway
+    if [[ -z "$(find "$stamp" -mtime -3 2>/dev/null)" ]]; then
+        needs_a_look "$2: none in three days. See: journalctl -u $3"
+    elif [[ "$stamp" == /etc/* ]]; then
+        info "$2: none yet"
+    else
+        success "$2: $(age "$(stat -c %Y "$stamp")")"
+    fi
+}
+
 check_upkeep() {
-    local stamp=/var/lib/apt/periodic/unattended-upgrades-stamp used
+    local used
     print_section "Upkeep"
 
-    if [[ ! -e "$stamp" ]]; then
-        info "Automatic updates have not run yet"
-        stamp=/etc/apt/apt.conf.d/52pi-gateway
-    fi
-    if [[ -z "$(find "$stamp" -mtime -3 2>/dev/null)" ]]; then
-        needs_a_look "Automatic updates have not run for three days. See: journalctl -u apt-daily-upgrade"
-    elif [[ "$stamp" != /etc/* ]]; then
-        success "Automatic updates ran $(age "$(stat -c %Y "$stamp")")"
-    fi
+    check_stamp pi-gateway-lists-stamp "Last package lists" apt-daily
+    check_stamp upgrade-stamp "Last automatic update" apt-daily-upgrade
 
     used="$(df -P / | awk 'NR == 2 { sub("%", "", $5); print $5 }')"
     if ((used >= 90)); then

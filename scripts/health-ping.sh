@@ -29,10 +29,12 @@ if [[ -e /etc/wireguard/wg0.conf ]] || systemctl is-enabled --quiet wg-quick@wg0
     [[ "$(</proc/sys/net/ipv4/ip_forward)" == 1 ]] || unwell "forwarding is off, so VPN clients reach only the gateway"
 fi
 
+# The first is renewed when the package lists arrive, the second when the upgrade went through.
 # Until the first run there is no stamp, and the file setup wrote for it tells the time since.
-stamp=/var/lib/apt/periodic/unattended-upgrades-stamp
-[[ -e "$stamp" ]] || stamp=/etc/apt/apt.conf.d/52pi-gateway
-[[ -n "$(find "$stamp" -mtime -3 2>/dev/null)" ]] || unwell "automatic updates have not run for three days"
+for stamp in /var/lib/apt/periodic/{pi-gateway-lists,upgrade}-stamp; do
+    [[ -e "$stamp" ]] || stamp=/etc/apt/apt.conf.d/52pi-gateway
+    [[ -n "$(find "$stamp" -mtime -3 2>/dev/null)" ]] || unwell "automatic updates have not worked for three days"
+done
 
-# -g: brackets in the URL are no list of URLs.
-curl -q -g -fsS -m 10 -o /dev/null -K "$CONF" || unwell "the health URL did not answer"
+# -g: brackets in the URL are no list of URLs. -L: a redirect is not an answer yet.
+curl -q -g -L -fsS -m 10 -o /dev/null -K "$CONF" || unwell "the health URL did not answer"

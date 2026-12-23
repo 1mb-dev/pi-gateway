@@ -652,7 +652,7 @@ cd /opt/pi-gateway
 
 ```bash
 # System overview
-./scripts/service-status.sh              # Pi Gateway status
+sudo ./scripts/service-status.sh         # Pi Gateway status
 sudo systemctl --failed                 # Failed services
 df -h && free -h                       # Disk and memory
 vcgencmd measure_temp                   # Temperature

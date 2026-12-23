@@ -549,6 +549,7 @@ scenario_clients() {
 
 # Stands in for www.duckdns.org and for whoever expects the health ping, so that no request leaves.
 # It answers late, which leaves time to look at the process list.
+# A request for /moved is sent on to /ping.
 start_stub() {
     outside 'cd /root && openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 -subj /CN=www.duckdns.org \
         -addext subjectAltName=DNS:www.duckdns.org -keyout stub.key -out stub.crt && cat stub.key stub.crt > stub.pem' >/dev/null 2>&1
@@ -557,6 +558,7 @@ start_stub() {
 read -r request
 while read -r header && [[ "$header" != $'\r' ]]; do :; done
 echo "$request" >>/root/hits
+[[ "$request" != *" /moved"* ]] || { printf 'HTTP/1.1 301 Moved\r\nLocation: /ping/moved\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'; exit; }
 sleep 2
 printf 'HTTP/1.1 200 OK\r\nContent-Length: %s\r\nConnection: close\r\n\r\n%s' "$(stat -c %s /root/reply)" "$(</root/reply)"
 STUB
@@ -660,11 +662,27 @@ scenario_day2() {
     ok "no ping without the firewall" sends_no_ping "the firewall is off"
     gw 'ufw --force enable; systemctl stop fail2ban' >/dev/null
     ok "no ping without fail2ban" sends_no_ping "fail2ban is not running"
-    gw 'systemctl start fail2ban; touch -d "4 days ago" /var/lib/apt/periodic/unattended-upgrades-stamp'
-    ok "no ping when updates stopped four days ago" sends_no_ping "automatic updates"
-    refuses "status sees them" "have not run for three days" owner 'sudo ./scripts/service-status.sh'
-    gw 'touch /var/lib/apt/periodic/unattended-upgrades-stamp'
+    gw 'systemctl start fail2ban; cd /var/lib/apt/periodic && touch upgrade-stamp && touch -d "4 days ago" pi-gateway-lists-stamp'
+    gw 'apt-get -o Acquire::Retries=0 -o Acquire::http::Proxy=http://127.0.0.1:9 update' >/dev/null 2>&1
+    ok "no ping when no package list has arrived for four days" sends_no_ping "automatic updates"
+    refuses "status sees them" "Last package lists: none in three days" owner 'sudo ./scripts/service-status.sh'
+    gw 'apt-get update' >/dev/null 2>&1
+    ok "a ping again once they arrive" gw '/usr/local/sbin/pi-gateway-health'
+    gw 'touch -d "4 days ago" /var/lib/apt/periodic/upgrade-stamp'
+    ok "no ping when the last upgrade is four days old" sends_no_ping "automatic updates"
+    refuses "status sees that upgrade" "Last automatic update: none in three days" owner 'sudo ./scripts/service-status.sh'
+    gw 'rm -f /var/lib/apt/periodic/{unattended-upgrades,upgrade}-stamp; /usr/lib/apt/apt.systemd.daily install' >/dev/null 2>&1
+    ok "the nightly upgrade renews the file" gw 'test -e /var/lib/apt/periodic/upgrade-stamp'
     ok "a ping again once all is back" gw '/usr/local/sbin/pi-gateway-health'
+    gw 'cp /etc/pi-gateway/health.curl /root/; sed -i "s#/ping/abc#/moved#" /etc/pi-gateway/health.curl'
+    before="$(hits /ping/moved)"
+    ok "a ping follows a redirect" gw '/usr/local/sbin/pi-gateway-health'
+    ok "it arrives there" more_hits /ping/moved "$before" 1
+    gw 'cp /root/health.curl /etc/pi-gateway/; systemctl disable ufw pi-gateway-health.timer; systemctl reset-failed pi-gateway-health.service' >/dev/null 2>&1 # it can have run meanwhile
+    before="$(owner 'sudo ./scripts/service-status.sh' 2>&1)"
+    ok "status sees a firewall that will not start again" grep "sudo systemctl enable ufw" <<<"$before"
+    ok "and such a timer" grep "Health ping: on, but" <<<"$before"
+    gw 'systemctl enable ufw pi-gateway-health.timer' >/dev/null 2>&1
 
     before="$(snapshot)"
     ok "the timers phase runs a second time" owner 'sudo ./scripts/timers-setup.sh'
@@ -746,7 +764,6 @@ scenario_day2() {
     ok "the client connects with the file it had" client 'wg-quick up wg0 >/dev/null 2>&1; ping -I wg0 -c 1 -W 5 10.13.13.1'
     ok "the client reaches another network, from the gateway's address" same "$(client "nc -w 4 $FAR 8080")" "$GW"
     ok "DuckDNS is updated from the new machine" more_hits "$update" 0 150
-    gw 'touch /var/lib/apt/periodic/unattended-upgrades-stamp'
     ok "status finds everything well there" owner 'sudo ./scripts/service-status.sh'
 }
 
