@@ -383,6 +383,7 @@ scenario_nokey() {
     ok "ssh listens on 22 and 2222" sshd_ports '22 2222'
     ok "it says passwords stay on" grep -qi 'password login stays on' "$LOG_DIR/$NET-setup.log"
     ok_after_setup "password login works" client "$PASS_SSH -p 22 owner@$GW true"
+    ok "a backup is written for an account without a key" owner 'sudo ./scripts/backup.sh && tar -tzf ~/pi-gateway-backup-*.tgz | grep -x etc/wireguard/wg0.conf && rm ~/pi-gateway-backup-*.tgz'
     docker exec -d "$NET-client" bash -c "$PASS_SSH -p 2222 owner@$GW sleep 60"
     sleep 2
     refuses "finalize refuses" "no key login" owner 'sudo ./scripts/ssh-setup.sh --finalize'
@@ -668,9 +669,11 @@ scenario_day2() {
     gw 'cd /root/lists && for file in *; do sed "s/^Valid-Until: .*/Valid-Until: $(date -Ru -d "1 hour ago")/" "$file" > "/var/lib/apt/lists/$file"; done'
     ok "nor with one that has expired" sends_no_ping "no current list"
     refuses "status sees it as well" "security updates is out of date" owner 'sudo ./scripts/service-status.sh'
-    gw 'cp -p /root/lists/* /var/lib/apt/lists/; sed -i.saved s/debian-security/no-such-archive/ /etc/apt/sources.list.d/*.sources; apt-get update' >/dev/null 2>&1
-    ok "apt keeps the list when only that archive fails" gw 'cmp /root/lists/*-security_InRelease /var/lib/apt/lists/*-security_InRelease'
-    gw 'cd /etc/apt/sources.list.d && for file in *.saved; do mv "$file" "${file%.saved}"; done'
+    gw 'sed -i "s/^ID=.*/ID=raspbian/" /etc/os-release'
+    ok "a ping on Raspbian, which has none" gw '/usr/local/sbin/pi-gateway-health'
+    gw 'ln -sf ../usr/lib/os-release /etc/os-release; cp -p /root/lists/* /var/lib/apt/lists/'
+    refuses "apt cannot fetch it" "Failed to fetch" gw 'apt-get -o Acquire::Retries=0 -o Acquire::http::Proxy=http://127.0.0.1:9 update 2>&1; exit 1'
+    ok "apt keeps the old one" gw 'cmp /root/lists/*-security_InRelease /var/lib/apt/lists/*-security_InRelease'
     ok "a ping again with a current list" gw '/usr/local/sbin/pi-gateway-health'
     gw 'touch -d "4 days ago" /var/lib/apt/periodic/upgrade-stamp'
     ok "no ping when the last upgrade is four days old" sends_no_ping "automatic updates"
@@ -722,12 +725,12 @@ scenario_day2() {
     ok "the timer sends the ping by itself" more_hits "$ping" 0 60
     ok "redirects are still off on the interface" interface_settings eth0
 
-    gw 'mkdir -p /etc/pi-gateway/backups /etc/wireguard/clients/archived && echo key | tee /etc/pi-gateway/backups/old > /etc/wireguard/clients/archived/old' # as v1.4.0 left them
+    gw 'mkdir -p /etc/pi-gateway/backups /etc/wireguard/clients/archived /etc/wireguard/keys && echo key | tee /etc/pi-gateway/backups/old /etc/wireguard/keys/old > /etc/wireguard/clients/archived/old' # as v1.4.0 left them
     owner 'mkdir ~/dotfiles && mv ~/.ssh/authorized_keys ~/dotfiles/ && ln -s ../dotfiles/authorized_keys ~/.ssh/authorized_keys'
     gw 'useradd -m bob; ln -s /root/.ssh /home/bob/.ssh; mkdir -p /root/.ssh; echo "ssh-ed25519 root" > /root/.ssh/authorized_keys; cp /etc/ssh/sshd_config.d/10-pi-gateway.conf /root/; sed -i "s/^AllowUsers .*/& bob/" /etc/ssh/sshd_config.d/10-pi-gateway.conf'
     ok "a backup is written" owner 'sudo ./scripts/backup.sh'
     archive="$(owner 'ls ~/pi-gateway-backup-*.tgz')"
-    ok "it leaves out the copies an older version made" gw "tar -tzf $archive | grep -x etc/wireguard/wg0.conf && ! tar -tzf $archive | grep -E '(backups|archived)/'"
+    ok "it leaves out the copies an older version made" gw "tar -tzf $archive | grep -x etc/wireguard/wg0.conf && ! tar -tzf $archive | grep -E '(backups|archived|keys)/'"
     ok "a linked key file is in it as a file" gw "tar -xzOf $archive home/owner/.ssh/authorized_keys | cmp - /home/owner/dotfiles/authorized_keys"
     fails "it holds nothing that another account linked to and cannot read" gw "tar -tzf $archive | grep home/bob"
     gw 'userdel -r bob; mv /root/10-pi-gateway.conf /etc/ssh/sshd_config.d/' >/dev/null 2>&1

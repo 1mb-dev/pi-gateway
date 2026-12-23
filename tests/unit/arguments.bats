@@ -55,6 +55,7 @@ setup() {
     [ "$status" -eq 0 ]
     [[ "$output" == *"timers-setup read: 0f6f3c1e-0000-4000-8000-000000000000"* ]]
     [ "$(grep -c 0f6f3c1e <<<"$output")" -eq 1 ]
+    [[ "$output" != *"the terminal"* ]]
 }
 
 @test "the timers phase asks for no token where nobody can answer" {
