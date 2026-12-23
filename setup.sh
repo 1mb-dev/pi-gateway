@@ -41,6 +41,7 @@ INTERACTIVE=true
 SELECTED=("${PHASES[@]}")
 SSH_KEYS=""
 ENDPOINT=""
+DNS=""
 DUCKDNS_NAME=""
 export -n DUCKDNS_TOKEN="" # a variable of that name can come with the environment
 HEALTH_URL=""
@@ -54,6 +55,8 @@ Usage: sudo $(basename "$0") [options]
   --ssh-key-file FILE        Let the public keys in FILE log in
   --ssh-key 'KEY'            The same, for one key given as text
   --endpoint HOST            Name or address VPN clients connect to
+  --dns SERVER               DNS server for VPN clients: cloudflare, google or
+                             IPv4 addresses with commas between them
   --duckdns NAME             Keep NAME.duckdns.org pointed at this network
   --duckdns-token-file FILE  The DuckDNS token
   --health-url URL           Request URL every 15 minutes while the gateway is well
@@ -78,6 +81,10 @@ parse_arguments() {
             --endpoint)
                 ENDPOINT="${2:-}"
                 check_endpoint "$ENDPOINT" || exit 1
+                shift
+                ;;
+            --dns)
+                DNS="$(read_dns "${2:-}")" || exit 1
                 shift
                 ;;
             --duckdns)
@@ -128,6 +135,11 @@ ask_everything() {
             read -r -p "Name or address VPN clients connect to (empty to set it later): " ENDPOINT || no_answer
             [[ -z "$ENDPOINT" ]] || check_endpoint "$ENDPOINT" || exit 1
         fi
+        if [[ -z "$DNS" ]] && ! get_dns >/dev/null; then
+            echo "The DNS server sees the name of every site a VPN client looks up."
+            read -r -p "DNS server for VPN clients: cloudflare, google or an IPv4 address [cloudflare]: " answer || no_answer
+            DNS="$(read_dns "${answer:-cloudflare}")" || exit 1
+        fi
     elif ask "Install the firewall?"; then
         SELECTED+=(firewall)
     fi
@@ -162,8 +174,9 @@ run_phases() {
         arguments=()
         if [[ "$phase" == "ssh" && -n "$SSH_KEYS" ]]; then
             arguments=(--ssh-key "$SSH_KEYS")
-        elif [[ "$phase" == "vpn" && -n "$ENDPOINT" ]]; then
-            arguments=(--endpoint "$ENDPOINT")
+        elif [[ "$phase" == "vpn" ]]; then
+            [[ -z "$ENDPOINT" ]] || arguments+=(--endpoint "$ENDPOINT")
+            [[ -z "$DNS" ]] || arguments+=(--dns "$DNS")
         elif [[ "$phase" == "timers" ]]; then
             [[ -z "$HEALTH_URL" ]] || arguments+=(--health-url "$HEALTH_URL")
             # The token goes in on stdin: arguments are in the process list.

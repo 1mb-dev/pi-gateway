@@ -23,6 +23,29 @@ setup() {
     done
 }
 
+@test "a DNS server is cloudflare, google or IPv4 addresses" {
+    while IFS='|' read -r given expected; do
+        run read_dns "$given"
+        [ "$status" -eq 0 ]
+        [ "$output" = "$expected" ]
+    done <<'CASES'
+cloudflare|1.1.1.1, 1.0.0.1
+google|8.8.8.8, 8.8.4.4
+192.168.1.53|192.168.1.53
+9.9.9.9,149.112.112.112|9.9.9.9, 149.112.112.112
+9.9.9.9, 149.112.112.112|9.9.9.9, 149.112.112.112
+CASES
+}
+
+@test "a DNS server is nothing else" {
+    for given in "" quad9 256.1.1.1 1.1.1 1.1.1.1.1 01.1.1.1 127.0.0.1 0.0.0.0 2606:4700:4700::1111 "9.9.9.9," ",9.9.9.9" \
+        "9.9.9.9 1.1.1.1" "9.9.9.9,127.0.0.1" "9.9.9.9,x" '1.1.1.1;id' $'1.1.1.1\nPostUp = id' '*'; do
+        run read_dns "$given"
+        [ "$status" -eq 1 ]
+        [[ "$output" == *"DNS server"* ]]
+    done
+}
+
 @test "public keys are read, comments and blank lines skipped" {
     ssh-keygen -q -t ed25519 -N "" -C "me@laptop" -f one
     ssh-keygen -q -t rsa -b 2048 -N "" -f two

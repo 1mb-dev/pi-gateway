@@ -14,6 +14,7 @@ readonly VPN_NETWORK="10.13.13.0/24"
 readonly VPN_ADDRESS="10.13.13.1/24"
 
 ENDPOINT=""
+DNS=""
 
 parse_arguments() {
     while [[ $# -gt 0 ]]; do
@@ -21,6 +22,10 @@ parse_arguments() {
             --endpoint)
                 ENDPOINT="${2:-}"
                 check_endpoint "$ENDPOINT" || exit 1
+                shift
+                ;;
+            --dns)
+                DNS="$(read_dns "${2:-}")" || exit 1
                 shift
                 ;;
             -d | --dry-run) DRY_RUN=true ;;
@@ -90,6 +95,10 @@ main() {
     if [[ -n "$ENDPOINT" ]]; then
         set_endpoint "$ENDPOINT" || exit 1
         success "Clients will connect to $ENDPOINT"
+    fi
+    if [[ -n "$DNS" ]]; then
+        set_dns "$DNS" || exit 1
+        success "Clients added from now on use the DNS server $DNS"
     fi
 
     if is_dry_run && [[ ! -r "$WG_CONFIG" ]]; then

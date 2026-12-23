@@ -5,7 +5,7 @@ setup() {
     ROOT="$BATS_TEST_DIRNAME/../.."
 }
 
-@test "setup.sh refuses an unknown option, a bad key and a bad endpoint" {
+@test "setup.sh refuses an unknown option, a bad key, a bad endpoint and a bad DNS server" {
     [ "$(bash -c 'echo "${BASH_VERSINFO[0]}"')" -ge 5 ] || skip "needs bash 5"
     run bash "$ROOT/setup.sh" --no-such-option
     [ "$status" -eq 1 ]
@@ -16,6 +16,9 @@ setup() {
     run bash "$ROOT/setup.sh" --dry-run --endpoint "gw:51820"
     [ "$status" -eq 1 ]
     [[ "$output" == *"endpoint"* ]]
+    run bash "$ROOT/setup.sh" --dry-run --dns "2606:4700:4700::1111"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"DNS server"* ]]
     run bash "$ROOT/setup.sh" --ssh-key-file /nonexistent
     [ "$status" -eq 1 ]
     [[ "$output" == *"Cannot read"* ]]

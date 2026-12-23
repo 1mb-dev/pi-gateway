@@ -126,6 +126,7 @@ sudo ./setup.sh --ssh-key-file ~/id_ed25519.pub --endpoint home.example.org
 | `--ssh-key-file FILE` | Let the public keys in FILE log in |
 | `--ssh-key 'KEY'` | The same, for one key given as text |
 | `--endpoint HOST` | Name or address VPN clients connect to |
+| `--dns SERVER` | DNS server for VPN clients: `cloudflare`, `google` or IPv4 addresses with commas between them. Default: `cloudflare` |
 | `--duckdns NAME` | Keep `NAME.duckdns.org` pointed at this network. Needs the next option |
 | `--duckdns-token-file FILE` | File with the DuckDNS token |
 | `--health-url URL` | Request URL every 15 minutes while the gateway is well |
