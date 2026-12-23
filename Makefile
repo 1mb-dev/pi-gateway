@@ -48,12 +48,8 @@ clean: ## Clean up temporary files and generated configs
 	@find . -name "*.bak" -delete
 	@echo "$(GREEN)Cleanup complete$(RESET)"
 
-backup-config: ## Backup existing system configurations before setup
-	@echo "$(BLUE)Backing up system configurations...$(RESET)"
-	@mkdir -p backups/$(shell date +%Y%m%d_%H%M%S)
-	@if [ -f /etc/ssh/sshd_config ]; then cp /etc/ssh/sshd_config backups/$(shell date +%Y%m%d_%H%M%S)/; fi
-	@if [ -d /etc/wireguard ]; then cp -r /etc/wireguard backups/$(shell date +%Y%m%d_%H%M%S)/; fi
-	@echo "$(GREEN)Backup complete$(RESET)"
+backup: ## Write the keys and settings a new card needs into your home directory
+	@sudo ./scripts/backup.sh
 
 status: ## Check status of Pi Gateway services
 	@echo "$(BLUE)Checking service status...$(RESET)"

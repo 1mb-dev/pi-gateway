@@ -358,6 +358,7 @@ setup_ssh() {
 
     run ssh-keygen -A
     add_keys
+    is_dry_run || check_final_has_key "$LOGIN_USER" || exit 1
     run systemctl enable --quiet ssh
     if has_final_dropin; then
         install_dropin final || die "SSH setup failed"

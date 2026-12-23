@@ -270,6 +270,20 @@ has_final_dropin() {
     [[ -f "$SSH_DROPIN" ]] && grep -qx 'PasswordAuthentication no' "$SSH_DROPIN" && ! grep -qx 'Port 22' "$SSH_DROPIN"
 }
 
+# A restored backup can bring finalized settings to a machine whose account has no key yet. The next
+# start of sshd would shut that account out.
+check_final_has_key() { # user
+    local home
+    if ! has_final_dropin || is_ssh_final "$1"; then
+        return 0
+    fi
+    home="$(getent passwd "$1" | cut -d: -f6)"
+    if ! grep -qsE '^[[:space:]]*(ssh-|ecdsa-|sk-)' "$home/.ssh/authorized_keys" "$home/.ssh/authorized_keys2"; then
+        error "The SSH settings here take keys only, and $1 has none. Pass one with --ssh-key-file"
+        return 1
+    fi
+}
+
 # True when the running daemon has the finalized settings. The file alone does not show that:
 # sshd may not have read it yet.
 is_ssh_final() { # user

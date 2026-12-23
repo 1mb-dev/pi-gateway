@@ -22,7 +22,7 @@ setup() {
 }
 
 @test "phase scripts refuse an unknown option" {
-    for script in check-requirements install-dependencies system-hardening ssh-setup vpn-setup firewall-setup timers-setup; do
+    for script in check-requirements install-dependencies system-hardening ssh-setup vpn-setup firewall-setup timers-setup backup; do
         run bash "$ROOT/scripts/$script.sh" --no-such-option
         [ "$status" -eq 1 ]
         [[ "$output" == *"Unknown option: --no-such-option"* ]]
