@@ -260,6 +260,33 @@ while True: s.sendto(b"answer", s.recvfrom(99)[1])'
     ok "the gateway reaches a port on the client" gw 'timeout 4 bash -c "< /dev/tcp/10.13.13.2/8081"'
     fails "another machine does not" outside 'nc -z -w 3 10.13.13.2 8081'
 
+    local lan
+    lan="$(gw 'ip -o -4 route show dev eth0 scope link' | awk '{print $1; exit}')"
+    docker exec -d -w /srv "$NET-gw" python3 -m http.server 443
+    sleep 2
+    ok "a service listens on 443" gw 'ss -Hltn | grep "0.0.0.0:443 "'
+    fails "it is closed to VPN devices" client 'nc -z -w 3 10.13.13.1 443'
+    fails "and to the home network" outside "nc -z -w 3 $GW 443"
+    owner 'sudo ufw allow in on wg0 to any port 443 proto tcp' >/dev/null 2>&1
+    ok "the rule for wg0 opens it to VPN devices" client 'nc -z -w 3 10.13.13.1 443'
+    fails "but not to the home network" outside "nc -z -w 3 $GW 443"
+    owner "sudo ufw allow from $lan to any port 443 proto tcp" >/dev/null 2>&1
+    ok "the rule for the home network opens it there" outside "nc -z -w 3 $GW 443"
+    fails "but not to the internet" outside "nc -z -w 3 -s $INTERNET $GW 443"
+    owner 'sudo ufw delete allow in on wg0 to any port 443 proto tcp' >/dev/null 2>&1
+    fails "without its rule it is closed to VPN devices again" client 'nc -z -w 3 10.13.13.1 443'
+    owner "sudo ufw delete allow from $lan to any port 443 proto tcp" >/dev/null 2>&1
+    gw 'pkill -f "[h]ttp.server"'
+
+    ok "all traffic of a client goes through the tunnel" client 'ip route get 9.9.9.9 | grep "dev wg0" && ip -6 route get 2620:fe::fe | grep "dev wg0"'
+    gw 'umask 077; sed "s|0.0.0.0/0, ::/0|10.13.13.0/24, 10.99.0.0/24|" /etc/wireguard/clients/phone.conf > /root/narrow.conf'
+    ok "a client narrowed to the home network connects" tunnel_up /root/narrow.conf
+    ok "it reaches that network, from the gateway's address" same "$(client "nc -w 4 $FAR 8080")" "$GW"
+    ok "its lookups go through the tunnel" client 'ip route get 1.1.1.1 | grep "dev wg0"'
+    ok "its other traffic does not" client 'ip route get 9.9.9.9 | grep "dev eth0"'
+    fails "nor does IPv6" client 'ip -6 route get 2620:fe::fe | grep "dev wg0"'
+    ok "the client connects with the whole file again" tunnel_up /etc/wireguard/clients/phone.conf
+
     gw 'ufw allow 9999/tcp' >/dev/null 2>&1
     local before rules_before
     before="$(snapshot)" rules_before="$(rules)"
@@ -314,10 +341,20 @@ while True: s.sendto(b"answer", s.recvfrom(99)[1])'
     fails "status sees a firewall that is off" owner 'sudo ./scripts/service-status.sh'
     gw 'ufw --force enable' >/dev/null
 
+    local restore='sudo tar -xzpf ~/wayhome-backup-*.tgz -C / etc/wireguard/wg0.conf'
+    owner 'sudo ./scripts/backup.sh' >/dev/null 2>&1
     gw 'mv /etc/wireguard/wg0.conf /root/wg0.conf'
     refuses "status sees a running VPN that lost its server file" "wg0.conf is missing" owner 'sudo ./scripts/service-status.sh'
+    ok "the file comes back from a backup" owner "$restore && sudo cmp /etc/wireguard/wg0.conf /root/wg0.conf"
+    ok "the VPN restarts with it" owner 'sudo systemctl restart wg-quick@wg0'
+    ok "the client connects to it" tunnel_up /etc/wireguard/clients/phone.conf
+    gw 'rm /etc/wireguard/wg0.conf; systemctl restart wg-quick@wg0' >/dev/null 2>&1
+    refuses "status sees the lost file after a failed restart" "wg0.conf is missing" owner 'sudo ./scripts/service-status.sh'
+    ok "the VPN restarts once the file is back and the old wg0 is deleted" owner "$restore && sudo ip link delete wg0 && sudo systemctl restart wg-quick@wg0"
+    ok "the client connects again" tunnel_up /etc/wireguard/clients/phone.conf
+    owner 'rm ~/wayhome-backup-*.tgz'
     # The file is needed to stop it.
-    gw 'mv /root/wg0.conf /etc/wireguard/wg0.conf; systemctl stop wg-quick@wg0; mv /etc/wireguard/wg0.conf /root/wg0.conf'
+    gw 'systemctl stop wg-quick@wg0; mv /etc/wireguard/wg0.conf /root/wg0.conf'
     refuses "status sees it when the VPN is down" "wg0.conf is missing" owner 'sudo ./scripts/service-status.sh'
     gw 'mv /root/wg0.conf /etc/wireguard/wg0.conf; systemctl start wg-quick@wg0'
     gw 'useradd -m bob; sed -i "s/^AllowUsers .*/AllowUsers bob owner/" /etc/ssh/sshd_config.d/10-wayhome.conf'
@@ -697,7 +734,10 @@ scenario_day2() {
 
     outside 'echo -n KO > /root/reply'
     refuses "the update fails when DuckDNS answers KO" "refused the update" gw 'systemctl start wayhome-duckdns || { journalctl -u wayhome-duckdns -n 5; exit 1; }'
-    refuses "status sees it" "DuckDNS: the last run failed" owner 'sudo ./scripts/service-status.sh'
+    # The timer also runs by itself, and a run under way has not failed yet.
+    refuses "status sees it" "DuckDNS: the last run failed" owner 'for i in {1..10}; do
+        output="$(sudo ./scripts/service-status.sh 2>&1)"; code=$?
+        grep "the last run failed" <<<"$output" && exit $code; sleep 1; done; echo "$output"'
     outside 'echo -n OK > /root/reply'
     ok "running the timers phase again repairs it" owner 'sudo ./scripts/timers-setup.sh && sudo ./scripts/service-status.sh | grep "DuckDNS: on"'
     ok "the next update works" gw 'systemctl start wayhome-duckdns'
