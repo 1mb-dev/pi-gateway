@@ -28,7 +28,7 @@ A client keeps the endpoint it was made with.
 
 ## DNS
 
-The DNS server sees the name of every site a client looks up. Setup asks which one to use: Cloudflare, Google or your own. To change it:
+The DNS server sees the name of every site a client looks up. Setup asks which one to use: `cloudflare`, `google` or your own. To change it:
 
 ```bash
 sudo ./scripts/vpn-client-manager.sh dns google
