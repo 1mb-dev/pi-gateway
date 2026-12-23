@@ -1,35 +1,37 @@
-# Pi Gateway
+# Wayhome
 
-[![Release](https://img.shields.io/github/v/release/1mb-dev/pi-gateway)](https://github.com/1mb-dev/pi-gateway/releases)
-[![License](https://img.shields.io/github/license/1mb-dev/pi-gateway)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/1mb-dev/wayhome)](https://github.com/1mb-dev/wayhome/releases)
+[![License](https://img.shields.io/github/license/1mb-dev/wayhome)](LICENSE)
 
 > **Not yet run on a Raspberry Pi.** CI runs the whole setup on Debian trixie, in containers. v1.4.0 cannot complete an install: use the `main` branch.
 
-**Setup scripts for a Raspberry Pi remote access gateway: SSH, VPN, firewall.**
+**Your network, your gateway, your control.**
 
 ## Overview
 
-Pi Gateway sets up hardened SSH, WireGuard VPN, and firewall protection on a Raspberry Pi.
+Wayhome by 1mb is a gateway for reaching a self-hosted network from outside, on a machine you own. Remote connections come in over WireGuard or SSH, each with a key, and the firewall refuses the rest. They end at your machine, not at a company's.
+
+It is a set of scripts for Debian 13, to read first and then run. A Raspberry Pi is the recommended device, not a requirement.
 
 ## When to Use This
 
-Pi Gateway is for you if:
+Wayhome is for you if:
 - You want SSH hardening, VPN, and firewall configured together as a single setup
 - You prefer an opinionated configuration over assembling pieces yourself
 
 Consider alternatives if:
 - You only need a VPN — [PiVPN](https://pivpn.io/) is simpler for WireGuard-only setups
 - You want fine-grained control over every setting — manual setup gives you that
-- You're running on non-Raspberry Pi hardware — this project targets Pi OS specifically
+- Your network has no public address, or you cannot forward a port on the router: there is no relay, so Wayhome does not work there
 
 ## Installation
 
 ```bash
 # Clone the repository
-git clone https://github.com/1mb-dev/pi-gateway.git
-cd pi-gateway
+git clone https://github.com/1mb-dev/wayhome.git
+cd wayhome
 
-# On the Raspberry Pi, from the account you log in with
+# On the gateway, from the account you log in with
 sudo ./setup.sh
 ```
 
@@ -57,12 +59,12 @@ Port 2222 is then open to every address that reaches the machine, keys only.
 ## Requirements
 
 ### Hardware
-- Raspberry Pi 500 (or compatible Pi 4/5)
-- Raspberry Pi OS based on Debian 13 (trixie)
-- 32GB+ MicroSD card
+- A Raspberry Pi 4 or 5, recommended, or another machine
+- 32GB+ of storage
 - Reliable power supply & network connection
 
 ### Software
+- Debian 13 (trixie), or Raspberry Pi OS based on it
 - Administrator access to home router
 - A name that follows your public address, if it changes: a DuckDNS account, or a router that updates one
 - SSH client for initial access
@@ -71,10 +73,10 @@ Extensions and remote desktop are not in this tree. v1.4.0 is the last release t
 
 ## Documentation
 
-Full documentation at [1mb-dev.github.io/pi-gateway](https://1mb-dev.github.io/pi-gateway/).
+Full documentation at [1mb-dev.github.io/wayhome](https://1mb-dev.github.io/wayhome/).
 
 ### Getting Started
-- [Quick Start Guide](docs/getting-started/quick-start.md) - From a fresh Pi to a VPN client
+- [Quick Start Guide](docs/getting-started/quick-start.md) - From a fresh system to a VPN client
 - [Setup Guide](docs/getting-started/setup.md) - Detailed installation instructions
 - [Deployment Guide](docs/operations/production-deployment.md) - Production deployment
 
@@ -90,7 +92,7 @@ Full documentation at [1mb-dev.github.io/pi-gateway](https://1mb-dev.github.io/p
 ## Project Structure
 
 ```
-pi-gateway/
+wayhome/
 ├── setup.sh                      # Master setup script
 ├── scripts/                      # Modular service scripts
 ├── docs/                         # Documentation
@@ -121,4 +123,4 @@ MIT License - see [LICENSE](LICENSE) file for details.
 
 ## Support
 
-For issues and feature requests, please visit the [GitHub Issues](https://github.com/1mb-dev/pi-gateway/issues) page.
+For issues and feature requests, please visit the [GitHub Issues](https://github.com/1mb-dev/wayhome/issues) page.

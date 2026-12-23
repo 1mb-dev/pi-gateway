@@ -1,31 +1,31 @@
 #!/bin/bash
 #
-# Pi Gateway - Common Utilities
+# Wayhome - Common Utilities
 # Paths, constants and helpers shared by setup.sh and the scripts beside this file
 #
 
-if [[ -n "${PI_GATEWAY_COMMON_LOADED:-}" ]]; then
+if [[ -n "${WAYHOME_COMMON_LOADED:-}" ]]; then
     return 0
 fi
-readonly PI_GATEWAY_COMMON_LOADED=1
+readonly WAYHOME_COMMON_LOADED=1
 
-PI_GATEWAY_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-readonly PI_GATEWAY_ROOT
-PI_GATEWAY_VERSION="$(cat "$PI_GATEWAY_ROOT/VERSION" 2>/dev/null || echo unknown)"
-readonly PI_GATEWAY_VERSION
+WAYHOME_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+readonly WAYHOME_ROOT
+WAYHOME_VERSION="$(cat "$WAYHOME_ROOT/VERSION" 2>/dev/null || echo unknown)"
+readonly WAYHOME_VERSION
 
 # Every path the scripts create, except those another package reads from a fixed place.
-readonly PI_GATEWAY_LOG_DIR="/var/log/pi-gateway"
-readonly PI_GATEWAY_LOG_FILE="$PI_GATEWAY_LOG_DIR/setup.log"
-readonly PI_GATEWAY_CONFIG_DIR="/etc/pi-gateway"
-readonly PI_GATEWAY_SETUP_CONF="$PI_GATEWAY_CONFIG_DIR/setup.conf"
-readonly PI_GATEWAY_BACKUP_DIR="/var/backups/pi-gateway"
-readonly SSH_DROPIN="/etc/ssh/sshd_config.d/10-pi-gateway.conf"
+readonly WAYHOME_LOG_DIR="/var/log/wayhome"
+readonly WAYHOME_LOG_FILE="$WAYHOME_LOG_DIR/setup.log"
+readonly WAYHOME_CONFIG_DIR="/etc/wayhome"
+readonly WAYHOME_SETUP_CONF="$WAYHOME_CONFIG_DIR/setup.conf"
+readonly WAYHOME_BACKUP_DIR="/var/backups/wayhome"
+readonly SSH_DROPIN="/etc/ssh/sshd_config.d/10-wayhome.conf"
 readonly WG_CONFIG="/etc/wireguard/wg0.conf"
 # Both hold a secret in a URL, as curl configuration: with -K the timers' curl has it in no
 # process list.
-readonly DUCKDNS_CONF="$PI_GATEWAY_CONFIG_DIR/duckdns.curl"
-readonly HEALTH_CONF="$PI_GATEWAY_CONFIG_DIR/health.curl"
+readonly DUCKDNS_CONF="$WAYHOME_CONFIG_DIR/duckdns.curl"
+readonly HEALTH_CONF="$WAYHOME_CONFIG_DIR/health.curl"
 
 readonly DEFAULT_SSH_PORT=2222
 readonly DEFAULT_VPN_PORT=51820
@@ -45,16 +45,16 @@ init_logging() {
     if is_dry_run || [[ $EUID -ne 0 ]]; then
         return 0
     fi
-    mkdir -p "$PI_GATEWAY_LOG_DIR"
-    chown root:root "$PI_GATEWAY_LOG_DIR"
-    chmod 700 "$PI_GATEWAY_LOG_DIR"
+    mkdir -p "$WAYHOME_LOG_DIR"
+    chown root:root "$WAYHOME_LOG_DIR"
+    chmod 700 "$WAYHOME_LOG_DIR"
     LOGGING=true
     log INFO "Started $(basename "$0")"
 }
 
 log() { # level, message
     if [[ "$LOGGING" == "true" ]]; then
-        echo "$(date '+%Y-%m-%d %H:%M:%S') $1: $2" >>"$PI_GATEWAY_LOG_FILE"
+        echo "$(date '+%Y-%m-%d %H:%M:%S') $1: $2" >>"$WAYHOME_LOG_FILE"
     fi
 }
 
@@ -85,10 +85,10 @@ run_logged() {
     fi
     output="$(mktemp)"
     if "$@" >"$output" 2>&1; then
-        cat "$output" >>"$PI_GATEWAY_LOG_FILE"
+        cat "$output" >>"$WAYHOME_LOG_FILE"
         rm -f "$output"
     else
-        cat "$output" >>"$PI_GATEWAY_LOG_FILE"
+        cat "$output" >>"$WAYHOME_LOG_FILE"
         tail -n 15 "$output" >&2
         rm -f "$output"
         return 1
@@ -113,9 +113,9 @@ write_file() { # path, mode
 # Keeps the first copy only: a rerun would replace the original with our own version.
 backup_file() {
     local copy
-    copy="$PI_GATEWAY_BACKUP_DIR/$(basename "$1").orig"
+    copy="$WAYHOME_BACKUP_DIR/$(basename "$1").orig"
     if [[ -f "$1" && ! -e "$copy" ]]; then
-        run mkdir -p "$PI_GATEWAY_BACKUP_DIR"
+        run mkdir -p "$WAYHOME_BACKUP_DIR"
         run cp -p "$1" "$copy"
     fi
 }
@@ -166,7 +166,7 @@ get_default_interface() {
 
 # The name or address VPN clients connect to. Nothing here guesses it.
 get_endpoint() {
-    [[ -f "$PI_GATEWAY_SETUP_CONF" ]] && sed -n 's/^ENDPOINT=//p' "$PI_GATEWAY_SETUP_CONF" | grep .
+    [[ -f "$WAYHOME_SETUP_CONF" ]] && sed -n 's/^ENDPOINT=//p' "$WAYHOME_SETUP_CONF" | grep .
 }
 
 readonly IPV6_PATTERN='^[0-9A-Fa-f:]*:[0-9A-Fa-f:.]*$'
@@ -189,9 +189,9 @@ set_endpoint() {
 }
 
 store_setting() { # name, value
-    run mkdir -p "$PI_GATEWAY_CONFIG_DIR" || return 1
-    { [[ ! -f "$PI_GATEWAY_SETUP_CONF" ]] || sed "/^$1=/d" "$PI_GATEWAY_SETUP_CONF"; echo "$1=$2"; } |
-        write_file "$PI_GATEWAY_SETUP_CONF" 600
+    run mkdir -p "$WAYHOME_CONFIG_DIR" || return 1
+    { [[ ! -f "$WAYHOME_SETUP_CONF" ]] || sed "/^$1=/d" "$WAYHOME_SETUP_CONF"; echo "$1=$2"; } |
+        write_file "$WAYHOME_SETUP_CONF" 600
 }
 
 # --- DNS servers of the VPN clients -----------------------------------------------------------
@@ -226,7 +226,7 @@ read_dns() {
 }
 
 get_dns() {
-    [[ -f "$PI_GATEWAY_SETUP_CONF" ]] && sed -n 's/^DNS=//p' "$PI_GATEWAY_SETUP_CONF" | grep .
+    [[ -f "$WAYHOME_SETUP_CONF" ]] && sed -n 's/^DNS=//p' "$WAYHOME_SETUP_CONF" | grep .
 }
 
 set_dns() {
@@ -358,7 +358,7 @@ is_ssh_final() { # user
     [[ "$listening" == "$DEFAULT_SSH_PORT" ]]
 }
 
-readonly SSH_RULE="Pi Gateway SSH"
+readonly SSH_RULE="Wayhome SSH"
 
 # Networks the default interface is directly on. Any neighbour can announce an IPv6 network, so
 # one wider than a LAN has is not taken.

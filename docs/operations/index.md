@@ -7,13 +7,13 @@ layout: default
 
 # Operations
 
-Daily management, monitoring, and troubleshooting of Pi Gateway.
+Daily management, monitoring, and troubleshooting of Wayhome.
 
 ## Guides
 
 - **[Daily Operations]({{ site.baseurl }}/operations/daily-operations/)** — VPN client management, monitoring, backups
 - **[Troubleshooting]({{ site.baseurl }}/operations/troubleshooting/)** — Problem diagnosis and recovery
-- **[Production Deployment]({{ site.baseurl }}/operations/production-deployment/)** — Deploying Pi Gateway in production
+- **[Production Deployment]({{ site.baseurl }}/operations/production-deployment/)** — Deploying Wayhome in production
 - **[Security Updates]({{ site.baseurl }}/operations/security-updates/)** — Keeping your system secure
 
 ## Common Operations

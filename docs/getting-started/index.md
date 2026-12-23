@@ -7,11 +7,11 @@ has_children: true
 
 # Getting Started
 
-Installation, setup, and first steps with Pi Gateway.
+Installation, setup, and first steps with Wayhome.
 
 Choose your installation method:
 
-- **[Quick Start]({{ site.baseurl }}/getting-started/quick-start/)**: From a fresh Pi to a VPN client
+- **[Quick Start]({{ site.baseurl }}/getting-started/quick-start/)**: From a fresh system to a VPN client
 - **[Manual Setup]({{ site.baseurl }}/getting-started/setup/)**: Detailed step-by-step guide
 - **[Example Guides]({{ site.baseurl }}/getting-started/examples/)**: Problem-oriented setup guides
 
@@ -20,13 +20,13 @@ After installation, follow the example guides for your specific use case.
 ## System Requirements
 
 **Hardware:**
-- Raspberry Pi 4 or newer (Pi 5 recommended)
-- 32GB+ MicroSD card
+- A Raspberry Pi 4 or newer, recommended, or another machine
+- 32GB+ of storage
 - Reliable power supply
 - Network connection (Ethernet or WiFi)
 
 **Software:**
-- Raspberry Pi OS based on Debian 13 (trixie)
+- Debian 13 (trixie), or Raspberry Pi OS based on it
 - SSH client installed locally
 - Administrator access to your router
 

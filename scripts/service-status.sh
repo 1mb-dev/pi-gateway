@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Pi Gateway - Service Status
+# Wayhome - Service Status
 # Changes nothing. Exits 0 when all is well, 1 when something failed, 2 when something needs a look
 #
 
@@ -114,7 +114,7 @@ check_vpn() {
 }
 
 check_timer() { # name, description, configuration
-    local unit="pi-gateway-$1"
+    local unit="wayhome-$1"
     if [[ ! -s "$3" ]]; then
         info "$2: not configured"
     elif ! systemctl is-active --quiet "$unit.timer"; then
@@ -147,7 +147,7 @@ check_updates() {
         needs_a_look "The list of security updates is out of date or missing. The reason: sudo apt-get update"
     fi
     # Until the first run the file setup wrote for it tells the time since.
-    [[ -e "$stamp" ]] || stamp=/etc/apt/apt.conf.d/52pi-gateway
+    [[ -e "$stamp" ]] || stamp=/etc/apt/apt.conf.d/52wayhome
     if [[ -z "$(find "$stamp" -mtime -3 2>/dev/null)" ]]; then
         needs_a_look "Last automatic update: none in three days. See: journalctl -u apt-daily-upgrade"
     elif [[ "$stamp" == /etc/* ]]; then

@@ -1,0 +1,29 @@
+CHANGELOG.md:**Major Simplification Release** - Pi Gateway refocused on core mission: secure remote access gateway.
+CHANGELOG.md:All notable changes to Wayhome, called Pi Gateway up to v1.4.0, will be documented in this file.
+CHANGELOG.md:Pi Gateway now focuses exclusively on:
+docs/operations/security-updates.md:sudo find / -xdev \( -name 'pi-gateway-backup-*.tar.gz' -o -path '*/pi-gateway/backups' -o -path '/var/backups/pi-gateway/*' -type d \)
+docs/operations/security-updates.md:sudo rm -rf /etc/wireguard/keys /etc/wireguard/clients/archived /etc/pi-gateway/backups
+docs/reference/release-notes.md:**🎉 Thank you for using Pi Gateway!**
+docs/reference/release-notes.md:- **Discussions**: [GitHub Discussions](https://github.com/1mb-dev/pi-gateway/discussions)
+docs/reference/release-notes.md:- **Documentation**: [Project Wiki](https://github.com/1mb-dev/pi-gateway/wiki)
+docs/reference/release-notes.md:- **Issues**: [GitHub Issues](https://github.com/1mb-dev/pi-gateway/issues)
+docs/reference/release-notes.md:- **Security**: security@pi-gateway.local (for security issues)
+docs/reference/release-notes.md:- Fix SC2116 linting warnings in pi-gateway-cli.sh
+docs/reference/release-notes.md:- `pi-gateway-cli.sh` - Unified command-line interface
+docs/reference/release-notes.md:Pi Gateway is released under the MIT License. See [LICENSE](https://github.com/1mb-dev/pi-gateway/blob/main/LICENSE) for details.
+docs/reference/release-notes.md:Pi Gateway v1.0.0 marks the completion of a comprehensive Raspberry Pi homelab bootstrap system. This production-ready release transforms a basic Raspberry Pi into a secure, monitored, and automated homelab platform with enterprise-grade features.
+docs/reference/release-notes.md:Pi Gateway v1.2.0 introduces comprehensive QEMU Pi emulation testing, enhanced code quality tools, and improved development workflow. This release strengthens the testing infrastructure while maintaining production stability.
+docs/reference/release-notes.md:This release represents months of development to create the most comprehensive Raspberry Pi homelab solution available. Whether you're building your first homelab or upgrading an existing setup, Pi Gateway provides the foundation for a secure, monitored, and automated infrastructure.
+docs/reference/release-notes.md:Up to v1.4.0 the project was called Pi Gateway.
+docs/reference/release-notes.md:We welcome contributions! See our [Contributing Guidelines](https://github.com/1mb-dev/pi-gateway/blob/main/CONTRIBUTING.md) for details.
+docs/reference/release-notes.md:cd pi-gateway
+docs/reference/release-notes.md:cd pi-gateway
+docs/reference/release-notes.md:cd pi-gateway
+docs/reference/release-notes.md:cd pi-gateway
+docs/reference/release-notes.md:cd pi-gateway
+docs/reference/release-notes.md:git clone https://github.com/1mb-dev/pi-gateway.git
+docs/reference/release-notes.md:git clone https://github.com/1mb-dev/pi-gateway.git
+scripts/ssh-setup.sh:        if [[ " $private" == *" $print "* || "$line" == *" pi@pi-gateway" ]]; then
+tests/docker/run.sh:        runuser -u bob -- bash -c "mkdir -m 700 ~/.ssh; ssh-keygen -q -t ed25519 -N \"\" -C pi@pi-gateway -f ~/.ssh/id_ed25519; cp ~/.ssh/id_ed25519.pub ~/.ssh/authorized_keys"'
+tests/docker/run.sh:    owner 'sed -i "/pi@pi-gateway/d" ~/.ssh/authorized_keys; rm ~/.ssh/id_ed25519 ~/.ssh/id_ed25519.pub'
+tests/docker/run.sh:    owner 'ssh-keygen -q -t ed25519 -N "" -C pi@pi-gateway -f ~/.ssh/id_ed25519 && { echo; cat ~/.ssh/id_ed25519.pub; } >> ~/.ssh/authorized_keys'

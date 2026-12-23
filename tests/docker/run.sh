@@ -22,7 +22,7 @@ fi
 ENDPOINT="gw.example.test"
 SETUP_ARGS="${SETUP_ARGS---non-interactive --ssh-key-file /home/owner/key.pub --endpoint $ENDPOINT}"
 LOG_DIR="${LOG_DIR:-$(mktemp -d)}"
-RUN="pgw-$$"
+RUN="wayhome-$$"
 SSH="ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=4"
 KEY_SSH="$SSH -i /root/key -o BatchMode=yes"
 PASS_SSH="sshpass -p owner-password $SSH -o PubkeyAuthentication=no -o PreferredAuthentications=password"
@@ -33,7 +33,7 @@ FAR="10.99.0.1"
 # --- machines ---------------------------------------------------------------------------------
 
 gw() { docker exec "$NET-gw" bash -c "$1"; }
-owner() { docker exec -u owner -w /home/owner/pi-gateway "$NET-gw" bash -c "$1"; }
+owner() { docker exec -u owner -w /home/owner/wayhome "$NET-gw" bash -c "$1"; }
 client() { docker exec "$NET-client" bash -c "$1"; }
 outside() { docker exec "$NET-outside" bash -c "$1"; }
 
@@ -68,10 +68,10 @@ tree() {
 }
 
 start_gateway() { # interface name
-    machine gw pgw-gateway "${1:-eth0}"
+    machine gw wayhome-gateway "${1:-eth0}"
     wait_boot gw
-    docker exec -u owner "$NET-gw" mkdir -p /home/owner/pi-gateway
-    tree | docker exec -i -u owner "$NET-gw" tar -C /home/owner/pi-gateway -xf - 2>/dev/null
+    docker exec -u owner "$NET-gw" mkdir -p /home/owner/wayhome
+    tree | docker exec -i -u owner "$NET-gw" tar -C /home/owner/wayhome -xf - 2>/dev/null
     owner 'sudo true' # leaves a marker in the home directory, before any snapshot
 }
 
@@ -79,8 +79,8 @@ start() {
     echo "# $1 starts (${SECONDS}s)"
     NET="$RUN-$1"
     docker network create --ipv6 --label "$RUN" "$NET" >/dev/null || return 1
-    machine client pgw-peer
-    machine outside pgw-peer
+    machine client wayhome-peer
+    machine outside wayhome-peer
     start_gateway
     client 'ssh-keygen -q -t ed25519 -N "" -f /root/key; ssh-keygen -q -t ed25519 -N "" -f /root/old'
     client 'cat /root/key.pub' | docker exec -i -u owner "$NET-gw" bash -c 'cat > /home/owner/key.pub'
@@ -229,7 +229,7 @@ scenario_flow() {
     setup "setup finishes" "$SETUP_ARGS"
     check_open
     ok_after_setup "the key that was there still logs in" client "$SSH -i /root/old -o BatchMode=yes -p 22 owner@$GW true"
-    ok_after_setup "no private key was made in the login account" gw '! grep -rl "PRIVATE KEY" /home/owner --exclude-dir=pi-gateway'
+    ok_after_setup "no private key was made in the login account" gw '! grep -rl "PRIVATE KEY" /home/owner --exclude-dir=wayhome'
     ok "setup says ssh is not finalized" grep -qi 'not finalized' "$LOG_DIR/$NET-setup.log"
     ok "setup advises a fixed address in the router" grep -q 'DHCP reservation' "$LOG_DIR/$NET-setup.log"
 
@@ -298,16 +298,16 @@ while True: s.sendto(b"answer", s.recvfrom(99)[1])'
     refuses "finalize refuses while a key made on the gateway can log in" "made on this machine" owner "$finalize"
     owner 'sed -i "/pi@pi-gateway/d" ~/.ssh/authorized_keys; rm ~/.ssh/id_ed25519 ~/.ssh/id_ed25519.pub'
     ok_after_setup "refusing changed nothing, again" sshd_ports '22 2222'
-    gw 'useradd -m bob; sed -i "s/^AllowUsers .*/AllowUsers bob owner/" /etc/ssh/sshd_config.d/10-pi-gateway.conf
+    gw 'useradd -m bob; sed -i "s/^AllowUsers .*/AllowUsers bob owner/" /etc/ssh/sshd_config.d/10-wayhome.conf
         runuser -u bob -- bash -c "mkdir -m 700 ~/.ssh; ssh-keygen -q -t ed25519 -N \"\" -C pi@pi-gateway -f ~/.ssh/id_ed25519; cp ~/.ssh/id_ed25519.pub ~/.ssh/authorized_keys"'
     refuses "finalize refuses while such a key can log in to another account" "/home/bob/.ssh/authorized_keys" owner "$finalize"
-    gw 'userdel -r bob; sed -i "s/^AllowUsers .*/AllowUsers owner/" /etc/ssh/sshd_config.d/10-pi-gateway.conf' >/dev/null 2>&1
+    gw 'userdel -r bob; sed -i "s/^AllowUsers .*/AllowUsers owner/" /etc/ssh/sshd_config.d/10-wayhome.conf' >/dev/null 2>&1
     ok "finalize accepts a key login on 2222" owner "$finalize"
     client 'pkill ssh; pkill nc' >/dev/null 2>&1
     check_final
 
     ok "status finds everything well" owner 'sudo ./scripts/service-status.sh'
-    ok "status finds it from a root shell too" gw '/home/owner/pi-gateway/scripts/service-status.sh'
+    ok "status finds it from a root shell too" gw '/home/owner/wayhome/scripts/service-status.sh'
     gw 'printf "Match Address 10.0.0.0/8\n    PasswordAuthentication yes\n" > /etc/ssh/sshd_config.d/60-match.conf'
     fails "status sees a Match block added later" owner 'sudo ./scripts/service-status.sh'
     gw 'rm /etc/ssh/sshd_config.d/60-match.conf; ufw disable' >/dev/null
@@ -320,13 +320,13 @@ while True: s.sendto(b"answer", s.recvfrom(99)[1])'
     gw 'mv /root/wg0.conf /etc/wireguard/wg0.conf; systemctl stop wg-quick@wg0; mv /etc/wireguard/wg0.conf /root/wg0.conf'
     refuses "status sees it when the VPN is down" "wg0.conf is missing" owner 'sudo ./scripts/service-status.sh'
     gw 'mv /root/wg0.conf /etc/wireguard/wg0.conf; systemctl start wg-quick@wg0'
-    gw 'useradd -m bob; sed -i "s/^AllowUsers .*/AllowUsers bob owner/" /etc/ssh/sshd_config.d/10-pi-gateway.conf'
+    gw 'useradd -m bob; sed -i "s/^AllowUsers .*/AllowUsers bob owner/" /etc/ssh/sshd_config.d/10-wayhome.conf'
     ok "finalize succeeds beside an account without a key, and names it" owner "set -o pipefail; $finalize | grep 'bob has no key'"
-    gw 'userdel -r bob; sed -i "s/^AllowUsers .*/AllowUsers owner/" /etc/ssh/sshd_config.d/10-pi-gateway.conf; systemctl reload ssh' >/dev/null 2>&1
+    gw 'userdel -r bob; sed -i "s/^AllowUsers .*/AllowUsers owner/" /etc/ssh/sshd_config.d/10-wayhome.conf; systemctl reload ssh' >/dev/null 2>&1
 
     # As if the power went between installing the file and reloading sshd, with nobody logged in.
-    gw 'cd /etc/ssh/sshd_config.d && mv 10-pi-gateway.conf /root/final.conf && printf "Port 22\nPort 2222\n" > 10-pi-gateway.conf &&
-        systemctl reload ssh && sleep 1 && mv /root/final.conf 10-pi-gateway.conf && ufw delete limit 2222/tcp && ufw allow from any to any port 22 proto tcp comment "Pi Gateway SSH"' >/dev/null 2>&1
+    gw 'cd /etc/ssh/sshd_config.d && mv 10-wayhome.conf /root/final.conf && printf "Port 22\nPort 2222\n" > 10-wayhome.conf &&
+        systemctl reload ssh && sleep 1 && mv /root/final.conf 10-wayhome.conf && ufw delete limit 2222/tcp && ufw allow from any to any port 22 proto tcp comment "Wayhome SSH"' >/dev/null 2>&1
     ok "finalize finishes an interrupted finalize" owner "$finalize"
     check_final
 
@@ -349,7 +349,7 @@ while True: s.sendto(b"answer", s.recvfrom(99)[1])'
     client 'cat /root/key' | docker exec -i "$NET-outside" bash -c 'umask 077; cat > /root/key'
     docker exec -d "$NET-outside" bash -c "$KEY_SSH -b $INTERNET -p 2222 owner@$GW sleep 60"
     sleep 3
-    gw 'rm /etc/ssh/sshd_config.d/10-pi-gateway.conf; systemctl reload ssh'
+    gw 'rm /etc/ssh/sshd_config.d/10-wayhome.conf; systemctl reload ssh'
     gw 'ufw allow in on eth0 to any port 2222 proto tcp' >/dev/null 2>&1
     rules_before="$(rules)"
     refuses "taking finalize back refuses beside a rule that opens ssh" "open it to every address" owner 'sudo ./scripts/ssh-setup.sh'
@@ -397,7 +397,7 @@ scenario_nokey() {
     ok "ssh listens on 22 and 2222" sshd_ports '22 2222'
     ok "it says passwords stay on" grep -qi 'password login stays on' "$LOG_DIR/$NET-setup.log"
     ok_after_setup "password login works" client "$PASS_SSH -p 22 owner@$GW true"
-    ok "a backup is written for an account without a key" owner 'sudo ./scripts/backup.sh && tar -tzf ~/pi-gateway-backup-*.tgz | grep -x etc/wireguard/wg0.conf && rm ~/pi-gateway-backup-*.tgz'
+    ok "a backup is written for an account without a key" owner 'sudo ./scripts/backup.sh && tar -tzf ~/wayhome-backup-*.tgz | grep -x etc/wireguard/wg0.conf && rm ~/wayhome-backup-*.tgz'
     docker exec -d "$NET-client" bash -c "$PASS_SSH -p 2222 owner@$GW sleep 60"
     sleep 2
     refuses "finalize refuses" "no key login" owner 'sudo ./scripts/ssh-setup.sh --finalize'
@@ -413,9 +413,9 @@ scenario_nokey() {
     gw ': > /etc/wireguard/wg0.conf; echo "[Interface" > /etc/wireguard/wg0.conf.tmp; systemctl stop wg-quick@wg0' >/dev/null 2>&1
     ok "setup recovers from an empty wg0.conf" owner 'sudo ./scripts/vpn-setup.sh'
     ok "WireGuard is up again" gw 'wg show wg0 public-key | grep = && ! grep -x "\[Interface" /etc/wireguard/wg0.conf'
-    gw 'rm -f /etc/ssh/sshd_config.d/10-pi-gateway.conf; echo "Nonsense yes" > /etc/ssh/sshd_config.d/90-bad.conf'
+    gw 'rm -f /etc/ssh/sshd_config.d/10-wayhome.conf; echo "Nonsense yes" > /etc/ssh/sshd_config.d/90-bad.conf'
     refuses "ssh setup refuses beside a broken sshd file" "Nonsense" owner 'sudo ./scripts/ssh-setup.sh'
-    ok_after_setup "it leaves nothing behind" gw 'cd /etc/ssh/sshd_config.d && rm 90-bad.conf && sshd -t && [[ -z "$(ls -A | grep pi-gateway)" ]]'
+    ok_after_setup "it leaves nothing behind" gw 'cd /etc/ssh/sshd_config.d && rm 90-bad.conf && sshd -t && [[ -z "$(ls -A | grep wayhome)" ]]'
 
     owner 'mkdir -p -m 700 ~/.ssh; sed "s/^/#/" ~/key.pub > ~/.ssh/authorized_keys; sudo ./scripts/ssh-setup.sh --ssh-key-file ~/key.pub' >/dev/null 2>&1
     ok "a key that was commented out can log in once it is added" client "$KEY_SSH -p 2222 owner@$GW true"
@@ -433,7 +433,7 @@ scenario_nokey() {
     gw 'ufw allow 2222/tcp comment "SSH access on custom port"; ufw limit 2222/tcp comment "SSH rate limiting"
         ufw allow 51820/udp comment "WireGuard VPN"; ufw route allow in on eth0 out on wg0
         ufw allow from 192.168.0.0/16 to any port 80 comment "HTTP for local network"
-        rm /etc/sysctl.d/99-pi-gateway-vpn.conf; sysctl -qw net.ipv4.ip_forward=0
+        rm /etc/sysctl.d/99-wayhome-vpn.conf; sysctl -qw net.ipv4.ip_forward=0
         systemctl stop wg-quick@wg0
         sed -i -e "/^Post/d" -e "/^ListenPort/a DNS = 1.1.1.1,1.0.0.1\nPostUp = iptables -A FORWARD -i %i -j ACCEPT; iptables -A FORWARD -o %i -j ACCEPT; iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE\nPostUp = ip6tables -A FORWARD -i %i -j ACCEPT; ip6tables -A FORWARD -o %i -j ACCEPT; ip6tables -t nat -A POSTROUTING -o eth0 -j MASQUERADE\nPostDown = iptables -D FORWARD -i %i -j ACCEPT; iptables -D FORWARD -o %i -j ACCEPT; iptables -t nat -D POSTROUTING -o eth0 -j MASQUERADE\nPostDown = ip6tables -D FORWARD -i %i -j ACCEPT; ip6tables -D FORWARD -o %i -j ACCEPT; ip6tables -t nat -D POSTROUTING -o eth0 -j MASQUERADE" /etc/wireguard/wg0.conf
         grep PrivateKey /etc/wireguard/wg0.conf > /root/old-key' >/dev/null 2>&1
@@ -442,7 +442,7 @@ scenario_nokey() {
     ok "the vpn alone does not turn on forwarding" gw '[[ "$(< /proc/sys/net/ipv4/ip_forward)" == 0 ]]'
     docker exec -d "$NET-outside" bash -c "$PASS_SSH -b $INTERNET -p 2222 owner@$GW sleep 40"
     sleep 3
-    gw 'ufw deny from 203.0.113.0/24 to any port 22 proto tcp; ufw route allow in on wg0 out on wlan9 comment "Pi Gateway VPN clients"' >/dev/null 2>&1
+    gw 'ufw deny from 203.0.113.0/24 to any port 22 proto tcp; ufw route allow in on wg0 out on wlan9 comment "Wayhome VPN clients"' >/dev/null 2>&1
     before="$(rules)"
     refuses "the firewall refuses to shut out a session the older rules let in" "outside the local network" owner 'sudo ./scripts/firewall-setup.sh'
     ok "refusing changed no rule" same "$before" "$(rules)"
@@ -517,7 +517,7 @@ scenario_clients() {
     refuses "add refuses until an endpoint is stored" "endpoint" owner "$manage add first"
     owner "$manage dns google" >/dev/null 2>&1
     ok "with only a DNS server stored, the endpoint is reported missing" owner "$manage endpoint 2>&1 | grep 'No endpoint is stored'"
-    gw 'rm /etc/pi-gateway/setup.conf'
+    gw 'rm /etc/wayhome/setup.conf'
     ok "an endpoint can be stored" owner "$manage endpoint $ENDPOINT"
     refuses "an endpoint that is not a name or an address is refused" "endpoint" owner "$manage endpoint 'x; id'"
     for name in first second; do
@@ -631,7 +631,7 @@ more_hits() { # text, hits before, seconds
 sends_no_ping() { # reason
     local before output
     before="$(hits /ping/)"
-    if output="$(gw '/usr/local/sbin/pi-gateway-health' 2>&1)"; then
+    if output="$(gw '/usr/local/sbin/wayhome-health' 2>&1)"; then
         echo "it succeeded"
         return 1
     fi
@@ -645,7 +645,7 @@ interface_settings() { # interface
     same "$values" "0 0 0 0 2 0"
 }
 
-identity() { gw 'wg show wg0 public-key; wg show wg0 allowed-ips; ssh-keygen -l -f /etc/ssh/ssh_host_ed25519_key.pub; cat /etc/pi-gateway/*'; }
+identity() { gw 'wg show wg0 public-key; wg show wg0 allowed-ips; ssh-keygen -l -f /etc/ssh/ssh_host_ed25519_key.pub; cat /etc/wayhome/*'; }
 
 scenario_day2() {
     local token=0f6f3c1e-1111-4222-8333-444455556666 update ping before archive identity_before
@@ -666,21 +666,21 @@ scenario_day2() {
     ok "the health URL got a request, before the first automatic update" more_hits "$ping" 0 1
     ok "VPN clients connect to the DuckDNS name" same "$(owner 'sudo ./scripts/vpn-client-manager.sh endpoint')" "$ENDPOINT"
     ok "VPN clients use the DNS server given to setup" same "$(owner 'sudo ./scripts/vpn-client-manager.sh dns')" "8.8.8.8, 8.8.4.4"
-    ok "the token and the URL are readable by root only" gw '[[ "$(stat -c "%a %U" /etc/pi-gateway/*.curl | sort -u)" == "600 root" && "$(ls /etc/pi-gateway/*.curl | wc -l)" == 2 ]]'
-    ok "the token is in no log" gw "test -s /var/log/pi-gateway/setup.log && ! grep -rF $token /var/log/pi-gateway && ! journalctl | grep -F $token"
+    ok "the token and the URL are readable by root only" gw '[[ "$(stat -c "%a %U" /etc/wayhome/*.curl | sort -u)" == "600 root" && "$(ls /etc/wayhome/*.curl | wc -l)" == 2 ]]'
+    ok "the token is in no log" gw "test -s /var/log/wayhome/setup.log && ! grep -rF $token /var/log/wayhome && ! journalctl | grep -F $token"
     fails "nor in what setup printed" grep -F "$token" "$LOG_DIR/$NET-setup.log"
-    before="$(gw 'systemctl start pi-gateway-duckdns & for i in {1..100}; do list="$(ps -eo args)"; grep "^curl -q" <<<"$list" >/dev/null && break; sleep 0.1; done; echo "$list"; wait')"
+    before="$(gw 'systemctl start wayhome-duckdns & for i in {1..100}; do list="$(ps -eo args)"; grep "^curl -q" <<<"$list" >/dev/null && break; sleep 0.1; done; echo "$list"; wait')"
     ok "an update is running" grep '^curl -q' <<<"$before"
     fails "its token is not in the process list" grep -F "$token" <<<"$before"
-    ok_after_setup "the timers run copies that only root can change" gw '[[ "$(stat -c "%a %U" /usr/local/sbin/pi-gateway-* | sort -u)" == "755 root" ]]'
+    ok_after_setup "the timers run copies that only root can change" gw '[[ "$(stat -c "%a %U" /usr/local/sbin/wayhome-* | sort -u)" == "755 root" ]]'
     ok "redirects are off on the interface itself" interface_settings eth0
 
     outside 'echo -n KO > /root/reply'
-    refuses "the update fails when DuckDNS answers KO" "refused the update" gw 'systemctl start pi-gateway-duckdns || { journalctl -u pi-gateway-duckdns -n 5; exit 1; }'
+    refuses "the update fails when DuckDNS answers KO" "refused the update" gw 'systemctl start wayhome-duckdns || { journalctl -u wayhome-duckdns -n 5; exit 1; }'
     refuses "status sees it" "DuckDNS: the last run failed" owner 'sudo ./scripts/service-status.sh'
     outside 'echo -n OK > /root/reply'
     ok "running the timers phase again repairs it" owner 'sudo ./scripts/timers-setup.sh && sudo ./scripts/service-status.sh | grep "DuckDNS: on"'
-    ok "the next update works" gw 'systemctl start pi-gateway-duckdns'
+    ok "the next update works" gw 'systemctl start wayhome-duckdns'
 
     owner "printf '%s\n' $token | sudo ./scripts/timers-setup.sh --duckdns other --duckdns-token-file /dev/stdin" >/dev/null 2>&1
     ok "new clients follow to another DuckDNS name" same "$(owner 'sudo ./scripts/vpn-client-manager.sh endpoint')" other.duckdns.org
@@ -690,7 +690,7 @@ scenario_day2() {
     owner "sudo ./scripts/vpn-client-manager.sh endpoint $ENDPOINT" >/dev/null
 
     before="$(hits "$ping")"
-    ok "a well gateway sends the ping" gw 'systemctl start pi-gateway-health'
+    ok "a well gateway sends the ping" gw 'systemctl start wayhome-health'
     ok "it arrives" more_hits "$ping" "$before" 1
     gw 'systemctl stop wg-quick@wg0'
     ok "no ping without WireGuard" sends_no_ping "WireGuard is not running"
@@ -711,35 +711,35 @@ scenario_day2() {
     ok "nor with one that has expired" sends_no_ping "no current list"
     refuses "status sees it as well" "security updates is out of date" owner 'sudo ./scripts/service-status.sh'
     gw 'sed -i "s/^ID=.*/ID=raspbian/" /etc/os-release'
-    ok "a ping on Raspbian, which has none" gw '/usr/local/sbin/pi-gateway-health'
+    ok "a ping on Raspbian, which has none" gw '/usr/local/sbin/wayhome-health'
     gw 'ln -sf ../usr/lib/os-release /etc/os-release; cp -p /root/lists/* /var/lib/apt/lists/'
     refuses "apt cannot fetch it" "Failed to fetch" gw 'apt-get -o Acquire::Retries=0 -o Acquire::http::Proxy=http://127.0.0.1:9 update 2>&1; exit 1'
     ok "apt keeps the old one" gw 'cmp /root/lists/*-security_InRelease /var/lib/apt/lists/*-security_InRelease'
-    ok "a ping again with a current list" gw '/usr/local/sbin/pi-gateway-health'
+    ok "a ping again with a current list" gw '/usr/local/sbin/wayhome-health'
     gw 'touch -d "4 days ago" /var/lib/apt/periodic/upgrade-stamp'
     ok "no ping when the last upgrade is four days old" sends_no_ping "automatic updates"
     refuses "status sees that upgrade" "Last automatic update: none in three days" owner 'sudo ./scripts/service-status.sh'
     gw 'rm -f /var/lib/apt/periodic/{unattended-upgrades,upgrade}-stamp; /usr/lib/apt/apt.systemd.daily install' >/dev/null 2>&1
     ok "the nightly upgrade renews the file" gw 'test -e /var/lib/apt/periodic/upgrade-stamp'
-    ok "a ping again once all is back" gw '/usr/local/sbin/pi-gateway-health'
-    gw 'cp /etc/pi-gateway/health.curl /root/; sed -i "s#/ping/abc#/moved#" /etc/pi-gateway/health.curl'
+    ok "a ping again once all is back" gw '/usr/local/sbin/wayhome-health'
+    gw 'cp /etc/wayhome/health.curl /root/; sed -i "s#/ping/abc#/moved#" /etc/wayhome/health.curl'
     ok "a redirect is refused" sends_no_ping "answers with a redirect"
-    gw 'cp /root/health.curl /etc/pi-gateway/; systemctl disable ufw pi-gateway-health.timer; systemctl reset-failed pi-gateway-health.service' >/dev/null 2>&1 # it can have run meanwhile
+    gw 'cp /root/health.curl /etc/wayhome/; systemctl disable ufw wayhome-health.timer; systemctl reset-failed wayhome-health.service' >/dev/null 2>&1 # it can have run meanwhile
     before="$(owner 'sudo ./scripts/service-status.sh' 2>&1)"
     ok "status sees a firewall that will not start again" grep "sudo systemctl enable ufw" <<<"$before"
     ok "and such a timer" grep "Health ping: on, but" <<<"$before"
-    gw 'systemctl enable ufw pi-gateway-health.timer' >/dev/null 2>&1
+    gw 'systemctl enable ufw wayhome-health.timer' >/dev/null 2>&1
 
     before="$(snapshot)"
     ok "the timers phase runs a second time" owner 'sudo ./scripts/timers-setup.sh'
     ok "it changes nothing" same "$before" "$(snapshot)"
-    gw 'mv /etc/pi-gateway/health.curl /root/'
+    gw 'mv /etc/wayhome/health.curl /root/'
     before="$(hits "$ping")"
-    ok "without a URL the ping does nothing" gw '/usr/local/sbin/pi-gateway-health'
+    ok "without a URL the ping does nothing" gw '/usr/local/sbin/wayhome-health'
     ok "no request was made" same "$before" "$(hits "$ping")"
-    ok "the timers phase takes the health timer away" owner 'sudo ./scripts/timers-setup.sh && ! systemctl cat pi-gateway-health.timer && systemctl is-active pi-gateway-duckdns.timer'
-    gw 'mv /root/health.curl /etc/pi-gateway/'
-    ok "and brings it back" owner 'sudo ./scripts/timers-setup.sh && systemctl is-active pi-gateway-health.timer'
+    ok "the timers phase takes the health timer away" owner 'sudo ./scripts/timers-setup.sh && ! systemctl cat wayhome-health.timer && systemctl is-active wayhome-duckdns.timer'
+    gw 'mv /root/health.curl /etc/wayhome/'
+    ok "and brings it back" owner 'sudo ./scripts/timers-setup.sh && systemctl is-active wayhome-health.timer'
 
     owner 'sudo ./scripts/vpn-client-manager.sh add phone' >/dev/null 2>&1
     owner 'sudo ./scripts/vpn-client-manager.sh add tablet' >/dev/null 2>&1
@@ -766,17 +766,17 @@ scenario_day2() {
     ok "the timer sends the ping by itself" more_hits "$ping" 0 60
     ok "redirects are still off on the interface" interface_settings eth0
 
-    gw 'mkdir -p /etc/pi-gateway/backups /etc/wireguard/clients/archived /etc/wireguard/keys && echo key | tee /etc/pi-gateway/backups/old /etc/wireguard/keys/old > /etc/wireguard/clients/archived/old' # as v1.4.0 left them
+    gw 'mkdir -p /etc/wireguard/clients/archived /etc/wireguard/keys && echo key | tee /etc/wireguard/keys/old > /etc/wireguard/clients/archived/old' # as v1.4.0 left them
     owner 'mkdir ~/dotfiles && mv ~/.ssh/authorized_keys ~/dotfiles/ && ln -s ../dotfiles/authorized_keys ~/.ssh/authorized_keys'
-    gw 'useradd -m bob; ln -s /root/.ssh /home/bob/.ssh; mkdir -p /root/.ssh; echo "ssh-ed25519 root" > /root/.ssh/authorized_keys; cp /etc/ssh/sshd_config.d/10-pi-gateway.conf /root/; sed -i "s/^AllowUsers .*/& bob/" /etc/ssh/sshd_config.d/10-pi-gateway.conf'
+    gw 'useradd -m bob; ln -s /root/.ssh /home/bob/.ssh; mkdir -p /root/.ssh; echo "ssh-ed25519 root" > /root/.ssh/authorized_keys; cp /etc/ssh/sshd_config.d/10-wayhome.conf /root/; sed -i "s/^AllowUsers .*/& bob/" /etc/ssh/sshd_config.d/10-wayhome.conf'
     ok "a backup is written" owner 'sudo ./scripts/backup.sh'
-    archive="$(owner 'ls ~/pi-gateway-backup-*.tgz')"
-    ok "it leaves out the copies an older version made" gw "tar -tzf $archive | grep -x etc/wireguard/wg0.conf && ! tar -tzf $archive | grep -E '(backups|archived|keys)/'"
+    archive="$(owner 'ls ~/wayhome-backup-*.tgz')"
+    ok "it leaves out the copies an older version made" gw "tar -tzf $archive | grep -x etc/wireguard/wg0.conf && ! tar -tzf $archive | grep -E '(archived|keys)/'"
     ok "a linked key file is in it as a file" gw "tar -xzOf $archive home/owner/.ssh/authorized_keys | cmp - /home/owner/dotfiles/authorized_keys"
     fails "it holds nothing that another account linked to and cannot read" gw "tar -tzf $archive | grep home/bob"
-    gw 'userdel -r bob; mv /root/10-pi-gateway.conf /etc/ssh/sshd_config.d/' >/dev/null 2>&1
+    gw 'userdel -r bob; mv /root/10-wayhome.conf /etc/ssh/sshd_config.d/' >/dev/null 2>&1
     owner "rm $archive; sudo ./scripts/backup.sh" >/dev/null 2>&1
-    archive="$(owner 'ls ~/pi-gateway-backup-*.tgz')"
+    archive="$(owner 'ls ~/wayhome-backup-*.tgz')"
     ok "only the login account can read it" same "$(gw "stat -c '%a %U' $archive")" "600 owner"
     ok "it can be copied from another machine" client "${KEY_SSH/#ssh/scp} -P 2222 'owner@$GW:$archive' /root/"
     identity_before="$(identity)"
@@ -793,16 +793,16 @@ scenario_day2() {
     ok "its interface has another name" gw 'ip route show default | grep "dev wlan0"'
     fails "it has other host keys" client "ssh-keyscan $GW 2>/dev/null | grep -F \"\$(awk '/ed25519/ { print \$3 }' /root/known)\""
     ok "the backup can be copied to it" client "${PASS_SSH/ssh /scp } -P 22 /root/$(basename "$archive") owner@$GW:"
-    ok "the backup unpacks" owner 'sudo tar -xzpf ~/pi-gateway-backup-*.tgz -C /'
+    ok "the backup unpacks" owner 'sudo tar -xzpf ~/wayhome-backup-*.tgz -C /'
     owner 'mv ~/.ssh/authorized_keys ~/keys'
     refuses "setup refuses the finalized settings for an account without a key" "owner has none" owner 'sudo ./setup.sh --non-interactive </dev/null 2>&1 | tee /tmp/refused; exit "${PIPESTATUS[0]}"'
     ok "it refuses before the first phase" gw 'test -s /tmp/refused && ! grep "\[1/" /tmp/refused'
     ok "password login still works after that" client "$PASS_SSH -p 22 owner@$GW true"
     refuses "it refuses with a key given as an option too, which it would add too late" "owner has none" owner 'sudo ./setup.sh --non-interactive --ssh-key "$(cat ~/keys)" </dev/null'
     owner 'mv ~/keys ~/.ssh/authorized_keys'
-    gw 'sed -i.saved "s/^AllowUsers .*/AllowUsers alice/" /etc/ssh/sshd_config.d/10-pi-gateway.conf'
+    gw 'sed -i.saved "s/^AllowUsers .*/AllowUsers alice/" /etc/ssh/sshd_config.d/10-wayhome.conf'
     refuses "setup refuses the settings of another account" "let in only: alice" owner 'sudo ./setup.sh --non-interactive </dev/null'
-    gw 'cd /etc/ssh/sshd_config.d && mv 10-pi-gateway.conf.saved 10-pi-gateway.conf'
+    gw 'cd /etc/ssh/sshd_config.d && mv 10-wayhome.conf.saved 10-wayhome.conf'
     setup "setup finishes on the restored files, without any option" "--non-interactive"
     ok "it raised no warning" same "$(grep WARNING "$LOG_DIR/$NET-setup.log")" "[WARNING] Not a Raspberry Pi"
     ok "server key, peers, host key and settings are those of the old machine" same "$identity_before" "$(identity)"
@@ -828,12 +828,12 @@ SECONDS=0
 trap 'exit 130' INT TERM
 mkdir -p "$LOG_DIR"
 for target in gateway peer; do
-    docker build -q --target "$target" -t "pgw-$target" - <"$ROOT/tests/docker/Dockerfile" >"$LOG_DIR/build-$target.log" 2>&1 ||
+    docker build -q --target "$target" -t "wayhome-$target" - <"$ROOT/tests/docker/Dockerfile" >"$LOG_DIR/build-$target.log" 2>&1 ||
         { cat "$LOG_DIR/build-$target.log"; exit 1; }
 done
 
 # Containers share the kernel Docker runs on and cannot load modules into it.
-docker run --rm --label "$RUN" pgw-peer test -d /sys/module/wireguard ||
+docker run --rm --label "$RUN" wayhome-peer test -d /sys/module/wireguard ||
     { echo "The kernel Docker runs on has not loaded WireGuard. There: sudo modprobe wireguard"; exit 1; }
 
 run_all() { for scenario in "$@"; do ("scenario_$scenario" && echo "# $scenario done") >"$LOG_DIR/$scenario.log" 2>&1; done; }

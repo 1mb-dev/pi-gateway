@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Pi Gateway - System Requirements Checker
+# Wayhome - System Requirements Checker
 # Read-only. Needs no root. Exits 1 if setup would not work here
 #
 

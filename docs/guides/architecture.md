@@ -5,13 +5,13 @@ parent: Guides
 layout: default
 ---
 
-# Technical Architecture Review: Pi Gateway Homelab Bootstrap System
+# Technical Architecture Review: Wayhome Homelab Bootstrap System
 
 ## Executive Summary
 
 > **Not yet run on a Raspberry Pi.** CI runs the whole setup on Debian trixie, in containers. v1.4.0 cannot complete an install: use the `main` branch.
 
-Pi Gateway is a modular homelab automation project. This page reviews its design, not whether it runs.
+Wayhome is a modular homelab automation project. This page reviews its design, not whether it runs.
 - Architecture: Excellent modular design with clear separation of concerns
 - Security: Comprehensive hardening with industry best practices
 - Automation: Sophisticated DevOps approach with extensive testing
@@ -428,7 +428,7 @@ scripts/
 
 ### **Overall Rating: EXCELLENT (9.2/10)**
 
-Pi Gateway represents a **mature, well-architected solution** that successfully balances simplicity with sophistication. The implementation demonstrates:
+Wayhome represents a **mature, well-architected solution** that successfully balances simplicity with sophistication. The implementation demonstrates:
 
 #### **Technical Excellence**
 - ✅ **Architecture**: Modular, maintainable, extensible design

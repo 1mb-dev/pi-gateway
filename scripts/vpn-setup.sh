@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Pi Gateway - WireGuard Server Setup
+# Wayhome - WireGuard Server Setup
 # Creates wg0 once and keeps it: the server key and the clients survive every rerun
 #
 
@@ -49,7 +49,7 @@ create_server() {
 
     run mkdir -p /etc/wireguard
     {
-        printf '%s\n' "# Written by Pi Gateway. Clients are added by scripts/vpn-client-manager.sh" "[Interface]" \
+        printf '%s\n' "# Written by Wayhome. Clients are added by scripts/vpn-client-manager.sh" "[Interface]" \
             "PrivateKey = $private_key" "Address = $VPN_ADDRESS" "ListenPort = $DEFAULT_VPN_PORT"
         print_nat_rules
     } | write_file "$WG_CONFIG" 600

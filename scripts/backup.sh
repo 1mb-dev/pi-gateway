@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Pi Gateway - Backup
+# Wayhome - Backup
 # Writes what a new card needs to become this gateway into one file in your home directory
 #
 
@@ -18,7 +18,7 @@ KEYS=() # relative to WORK_DIR
 collect() { # login account
     local path user home
 
-    for path in etc/wireguard etc/pi-gateway etc/ssh/sshd_config.d etc/ssh/ssh_host_*; do
+    for path in etc/wireguard etc/wayhome etc/ssh/sshd_config.d etc/ssh/ssh_host_*; do
         [[ ! -e "$path" ]] || FILES+=("$path")
     done
     for user in $({ echo "$1"; sed -n 's/^AllowUsers //p' "$SSH_DROPIN" 2>/dev/null || true; } | tr ' ' '\n' | sort -u); do
@@ -58,13 +58,13 @@ main() {
     check_root || exit 1
     user="$(get_login_user)" || exit 1
     home="$(getent passwd "$user" | cut -d: -f6)"
-    file="$home/pi-gateway-backup-$(date +%Y%m%d-%H%M%S).tgz"
+    file="$home/wayhome-backup-$(date +%Y%m%d-%H%M%S).tgz"
     init_logging
 
     print_section "Backup"
     cd /
     if ! is_dry_run; then
-        WORK_DIR="$(mktemp -d /run/pi-gateway-backup.XXXXXX)"
+        WORK_DIR="$(mktemp -d /run/wayhome-backup.XXXXXX)"
         trap 'rm -rf "$WORK_DIR"' EXIT
     fi
     collect "$user"
@@ -81,8 +81,7 @@ main() {
 
     # Written by the account itself: root would follow a link the account put there.
     # shellcheck disable=SC2016  # expanded by the inner shell
-    if ! tar -cz --anchored --exclude=etc/pi-gateway/backups --exclude=etc/wireguard/clients/archived \
-        --exclude=etc/wireguard/keys \
+    if ! tar -cz --anchored --exclude=etc/wireguard/clients/archived --exclude=etc/wireguard/keys \
         --recursion "${FILES[@]}" ${KEYS[@]+--no-recursion -C "$WORK_DIR" "${KEYS[@]}"} |
         runuser -u "$user" -- bash -c 'umask 077; set -C; cat >"$1" && sync "$1"' _ "$file"; then
         runuser -u "$user" -- rm -f "$file"

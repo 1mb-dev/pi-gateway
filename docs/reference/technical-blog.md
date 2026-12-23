@@ -7,19 +7,19 @@ layout: default
 
 # Building a Secure Remote Access Gateway for Raspberry Pi: Architecture and Design Lessons
 
-*This article describes the design of Pi Gateway. Setup does not complete; see the README notice.*
+*This article describes the design of Wayhome. Setup does not complete; see the README notice.*
 
 ## Introduction
 
-Remote access to home infrastructure presents a fundamental security challenge. Most solutions fall into two camps: overly complex enterprise VPN setups requiring significant expertise, or consumer-grade remote desktop tools that sacrifice security for convenience. Pi Gateway addresses this gap by providing a security-first remote access solution that can be deployed in under 10 minutes on commodity Raspberry Pi hardware.
+Remote access to home infrastructure presents a fundamental security challenge. Most solutions fall into two camps: overly complex enterprise VPN setups requiring significant expertise, or consumer-grade remote desktop tools that sacrifice security for convenience. Wayhome addresses this gap by providing a security-first remote access solution that can be deployed in under 10 minutes on commodity Raspberry Pi hardware.
 
-At its core, Pi Gateway transforms a Raspberry Pi into a hardened access gateway with three key capabilities: secure SSH access, WireGuard VPN connectivity, and defense-in-depth firewall protection. The design philosophy centers on security defaults, minimal attack surface, and operational simplicity.
+At its core, Wayhome transforms a Raspberry Pi into a hardened access gateway with three key capabilities: secure SSH access, WireGuard VPN connectivity, and defense-in-depth firewall protection. The design philosophy centers on security defaults, minimal attack surface, and operational simplicity.
 
 ## The Problem Space
 
 Setting up secure remote access typically requires coordinating multiple components: SSH hardening, VPN configuration, firewall rules, fail2ban setup, key management, and dynamic DNS. Each component has its own configuration syntax, security considerations, and failure modes. Most engineers spend hours researching best practices, then more time debugging configuration interactions.
 
-We designed Pi Gateway to solve this coordination problem while maintaining three core principles:
+We designed Wayhome to solve this coordination problem while maintaining three core principles:
 
 1. **Security by default**: Every component should ship with production-grade hardening
 2. **Idempotent operations**: Scripts can run multiple times safely without side effects
@@ -34,7 +34,7 @@ The traditional approach to remote access configuration involves manually config
 - Key management becomes ad-hoc and inconsistent
 - Updates to one component can break others
 
-Pi Gateway uses a modular architecture where each security component is independently configurable but designed to work together. The shell script foundation provides transparency - users can inspect exactly what changes will be made to their system. Combined with comprehensive testing (BATS unit tests), this creates a trustworthy automation layer.
+Wayhome uses a modular architecture where each security component is independently configurable but designed to work together. The shell script foundation provides transparency - users can inspect exactly what changes will be made to their system. Combined with comprehensive testing (BATS unit tests), this creates a trustworthy automation layer.
 
 ## Architecture Overview
 
@@ -73,7 +73,7 @@ sequenceDiagram
     participant C as Client
     participant F as Firewall (UFW)
     participant S as SSH/VPN
-    participant P as Pi Gateway
+    participant P as Wayhome
     participant N as Internal Network
 
     C->>F: Connection Request
@@ -177,7 +177,7 @@ MaxAuthTries 3
 LoginGraceTime 30
 ```
 
-The setup script handles the full lifecycle: backing up existing configs (timestamped in `/etc/pi-gateway/backups/`), generating Ed25519 keys, configuring the daemon, testing the configuration with `sshd -t`, and restarting the service with verification.
+The setup script handles the full lifecycle: backing up existing configs (timestamped in `/etc/wayhome/backups/`), generating Ed25519 keys, configuring the daemon, testing the configuration with `sshd -t`, and restarting the service with verification.
 
 ### WireGuard VPN Architecture
 
@@ -241,27 +241,27 @@ The primary use case: secure access to a home lab environment. A typical deploym
 4. Add VPN clients: `sudo ./scripts/vpn-client-manager.sh add phone`
 5. Connect from anywhere with WireGuard client
 
-The gateway provides access to internal services without exposing them directly to the internet. All external connections terminate at the hardened Pi gateway.
+The gateway provides access to internal services without exposing them directly to the internet. All external connections terminate at the gateway.
 
 ### Jump Box for IoT Networks
 
-Some users deploy Pi Gateway as a jump box for IoT device management. IoT devices sit on an isolated VLAN, accessible only through the VPN. This prevents direct internet exposure while maintaining remote management capability.
+Some users deploy Wayhome as a jump box for IoT device management. IoT devices sit on an isolated VLAN, accessible only through the VPN. This prevents direct internet exposure while maintaining remote management capability.
 
 ### Development Environment Access
 
-Developers use Pi Gateway to access home development servers. The SSH + VPN combination provides secure shell access and full network connectivity for services like databases, message queues, and development web servers.
+Developers use Wayhome to access home development servers. The SSH + VPN combination provides secure shell access and full network connectivity for services like databases, message queues, and development web servers.
 
 ## Operational Considerations
 
 ### State Management
 
-Pi Gateway maintains minimal state. Most configuration is stored in standard system locations (`/etc/ssh/`, `/etc/wireguard/`), making it compatible with existing backup and configuration management tools.
+Wayhome maintains minimal state. Most configuration is stored in standard system locations (`/etc/ssh/`, `/etc/wireguard/`), making it compatible with existing backup and configuration management tools.
 
-Backups are automatically created before changes, timestamped in `/etc/pi-gateway/backups/`. This enables rollback by simply copying previous configurations and restarting services.
+Backups are automatically created before changes, timestamped in `/etc/wayhome/backups/`. This enables rollback by simply copying previous configurations and restarting services.
 
 ### Logging and Observability
 
-All operations log to both stdout and persistent log files in `/var/log/pi-gateway/`. The log format is structured for easy parsing:
+All operations log to both stdout and persistent log files in `/var/log/wayhome/`. The log format is structured for easy parsing:
 
 ```bash
 2025-09-16 14:23:15 - INFO: Starting SSH hardening
@@ -275,7 +275,7 @@ Service status is monitored through systemd, with health checks verifying both p
 
 The modular design supports surgical updates. Need to rotate VPN keys? Re-run just the VPN setup script. Want to update SSH ciphers? Run only the SSH hardening module.
 
-System package updates are handled by the underlying OS. Pi Gateway scripts detect and work with existing installations, upgrading configurations as needed.
+System package updates are handled by the underlying OS. Wayhome scripts detect and work with existing installations, upgrading configurations as needed.
 
 ## Security Model
 
@@ -324,9 +324,9 @@ Early versions assumed users would provide valid input. Adding validation at con
 
 Standard unit testing frameworks don't work well for shell scripts. BATS provided the right abstraction level - tests are still shell scripts, but with structure and assertion helpers. Docker testing caught issues unit tests couldn't.
 
-## When to Use Pi Gateway
+## When to Use Wayhome
 
-Pi Gateway is appropriate when you need:
+Wayhome is appropriate when you need:
 
 - Secure remote access to a home network
 - VPN server on lightweight hardware
@@ -354,7 +354,7 @@ The modular architecture enables several extensions without core changes:
 
 ## Conclusion
 
-Building secure remote access infrastructure doesn't require enterprise-grade solutions or extensive security expertise. Pi Gateway demonstrates that well-designed automation with security defaults can make production-grade configurations accessible to anyone with a Raspberry Pi.
+Building secure remote access infrastructure doesn't require enterprise-grade solutions or extensive security expertise. Wayhome demonstrates that well-designed automation with security defaults can make production-grade configurations accessible to anyone with a Raspberry Pi.
 
 The key insights:
 
@@ -368,4 +368,4 @@ The entire system runs on $50 of hardware and installs in 10 minutes, yet provid
 
 For teams building similar infrastructure automation, the patterns here apply broadly: modular design, comprehensive testing, dry-run modes, and security-first defaults. The specific tools matter less than the architectural principles.
 
-Pi Gateway is available at https://github.com/1mb-dev/pi-gateway under the MIT license. The codebase demonstrates that secure systems don't require complexity - they require careful design and thorough execution.
+Wayhome is available at https://github.com/1mb-dev/wayhome under the MIT license. The codebase demonstrates that secure systems don't require complexity - they require careful design and thorough execution.

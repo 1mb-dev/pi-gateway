@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Pi Gateway - SSH Setup
+# Wayhome - SSH Setup
 #
 # Setup adds port 2222 beside port 22 and leaves password login as it is, so that nothing it does
 # can shut the owner out. --finalize ends password login and port 22, once a key login works.
@@ -159,7 +159,7 @@ check_no_local_keys() {
 print_dropin() { # open|final
     local users
     users="$(allowed_users | xargs)"
-    echo "# Written by Pi Gateway. sshd uses the first value it finds, and reads this directory first."
+    echo "# Written by Wayhome. sshd uses the first value it finds, and reads this directory first."
     if [[ "$1" == "open" ]]; then
         echo "# Not finalized: run scripts/ssh-setup.sh --finalize to end password login and port 22."
         echo "Port 22"
@@ -383,7 +383,7 @@ main() {
     LOGIN_HOME="$(getent passwd "$LOGIN_USER" | cut -d: -f6)"
     init_logging
     if ! is_dry_run; then
-        WORK_DIR="$(mktemp -d /run/pi-gateway-ssh.XXXXXX)"
+        WORK_DIR="$(mktemp -d /run/wayhome-ssh.XXXXXX)"
         trap 'rm -rf "$WORK_DIR"' EXIT
     fi
 

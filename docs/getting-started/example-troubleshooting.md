@@ -8,7 +8,7 @@ layout: default
 
 # Example 5: Troubleshooting Guide
 
-Common issues and solutions for Pi Gateway setup and operation.
+Common issues and solutions for Wayhome setup and operation.
 
 ## Installation Issues
 
@@ -32,7 +32,7 @@ bash setup.sh
 ./scripts/check-requirements.sh
 
 # Common failures:
-# - Raspberry Pi OS not detected: Are you on a Pi?
+# - Setup is tested on Debian 13 (trixie) only: install that, or Raspberry Pi OS based on it
 # - Git not installed: sudo apt-get install git
 # - Bash version < 4: Update Raspberry Pi OS
 
@@ -362,8 +362,8 @@ sudo systemctl disable [conflicting-service]
 
 ```bash
 # On the Pi: update now, then read the reason if it fails
-sudo systemctl start pi-gateway-duckdns
-journalctl -u pi-gateway-duckdns -n 20
+sudo systemctl start wayhome-duckdns
+journalctl -u wayhome-duckdns -n 20
 ```
 
 The messages are explained in [Set Up Dynamic DNS]({{ site.baseurl }}/getting-started/example-setup-dynamic-dns/). For another provider, look in the router or in the provider's own client.
@@ -543,14 +543,14 @@ A: Yes, if you remember the command: `sudo ufw enable`
 A: Worst case, you reflash the SD card with fresh Raspberry Pi OS and re-run setup.sh
 
 **Q: Should I regularly reboot my Pi?**
-A: No, Pi Gateway is designed to run continuously. Only reboot if needed.
+A: No, Wayhome is designed to run continuously. Only reboot if needed.
 
 **Q: Can I run this on a Pi Zero?**
 A: Technically yes, but performance will be limited (CPU, RAM). Not recommended for production.
 
 ## When to Ask for Help
 
-Open an issue at: https://github.com/1mb-dev/pi-gateway/issues
+Open an issue at: https://github.com/1mb-dev/wayhome/issues
 
 Include:
 1. Your Raspberry Pi model

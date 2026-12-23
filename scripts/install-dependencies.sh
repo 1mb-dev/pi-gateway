@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Pi Gateway - Dependency Installer
+# Wayhome - Dependency Installer
 # Updates the system and installs the packages the other phases use
 #
 
@@ -35,7 +35,7 @@ main() {
     init_logging
 
     print_section "Packages"
-    info "Updating the system. This can take several minutes; details go to $PI_GATEWAY_LOG_FILE"
+    info "Updating the system. This can take several minutes; details go to $WAYHOME_LOG_FILE"
     apt_get update || die "Cannot update the package lists"
     apt_get upgrade || die "Cannot upgrade the installed packages"
     apt_get install --no-install-recommends "${PACKAGES[@]}" || die "Cannot install the packages"

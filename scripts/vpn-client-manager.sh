@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Pi Gateway VPN Client Manager
+# Wayhome VPN Client Manager
 # Adds, removes and lists WireGuard clients
 #
 
@@ -240,7 +240,7 @@ show_client() {
 
 show_help() {
     cat <<HELP
-Pi Gateway VPN Client Manager
+Wayhome VPN Client Manager
 
 Usage: sudo $(basename "$0") <command>
 

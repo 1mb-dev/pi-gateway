@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Pi Gateway - Firewall Setup
+# Wayhome - Firewall Setup
 # ufw: nothing comes in except SSH and WireGuard
 #
 
@@ -40,7 +40,7 @@ remove_old_route_rules() { # default interface
         read -ra words <<<"${rule% comment *}"
         [[ "${words[*]}" == "allow in on wg0 out on $1" ]] || run_logged ufw --force route delete "${words[@]}" ||
             die "Cannot delete the old rule: ${words[*]}"
-    done < <(ufw show added | grep "comment 'Pi Gateway VPN clients'")
+    done < <(ufw show added | grep "comment 'Wayhome VPN clients'")
 }
 
 main() {
@@ -70,9 +70,9 @@ main() {
 
     remove_old_rules
     if [[ -f "$WG_CONFIG" ]] || is_dry_run; then
-        run_logged ufw allow "$DEFAULT_VPN_PORT/udp" comment "Pi Gateway WireGuard" || die "Cannot set the WireGuard rule"
+        run_logged ufw allow "$DEFAULT_VPN_PORT/udp" comment "Wayhome WireGuard" || die "Cannot set the WireGuard rule"
         # Out only: what comes back belongs to a connection a VPN client opened.
-        run_logged ufw route allow in on wg0 out on "$interface" comment "Pi Gateway VPN clients" || die "Cannot set the forwarding rule"
+        run_logged ufw route allow in on wg0 out on "$interface" comment "Wayhome VPN clients" || die "Cannot set the forwarding rule"
         remove_old_route_rules "$interface"
     fi
 
@@ -86,11 +86,11 @@ main() {
     # Only now: without ufw, forwarding would let every neighbour through to the VPN clients. The
     # file sorts after the hardening file, so its value is the one left after a boot.
     if [[ -f "$WG_CONFIG" ]] || is_dry_run; then
-        write_file /etc/sysctl.d/99-pi-gateway-vpn.conf 644 <<'CONF'
-# Written by Pi Gateway: VPN clients reach other networks through this machine
+        write_file /etc/sysctl.d/99-wayhome-vpn.conf 644 <<'CONF'
+# Written by Wayhome: VPN clients reach other networks through this machine
 net.ipv4.ip_forward = 1
 CONF
-        run_logged sysctl -p /etc/sysctl.d/99-pi-gateway-vpn.conf || die "Cannot turn on forwarding"
+        run_logged sysctl -p /etc/sysctl.d/99-wayhome-vpn.conf || die "Cannot turn on forwarding"
     fi
 
     if [[ "$state" == "final" ]]; then

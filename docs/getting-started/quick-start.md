@@ -11,7 +11,7 @@ layout: default
 
 ## Before You Start
 
-- Raspberry Pi 4 or newer with Raspberry Pi OS based on Debian 13 (trixie)
+- A machine with Debian 13 (trixie), or a Raspberry Pi 4 or newer with Raspberry Pi OS based on it
 - An account on it that can use `sudo`
 - An SSH key on your own computer. `ssh-keygen -t ed25519` makes one
 - A name or address your router is reached at, for the VPN. A [dynamic DNS name]({{ site.baseurl }}/getting-started/example-setup-dynamic-dns/) works
@@ -25,8 +25,8 @@ Copy your public key to the Pi, then run setup there:
 scp ~/.ssh/id_ed25519.pub you@192.168.1.100:
 
 # On the Pi
-git clone https://github.com/1mb-dev/pi-gateway.git
-cd pi-gateway
+git clone https://github.com/1mb-dev/wayhome.git
+cd wayhome
 sudo ./setup.sh --ssh-key-file ~/id_ed25519.pub --endpoint home.example.org
 ```
 
@@ -64,4 +64,4 @@ See [Add VPN Clients]({{ site.baseurl }}/getting-started/example-add-vpn-clients
 
 ## If Something Fails
 
-Setup stops at the first phase that fails and says why. Fix it and run setup again: finished parts, keys and VPN clients are kept. Details are in `/var/log/pi-gateway/setup.log`. See also [Troubleshooting]({{ site.baseurl }}/operations/troubleshooting/).
+Setup stops at the first phase that fails and says why. Fix it and run setup again: finished parts, keys and VPN clients are kept. Details are in `/var/log/wayhome/setup.log`. See also [Troubleshooting]({{ site.baseurl }}/operations/troubleshooting/).

@@ -1,15 +1,17 @@
 ---
 layout: home
-title: Pi Gateway Documentation
+title: Wayhome by 1mb
 nav_order: 1
 has_children: false
 ---
 
-# Pi Gateway Documentation
+# Wayhome Documentation
 
 > **Not yet run on a Raspberry Pi.** CI runs the whole setup on Debian trixie, in containers. v1.4.0 cannot complete an install: use the `main` branch.
 
-Setup scripts for a Raspberry Pi remote access gateway: SSH, VPN, firewall.
+**Your network, your gateway, your control.**
+
+Wayhome by 1mb is a gateway for reaching a self-hosted network from outside, on a machine you own. Remote connections come in over WireGuard or SSH, each with a key, and the firewall refuses the rest. They end at your machine, not at a company's.
 
 ## Quick Links
 
@@ -19,9 +21,9 @@ Setup scripts for a Raspberry Pi remote access gateway: SSH, VPN, firewall.
 - **[Operations]({{ site.baseurl }}/operations/)**: Daily management and troubleshooting
 - **[Development]({{ site.baseurl }}/development/)**: Contributing and extending
 
-## What is Pi Gateway?
+## What is Wayhome?
 
-Pi Gateway sets up a Raspberry Pi as a remote access gateway with:
+Wayhome is a set of scripts for Debian 13. A Raspberry Pi is the recommended device, not a requirement. The scripts set up:
 
 - **SSH hardening**: Keys only once finalized, fail2ban protection
 - **WireGuard VPN**: Encrypted remote access to home network
@@ -30,15 +32,15 @@ Pi Gateway sets up a Raspberry Pi as a remote access gateway with:
 
 ## Requirements
 
-- Raspberry Pi 4/5 or compatible
-- Raspberry Pi OS based on Debian 13 (trixie)
-- 32GB+ MicroSD card
+- A Raspberry Pi 4 or 5, recommended, or another machine
+- Debian 13 (trixie), or Raspberry Pi OS based on it
+- 32GB+ of storage
 - Administrator access to router
 - SSH client for initial access
 
 ## Where to Start
 
-**New to Pi Gateway?**
+**New to Wayhome?**
 → Start with [Quick Start Guide]({{ site.baseurl }}/getting-started/)
 
 **Ready to dive deep?**
@@ -87,4 +89,4 @@ Pi Gateway sets up a Raspberry Pi as a remote access gateway with:
 
 **Version:** v1.4.0
 **License:** MIT
-**GitHub:** [1mb-dev/pi-gateway](https://github.com/1mb-dev/pi-gateway)
+**GitHub:** [1mb-dev/wayhome](https://github.com/1mb-dev/wayhome)

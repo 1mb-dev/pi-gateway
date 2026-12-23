@@ -130,8 +130,8 @@ sudo journalctl -t sudo -t sshd-session -f
 # Update packages
 sudo apt update && sudo apt upgrade -y
 
-# Update Pi Gateway
-cd /path/to/pi-gateway
+# Update Wayhome
+cd /path/to/wayhome
 git pull
 sudo ./setup.sh
 
@@ -145,8 +145,8 @@ sudo apt list --upgradable
 1. Disconnect from network immediately
 2. Change all SSH keys and VPN credentials
 3. Review auth logs: `sudo journalctl -u ssh -g 'accepted|failed'`
-4. Rebuild system from clean Pi Gateway installation
-5. Report incident (see the [security policy](https://github.com/1mb-dev/pi-gateway/security/policy))
+4. Rebuild system from clean Wayhome installation
+5. Report incident (see the [security policy](https://github.com/1mb-dev/wayhome/security/policy))
 
 ## Additional Hardening (Optional)
 

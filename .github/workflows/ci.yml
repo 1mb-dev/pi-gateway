@@ -1,4 +1,4 @@
-name: Pi Gateway CI
+name: Wayhome CI
 
 # Lint, formatting, unit tests, and the real setup in Debian trixie containers. No Raspberry Pi is
 # involved, so green says nothing about Pi hardware or Raspberry Pi OS.
