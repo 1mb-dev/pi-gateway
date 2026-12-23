@@ -22,7 +22,7 @@ readonly PI_GATEWAY_SETUP_CONF="$PI_GATEWAY_CONFIG_DIR/setup.conf"
 readonly PI_GATEWAY_BACKUP_DIR="/var/backups/pi-gateway"
 readonly SSH_DROPIN="/etc/ssh/sshd_config.d/10-pi-gateway.conf"
 readonly WG_CONFIG="/etc/wireguard/wg0.conf"
-# Both hold a secret in a URL, as curl configuration: curl reads it with -K, so it is in no
+# Both hold a secret in a URL, as curl configuration: with -K the timers' curl has it in no
 # process list.
 readonly DUCKDNS_CONF="$PI_GATEWAY_CONFIG_DIR/duckdns.curl"
 readonly HEALTH_CONF="$PI_GATEWAY_CONFIG_DIR/health.curl"

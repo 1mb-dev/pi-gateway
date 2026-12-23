@@ -42,7 +42,7 @@ The name must resolve to the public address the router shows. If the router show
 
 ### Change or End It
 
-For another name or token, run the command again. Clients added earlier keep the endpoint they were made with. To end it:
+For another name or token, run the command again. New VPN clients then get the new name, unless you stored another endpoint. Clients added earlier keep the endpoint they were made with. To end it:
 
 ```bash
 sudo rm /etc/pi-gateway/duckdns.curl

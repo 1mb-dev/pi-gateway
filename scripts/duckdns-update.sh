@@ -12,7 +12,8 @@ readonly CONF="/etc/pi-gateway/duckdns.curl"
 [[ -s "$CONF" ]] || exit 0
 
 # -4: DuckDNS finds out an IPv4 address only, and that is the one a router forwards from.
-reply="$(curl -q -4 -fsS -m 30 -K "$CONF")" || exit 1
+# head: a reply without an end would fill the memory.
+reply="$(curl -q -4 -fsS -m 30 -K "$CONF" | head -c 16)" || exit 1
 # A wrong name or token is answered with 200 and KO.
 if [[ "$reply" != "OK" ]]; then
     echo "DuckDNS refused the update. Check the name and the token" >&2

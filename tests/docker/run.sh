@@ -634,7 +634,15 @@ scenario_day2() {
     refuses "the update fails when DuckDNS answers KO" "refused the update" gw 'systemctl start pi-gateway-duckdns || { journalctl -u pi-gateway-duckdns -n 5; exit 1; }'
     refuses "status sees it" "DuckDNS: the last run failed" owner 'sudo ./scripts/service-status.sh'
     outside 'echo -n OK > /root/reply'
+    ok "running the timers phase again repairs it" owner 'sudo ./scripts/timers-setup.sh && sudo ./scripts/service-status.sh | grep "DuckDNS: on"'
     ok "the next update works" gw 'systemctl start pi-gateway-duckdns'
+
+    owner "printf '%s\n' $token | sudo ./scripts/timers-setup.sh --duckdns other --duckdns-token-file /dev/stdin" >/dev/null 2>&1
+    ok "new clients follow to another DuckDNS name" same "$(owner 'sudo ./scripts/vpn-client-manager.sh endpoint')" other.duckdns.org
+    owner 'sudo ./scripts/vpn-client-manager.sh endpoint own.example.test' >/dev/null
+    owner "printf '%s\n' $token | sudo ./scripts/timers-setup.sh --duckdns home --duckdns-token-file /dev/stdin" >/dev/null 2>&1
+    ok "an endpoint of one's own stays" same "$(owner 'sudo ./scripts/vpn-client-manager.sh endpoint')" own.example.test
+    owner "sudo ./scripts/vpn-client-manager.sh endpoint $ENDPOINT" >/dev/null
 
     before="$(hits "$ping")"
     ok "a well gateway sends the ping" gw 'systemctl start pi-gateway-health'

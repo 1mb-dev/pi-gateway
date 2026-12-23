@@ -103,11 +103,17 @@ remove_timer() { # name
 }
 
 setup_duckdns() {
+    local previous endpoint
     if [[ -n "$DUCKDNS_NAME" ]]; then
+        previous="$(sed -n 's/.*domains=\([^&]*\)&.*/\1/p' "$DUCKDNS_CONF" 2>/dev/null || true)"
+        endpoint="$(get_endpoint || true)"
         write_file "$DUCKDNS_CONF" 600 <<<"url = \"https://www.duckdns.org/update?domains=$DUCKDNS_NAME&token=$DUCKDNS_TOKEN&ip=\""
-        if [[ -z "$(get_endpoint || true)" ]]; then
+        # The previous name is not updated any more.
+        if [[ -z "$endpoint" || "$endpoint" == "$previous.duckdns.org" ]]; then
             set_endpoint "$DUCKDNS_NAME.duckdns.org" || exit 1
-            success "VPN clients will connect to $DUCKDNS_NAME.duckdns.org"
+            success "New VPN clients will connect to $DUCKDNS_NAME.duckdns.org"
+        elif [[ "$endpoint" != "$DUCKDNS_NAME.duckdns.org" ]]; then
+            info "New VPN clients still connect to $endpoint. To change that: sudo ./scripts/vpn-client-manager.sh endpoint $DUCKDNS_NAME.duckdns.org"
         fi
     elif [[ ! -s "$DUCKDNS_CONF" ]]; then
         remove_timer duckdns
@@ -116,6 +122,7 @@ setup_duckdns() {
     fi
     install_timer duckdns duckdns-update.sh 5 "Pi Gateway DuckDNS update"
     if run /usr/local/sbin/pi-gateway-duckdns; then
+        run systemctl reset-failed pi-gateway-duckdns.service 2>/dev/null || true
         success "DuckDNS is updated every 5 minutes"
     else
         warning "DuckDNS did not take the update. It is tried again every 5 minutes. A wrong name or token stays wrong: run this again with --duckdns"
@@ -132,6 +139,7 @@ setup_health() {
     fi
     install_timer health health-ping.sh 15 "Pi Gateway health ping"
     if run /usr/local/sbin/pi-gateway-health; then
+        run systemctl reset-failed pi-gateway-health.service 2>/dev/null || true
         success "The health URL is requested every 15 minutes while the gateway is well"
     else
         warning "The health ping was not sent, for the reason above. It is tried again every 15 minutes"
