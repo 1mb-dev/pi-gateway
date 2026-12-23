@@ -865,11 +865,12 @@ sudo ufw status | grep 51820
 # 1. Check it's not in deny-all mode
 sudo ufw status
 
-# 2. Bring back the rules for SSH and WireGuard
-sudo ./scripts/firewall-setup.sh
-
-# 3. Check rules are correct
+# 2. Delete a DENY or REJECT rule of your own that covers port 22 or 2222
 sudo ufw status numbered
+sudo ufw delete <number>
+
+# 3. Bring back the rules for SSH and WireGuard
+sudo ./scripts/firewall-setup.sh
 ```
 
 ### Safe Production Debugging
@@ -1076,8 +1077,8 @@ Recovery:
 # Physical access required
 # 1. Connect keyboard + monitor to Pi
 # 2. Become root: sudo su
-# 3. Check UFW: ufw status
-# 4. Bring back the rules for SSH and WireGuard: ./scripts/firewall-setup.sh
+# 3. Delete a DENY or REJECT rule of your own that covers 22 or 2222: ufw status numbered, then ufw delete <number>
+# 4. In the pi-gateway directory, bring back the rules for SSH and WireGuard: ./scripts/firewall-setup.sh
 ```
 
 **Issue 3: VPN Not Working**
