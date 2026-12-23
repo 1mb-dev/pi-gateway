@@ -42,7 +42,7 @@ copy_keys() { # account, path
     mkdir -p "$directory"
     if ! runuser -u "$1" -- timeout 10 head -c $((limit + 1)) -- "$2" >"$copy" || [[ "$(stat -c %s "$copy")" -gt $limit ]]; then
         rm -f "$copy"
-        warning "Cannot read /$2, so its keys are not in the backup"
+        warning "Cannot read /$2, or it is larger than 1 MB, so its keys are not in the backup"
         return 0
     fi
     chmod 600 "$copy"

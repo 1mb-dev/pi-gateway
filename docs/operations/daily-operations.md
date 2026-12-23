@@ -32,7 +32,7 @@ make status
 make logs
 ```
 
-The script exits 0 when all is well, 1 when something failed and 2 when something needs a look, such as SSH that is not finalized.
+`make status` itself always succeeds. The script exits 0 when all is well, 1 when something failed and 2 when something needs a look, such as SSH that is not finalized.
 
 ### Health Ping
 
