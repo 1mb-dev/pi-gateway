@@ -176,7 +176,7 @@ only_from_lan() {
 }
 
 check_common() {
-    ok "firewall is active and denies incoming" gw 'ufw status verbose | tee /dev/stderr | grep "^Status: active" >/dev/null && ufw status verbose | grep "^Default: deny (incoming)" >/dev/null'
+    ok "firewall is active, denies incoming and allows outgoing" gw 'ufw status verbose | tee /dev/stderr | grep "^Status: active" >/dev/null && ufw status verbose | grep "^Default: deny (incoming), allow (outgoing)" >/dev/null'
     ok "root login is off" sshd_has 'permitrootlogin no'
     ok "keyboard-interactive login is off" sshd_has 'kbdinteractiveauthentication no'
     ok "WireGuard listens on 51820" gw '[[ "$(wg show wg0 listen-port)" == 51820 ]]'
@@ -517,6 +517,9 @@ scenario_nokey() {
     ok "it closes ssh to the internet" only_from_lan 2222
     gw 'ufw route allow in on eth0 out on wg0' >/dev/null 2>&1
     ok "a rule added by hand stays" owner 'sudo ./scripts/firewall-setup.sh && sudo ufw show added | grep "out on wg0"'
+    gw 'ufw default deny outgoing' >/dev/null 2>&1
+    ok "outgoing traffic blocked by hand stays blocked" owner 'sudo ./scripts/firewall-setup.sh && sudo ufw status verbose | grep "deny (outgoing)"'
+    gw 'ufw default allow outgoing' >/dev/null 2>&1
     local rule
     for rule in 'allow 22/tcp' 'allow OpenSSH' 'limit 20:30/tcp' 'allow in on eth0' 'allow proto tcp from any to any port 80,2222' 'allow from 0.0.0.0/1 to any port 22 proto tcp' 'allow 2222/tcp comment "Mine"'; do
         gw "ufw $rule" >/dev/null 2>&1
