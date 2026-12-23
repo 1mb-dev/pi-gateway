@@ -507,6 +507,9 @@ scenario_clients() {
         systemctl start wg-quick@wg0' >/dev/null 2>&1
 
     refuses "add refuses until an endpoint is stored" "endpoint" owner "$manage add first"
+    owner "$manage dns google" >/dev/null 2>&1
+    ok "with only a DNS server stored, the endpoint is reported missing" owner "$manage endpoint 2>&1 | grep 'No endpoint is stored'"
+    gw 'rm /etc/pi-gateway/setup.conf'
     ok "an endpoint can be stored" owner "$manage endpoint $ENDPOINT"
     refuses "an endpoint that is not a name or an address is refused" "endpoint" owner "$manage endpoint 'x; id'"
     for name in first second; do

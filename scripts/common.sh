@@ -166,7 +166,7 @@ get_default_interface() {
 
 # The name or address VPN clients connect to. Nothing here guesses it.
 get_endpoint() {
-    [[ -f "$PI_GATEWAY_SETUP_CONF" ]] && sed -n 's/^ENDPOINT=//p' "$PI_GATEWAY_SETUP_CONF"
+    [[ -f "$PI_GATEWAY_SETUP_CONF" ]] && sed -n 's/^ENDPOINT=//p' "$PI_GATEWAY_SETUP_CONF" | grep .
 }
 
 readonly IPV6_PATTERN='^[0-9A-Fa-f:]*:[0-9A-Fa-f:.]*$'
