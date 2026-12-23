@@ -38,3 +38,5 @@ tests/docker/run.sh:    owner 'ssh-keygen -q -t ed25519 -N "" -C pi@pi-gateway -
 tests/docker/run.sh:    refuses_old_install /etc/pi-gateway/backups # all v1.4.0 left there
 tests/docker/run.sh:    refuses_old_install /etc/ssh/sshd_config.d/10-pi-gateway.conf
 tests/docker/run.sh:    refuses_old_install /etc/sysctl.d/99-pi-gateway-hardening.conf # v1.4.0 wrote this one too
+scripts/common.sh:    if [[ -z "$found" ]] && grep -qs '^# Pi Gateway WireGuard' "$WG_CONFIG"; then
+tests/docker/run.sh:    gw 'mkdir /etc/wireguard; echo "# Pi Gateway WireGuard Server Configuration" > /etc/wireguard/wg0.conf'

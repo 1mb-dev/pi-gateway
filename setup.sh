@@ -129,8 +129,8 @@ ask_everything() {
     local answer
 
     SELECTED=(requirements dependencies hardening ssh)
-    if ask "Install the WireGuard VPN and the firewall it needs?"; then
-        SELECTED+=(vpn firewall)
+    if ask "Install the WireGuard VPN?"; then
+        SELECTED+=(vpn)
         if [[ -z "$ENDPOINT$DUCKDNS_NAME" ]] && ! get_endpoint >/dev/null; then
             read -r -p "Name or address VPN clients connect to (empty to set it later): " ENDPOINT || no_answer
             [[ -z "$ENDPOINT" ]] || check_endpoint "$ENDPOINT" || exit 1
@@ -140,15 +140,15 @@ ask_everything() {
             read -r -p "DNS server for VPN clients: cloudflare, google or an IPv4 address [cloudflare]: " answer || no_answer
             DNS="$(read_dns "${answer:-cloudflare}")" || exit 1
         fi
-    elif ask "Install the firewall?"; then
-        SELECTED+=(firewall)
     fi
+    SELECTED+=(firewall)
     if [[ -z "$SSH_KEYS" ]]; then
         read -r -p "SSH public key of the computer you log in from (empty to skip): " answer || no_answer
         if [[ -n "$answer" ]]; then
             SSH_KEYS="$(read_public_keys <<<"$answer")" || exit 1
         fi
     fi
+    echo "The firewall will close incoming ports, except those for SSH and, if installed, the VPN. Rules you added stay."
     if ! ask "Install now?"; then
         info "Nothing was changed"
         exit 0
@@ -177,6 +177,8 @@ run_phases() {
         elif [[ "$phase" == "vpn" ]]; then
             [[ -z "$ENDPOINT" ]] || arguments+=(--endpoint "$ENDPOINT")
             [[ -z "$DNS" ]] || arguments+=(--dns "$DNS")
+        elif [[ "$phase" == "firewall" ]] && is_selected vpn; then
+            arguments=(--vpn)
         elif [[ "$phase" == "timers" ]]; then
             [[ -z "$HEALTH_URL" ]] || arguments+=(--health-url "$HEALTH_URL")
             # The token goes in on stdin: arguments are in the process list.
@@ -212,7 +214,7 @@ show_next_steps() {
         echo "$number. In the router, forward UDP port $DEFAULT_VPN_PORT to $address"
         number=$((number + 1))
         if ! get_endpoint >/dev/null; then
-            echo "$number. Set the name or address VPN clients connect to: sudo ./scripts/vpn-client-manager.sh endpoint <host>"
+            echo "$number. Set what VPN clients connect to. A fixed address or name: sudo ./scripts/vpn-client-manager.sh endpoint <host>. A changing address: sudo ./scripts/timers-setup.sh --duckdns <name>"
             number=$((number + 1))
         fi
         echo "$number. Add a VPN client: sudo ./scripts/vpn-client-manager.sh add <name>"
@@ -223,9 +225,6 @@ show_next_steps() {
     if ! is_ssh_final "$user"; then
         echo
         warning "SSH is not finalized: password login stays on for the local network until you run ssh-setup.sh --finalize"
-        if ! is_selected firewall && ! LC_ALL=C ufw status 2>/dev/null | grep '^Status: active' >/dev/null; then
-            warning "The firewall was not installed, so SSH is open to every address that reaches this machine"
-        fi
     fi
 }
 

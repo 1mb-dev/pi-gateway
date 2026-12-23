@@ -4,7 +4,7 @@
 
 Wayhome by 1mb sets up a personal gateway: a Raspberry Pi on your home router that your phone and laptop connect back to. While you are away they use your home internet connection, and reach your home network and the gateway itself.
 
-WireGuard carries their traffic straight home, and SSH gives a shell on the gateway. Setup adds a firewall unless you say no. With it, both need a key from outside, and setup opens nothing else.
+WireGuard carries their traffic straight home, and SSH gives a shell on the gateway. From outside both need a key, and setup opens nothing else.
 
 Your router needs a public address, static or changing, and a port you can forward. There is no relay, so it does not work where the provider shares one address between customers (CGNAT). A network that blocks VPNs blocks this one. Away from home, a device is as fast as your home upload at most.
 

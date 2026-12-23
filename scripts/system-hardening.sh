@@ -13,10 +13,12 @@ configure_automatic_updates() {
     print_section "Automatic updates"
 
     # Debian's own 50unattended-upgrades covers Debian security. This adds the archive that Pi
-    # kernels and firmware come from.
+    # kernels and firmware come from, and Raspbian, which 32-bit Raspberry Pi OS has in place of
+    # Debian. Raspbian has no archive for security alone.
     write_file /etc/apt/apt.conf.d/52wayhome 644 <<'CONF'
 Unattended-Upgrade::Origins-Pattern {
     "origin=Raspberry Pi Foundation,codename=${distro_codename}";
+    "origin=Raspbian,codename=${distro_codename}";
 };
 Unattended-Upgrade::Automatic-Reboot "true";
 Unattended-Upgrade::Automatic-Reboot-Time "04:00";

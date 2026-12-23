@@ -458,7 +458,7 @@ sudo reboot
 
 The new card has a host key of its own until the backup is unpacked, and whoever answers in its place gets every key. Without a screen, carry the file on a USB stick.
 
-`--non-interactive` installs the VPN and the firewall too. Without it, setup asks. Firewall rules you added yourself are not in the backup.
+`--non-interactive` installs the VPN too. Without it, setup asks. Firewall rules you added yourself are not in the backup.
 
 VPN clients connect with the files they have, and SSH shows the host key your computer knows. If SSH was finalized, it is again: port 2222, keys only. Stay logged in until a key login on 2222 works. If the Pi has a new address, change the reservation and the port forwards in the router.
 

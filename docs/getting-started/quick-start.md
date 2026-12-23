@@ -30,7 +30,7 @@ cd wayhome
 sudo ./setup.sh --ssh-key-file ~/id_ed25519.pub --endpoint home.example.org
 ```
 
-Setup asks which parts to install. `--non-interactive` installs everything and asks nothing. `--dry-run` prints the changes and makes none.
+Setup asks whether to install the VPN. `--non-interactive` installs everything and asks nothing. `--dry-run` prints the changes and makes none.
 
 ## 2. End Password Login
 
