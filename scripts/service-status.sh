@@ -130,8 +130,10 @@ check_timer() { # name, description, configuration
 
 # Debian signs this list anew every day and lets it expire after a week. apt keeps the old one when
 # it cannot fetch the next.
+# Raspbian, the 32-bit Raspberry Pi OS, has no such list, and its own carries no expiry.
 security_list_is_current() {
     local file expires
+    ! grep -qx 'ID=raspbian' /etc/os-release || return 0
     for file in /var/lib/apt/lists/*-security_InRelease; do
         expires="$(sed -n 's/^Valid-Until: //p' "$file" 2>/dev/null || true)"
         [[ -z "$expires" || "$(date -d "$expires" +%s)" -le "$(date +%s)" ]] || return 0
@@ -141,10 +143,8 @@ security_list_is_current() {
 
 check_updates() {
     local stamp=/var/lib/apt/periodic/upgrade-stamp
-    if security_list_is_current; then
-        success "The list of security updates is current"
-    else
-        needs_a_look "The list of security updates is out of date or missing. See: journalctl -u apt-daily"
+    if ! security_list_is_current; then
+        needs_a_look "The list of security updates is out of date or missing. The reason: sudo apt-get update"
     fi
     # Until the first run the file setup wrote for it tells the time since.
     [[ -e "$stamp" ]] || stamp=/etc/apt/apt.conf.d/52pi-gateway

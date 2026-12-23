@@ -31,15 +31,17 @@ fi
 
 # Debian signs this list anew every day and lets it expire after a week. apt keeps the old one when
 # it cannot fetch the next.
+# Raspbian, the 32-bit Raspberry Pi OS, has no such list, and its own carries no expiry.
 security_list_is_current() {
     local file expires
+    ! grep -qx 'ID=raspbian' /etc/os-release || return 0
     for file in /var/lib/apt/lists/*-security_InRelease; do
         expires="$(sed -n 's/^Valid-Until: //p' "$file" 2>/dev/null)"
         [[ -z "$expires" || "$(date -d "$expires" +%s)" -le "$(date +%s)" ]] || return 0
     done
     return 1
 }
-security_list_is_current || unwell "no current list of security updates, see journalctl -u apt-daily"
+security_list_is_current || unwell "no current list of security updates, see sudo apt-get update"
 
 # Renewed when the nightly upgrade went through. Until then the file setup wrote for it tells the
 # time since.
