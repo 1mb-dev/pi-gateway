@@ -9,7 +9,7 @@ theme: just-the-docs
 
 # Site metadata
 title: Wayhome by 1mb
-description: A gateway for reaching a self-hosted network from outside, on a machine you own.
+description: "Personal gateway for a Raspberry Pi or Debian 13 machine at home: use your home internet and network from anywhere, over WireGuard. Needs a forwarded port."
 url: https://1mb-dev.github.io
 baseurl: /wayhome
 
@@ -27,7 +27,6 @@ footer_content: "Copyright &copy; 2026 1mb-dev contributors. Licensed under MIT.
 aux_links:
   GitHub Repository: https://github.com/1mb-dev/wayhome
   Report Issue: https://github.com/1mb-dev/wayhome/issues
-  GitHub Discussions: https://github.com/1mb-dev/wayhome/discussions
 
 # Site search
 search:

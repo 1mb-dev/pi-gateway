@@ -8,7 +8,7 @@ WireGuard carries their traffic straight home, and SSH gives a shell on the gate
 
 Your router needs a public address, static or changing, and a port you can forward. There is no relay, so it does not work where the provider shares one address between customers (CGNAT). A network that blocks VPNs blocks this one. Away from home, a device is as fast as your home upload at most.
 
-Start from a fresh system: Raspberry Pi OS based on Debian 13, or Debian 13 on another machine. Setup changes its settings, there is no uninstall, and updates can restart it at 04:00. Your own services can run there too, on [ports you open](https://1mb-dev.github.io/wayhome/operations/daily-operations/#firewall-management).
+Start from a fresh system: Raspberry Pi OS based on Debian 13, or Debian 13 on another machine. Setup changes its settings, there is no uninstall, and updates can restart it at 04:00. Your own services can run there too, on [ports you open](https://1mb-dev.github.io/wayhome/vpn-devices/#open-a-port).
 
 Sites see your home address, so this is not anonymity. It does not publish services to the internet, and it does not limit what a VPN device reaches on your home network.
 
@@ -25,6 +25,6 @@ sudo ./setup.sh
 
 This installs from `main`. The v1.4.0 release cannot complete an install.
 
-Setup asks before it changes anything, and `./setup.sh --dry-run` prints the changes without making them. Password login stays on until you end it. The [quick start](https://1mb-dev.github.io/wayhome/getting-started/quick-start/) covers that, the router and the first phone or laptop. The VPN needs UDP 51820 forwarded. For SSH from outside without the VPN, forward TCP 2222 too, once password login has ended.
+Setup asks before it changes anything, and `./setup.sh --dry-run` prints the changes without making them. Password login stays on until you end it. The [quick start](https://1mb-dev.github.io/wayhome/quick-start/) covers that, the router and the first phone or laptop. The VPN needs UDP 51820 forwarded. For SSH from outside without the VPN, forward TCP 2222 too, once password login has ended.
 
 The rest is in the [docs](https://1mb-dev.github.io/wayhome/). Bugs go in [issues](https://github.com/1mb-dev/wayhome/issues), and [CONTRIBUTING](CONTRIBUTING.md) has the test commands. [MIT](LICENSE) licensed.
