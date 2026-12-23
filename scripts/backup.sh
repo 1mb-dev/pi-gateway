@@ -82,7 +82,8 @@ main() {
     # Written by the account itself: root would follow a link the account put there.
     # shellcheck disable=SC2016  # expanded by the inner shell
     if ! tar -cz --anchored --exclude=etc/pi-gateway/backups --exclude=etc/wireguard/clients/archived \
-        --recursion "${FILES[@]}" --no-recursion -C "$WORK_DIR" ${KEYS[@]+"${KEYS[@]}"} |
+        --exclude=etc/wireguard/keys \
+        --recursion "${FILES[@]}" ${KEYS[@]+--no-recursion -C "$WORK_DIR" "${KEYS[@]}"} |
         runuser -u "$user" -- bash -c 'umask 077; set -C; cat >"$1" && sync "$1"' _ "$file"; then
         runuser -u "$user" -- rm -f "$file"
         die "The backup was not written"
