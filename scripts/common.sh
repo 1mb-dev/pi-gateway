@@ -139,15 +139,23 @@ check_root() {
 }
 
 # This project was called Pi Gateway. What it wrote under that name is not read here, so a run beside
-# it would add a second set of SSH settings, firewall rules and timers.
+# it would add a second set of settings, and leave SSH open to everyone by a rule it does not know.
 check_no_old_install() {
-    local path
-    for path in /etc/ssh/sshd_config.d/10-pi-gateway.conf /etc/pi-gateway/setup.conf; do
+    local found="" path
+    for path in /etc/ssh/sshd_config.d/10-pi-gateway.conf /etc/pi-gateway /etc/sysctl.d/99-pi-gateway-hardening.conf; do
         if [[ -e "$path" ]]; then
-            error "$path is from Pi Gateway, the earlier name of Wayhome. Its installs and backups are not taken over: start from a fresh system"
-            return 1
+            found="$path"
+            break
         fi
     done
+    # ufw keeps comments in hexadecimal. This is the earlier name, which starts each of its comments.
+    if [[ -z "$found" ]] && grep -qs 'comment=50692047617465776179' /etc/ufw/user.rules /etc/ufw/user6.rules; then
+        found="A rule in the firewall"
+    fi
+    if [[ -n "$found" ]]; then
+        error "$found is from Pi Gateway, the earlier name of Wayhome. Its installs and backups are not taken over: start from a fresh system"
+        return 1
+    fi
 }
 
 # Every script that changes or reads a gateway calls this first, before it writes even a log.

@@ -1,8 +1,9 @@
 CHANGELOG.md:**Major Simplification Release** - Pi Gateway refocused on core mission: secure remote access gateway.
 CHANGELOG.md:All notable changes to Wayhome, called Pi Gateway up to v1.4.0, will be documented in this file.
 CHANGELOG.md:Pi Gateway now focuses exclusively on:
-docs/operations/security-updates.md:sudo find / -xdev \( -name 'pi-gateway-backup-*.tar.gz' -o -path '*/pi-gateway/backups' -o -path '/var/backups/pi-gateway/*' -type d \)
-docs/operations/security-updates.md:sudo rm -rf /etc/wireguard/keys /etc/wireguard/clients/archived /etc/pi-gateway/backups
+README.md:Wayhome was called Pi Gateway before. Setup refuses an install or a backup made under that name: start from a fresh system.
+docs/operations/daily-operations.md:A `pi-gateway-backup-<date>.tgz`, made before the project was called Wayhome, cannot be restored. Do not unpack it on the new card: setup refuses the card afterwards.
+docs/operations/security-updates.md:**Installed as Pi Gateway, the earlier name:** setup refuses such an install or its backup. Start from a fresh system.
 docs/reference/release-notes.md:**🎉 Thank you for using Pi Gateway!**
 docs/reference/release-notes.md:- **Discussions**: [GitHub Discussions](https://github.com/1mb-dev/pi-gateway/discussions)
 docs/reference/release-notes.md:- **Documentation**: [Project Wiki](https://github.com/1mb-dev/pi-gateway/wiki)
@@ -23,14 +24,17 @@ docs/reference/release-notes.md:cd pi-gateway
 docs/reference/release-notes.md:cd pi-gateway
 docs/reference/release-notes.md:git clone https://github.com/1mb-dev/pi-gateway.git
 docs/reference/release-notes.md:git clone https://github.com/1mb-dev/pi-gateway.git
-scripts/common.sh:            error "$path is from Pi Gateway, the earlier name of Wayhome. Its installs and backups are not taken over: start from a fresh system"
-scripts/common.sh:    for path in /etc/ssh/sshd_config.d/10-pi-gateway.conf /etc/pi-gateway/setup.conf; do
+scripts/common.sh:        error "$found is from Pi Gateway, the earlier name of Wayhome. Its installs and backups are not taken over: start from a fresh system"
+scripts/common.sh:    for path in /etc/ssh/sshd_config.d/10-pi-gateway.conf /etc/pi-gateway /etc/sysctl.d/99-pi-gateway-hardening.conf; do
 scripts/common.sh:# This project was called Pi Gateway. What it wrote under that name is not read here, so a run beside
 scripts/ssh-setup.sh:        if [[ " $private" == *" $print "* || "$line" == *" pi@pi-gateway" ]]; then
 tests/docker/run.sh:        runuser -u bob -- bash -c "mkdir -m 700 ~/.ssh; ssh-keygen -q -t ed25519 -N \"\" -C pi@pi-gateway -f ~/.ssh/id_ed25519; cp ~/.ssh/id_ed25519.pub ~/.ssh/authorized_keys"'
 tests/docker/run.sh:    gw 'rm -r /etc/pi-gateway'
 tests/docker/run.sh:    gw 'rm /etc/ssh/sshd_config.d/10-pi-gateway.conf'
+tests/docker/run.sh:    gw 'rm /etc/sysctl.d/99-pi-gateway-hardening.conf'
+tests/docker/run.sh:    gw 'ufw limit 2222/tcp comment "Pi Gateway SSH"' >/dev/null 2>&1
 tests/docker/run.sh:    owner 'sed -i "/pi@pi-gateway/d" ~/.ssh/authorized_keys; rm ~/.ssh/id_ed25519 ~/.ssh/id_ed25519.pub'
 tests/docker/run.sh:    owner 'ssh-keygen -q -t ed25519 -N "" -C pi@pi-gateway -f ~/.ssh/id_ed25519 && { echo; cat ~/.ssh/id_ed25519.pub; } >> ~/.ssh/authorized_keys'
-tests/docker/run.sh:    refuses_old_install /etc/pi-gateway/setup.conf
+tests/docker/run.sh:    refuses_old_install /etc/pi-gateway/backups # all v1.4.0 left there
 tests/docker/run.sh:    refuses_old_install /etc/ssh/sshd_config.d/10-pi-gateway.conf
+tests/docker/run.sh:    refuses_old_install /etc/sysctl.d/99-pi-gateway-hardening.conf # v1.4.0 wrote this one too

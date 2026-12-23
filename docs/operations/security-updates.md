@@ -58,20 +58,7 @@ sudo sysctl kernel.dmesg_restrict
 systemctl list-units --type=service --state=running
 ```
 
-**After an upgrade from v1.4.0 or older:** setup removes nothing that an older version left.
-
-aide, rkhunter, chkrootkit and logwatch are not installed any more, and nor is the exim4 mail server that came with them. If nothing else on the Pi sends mail:
-
-```bash
-sudo apt purge aide aide-common rkhunter chkrootkit logwatch 'exim4*'
-```
-
-Private keys of the server and of removed VPN clients are still in old copies. The first command deletes the ones in fixed places, with the old configuration beside them. The second lists backups that were written elsewhere, for you to delete:
-
-```bash
-sudo rm -rf /etc/wireguard/keys /etc/wireguard/clients/archived /etc/pi-gateway/backups
-sudo find / -xdev \( -name 'pi-gateway-backup-*.tar.gz' -o -path '*/pi-gateway/backups' -o -path '/var/backups/pi-gateway/*' -type d \)
-```
+**Installed as Pi Gateway, the earlier name:** setup refuses such an install or its backup. Start from a fresh system.
 
 ## Firewall Configuration
 

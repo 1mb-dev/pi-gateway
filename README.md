@@ -69,7 +69,9 @@ Port 2222 is then open to every address that reaches the machine, keys only.
 - A name that follows your public address, if it changes: a DuckDNS account, or a router that updates one
 - SSH client for initial access
 
-Extensions and remote desktop are not in this tree. v1.4.0 is the last release that carries them; they are unmaintained, and some open unauthenticated ports. An upgrade does not uninstall them. Remove the ones you no longer use by hand.
+Extensions and remote desktop are not in this tree. v1.4.0 is the last release that carries them; they are unmaintained, and some open unauthenticated ports.
+
+Wayhome was called Pi Gateway before. Setup refuses an install or a backup made under that name: start from a fresh system.
 
 ## Documentation
 

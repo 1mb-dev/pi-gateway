@@ -394,8 +394,10 @@ scenario_nokey() {
     local before
     refuses_old_install /etc/ssh/sshd_config.d/10-pi-gateway.conf
     gw 'rm /etc/ssh/sshd_config.d/10-pi-gateway.conf'
-    refuses_old_install /etc/pi-gateway/setup.conf
+    refuses_old_install /etc/pi-gateway/backups # all v1.4.0 left there
     gw 'rm -r /etc/pi-gateway'
+    refuses_old_install /etc/sysctl.d/99-pi-gateway-hardening.conf # v1.4.0 wrote this one too
+    gw 'rm /etc/sysctl.d/99-pi-gateway-hardening.conf'
     before="$(snapshot)"
     ok "a dry run finishes" owner 'sudo ./setup.sh --dry-run --non-interactive </dev/null'
     ok "a dry run without sudo finishes" owner './setup.sh --dry-run --non-interactive </dev/null'
@@ -455,6 +457,11 @@ scenario_nokey() {
     gw 'systemctl stop ssh; ls -d /run/sshd' >/dev/null 2>&1
     ok "ssh setup repairs a stopped sshd" owner 'sudo ./scripts/ssh-setup.sh'
     gw 'mkdir -p /run/sshd; systemctl start ssh' >/dev/null 2>&1
+
+    gw 'ufw limit 2222/tcp comment "Pi Gateway SSH"' >/dev/null 2>&1
+    ok "the rule that opens ssh to everyone is there first" gw 'ufw show added | grep "^ufw limit 2222/tcp comment"'
+    refuses "ssh setup refuses beside a firewall rule of an earlier install" "start from a fresh system" owner 'sudo ./scripts/ssh-setup.sh'
+    gw 'ufw delete limit 2222/tcp' >/dev/null 2>&1
 
     # What v1.4.0 leaves: SSH open to everyone, the LAN forwarded into the VPN.
     gw 'ufw allow 2222/tcp comment "SSH access on custom port"; ufw limit 2222/tcp comment "SSH rate limiting"
