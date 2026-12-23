@@ -1,128 +1,32 @@
 # Wayhome
 
-[![Release](https://img.shields.io/github/v/release/1mb-dev/wayhome)](https://github.com/1mb-dev/wayhome/releases)
-[![License](https://img.shields.io/github/license/1mb-dev/wayhome)](LICENSE)
+**Your home internet and home network, from anywhere**
 
-> v1.4.0 cannot complete an install: use the `main` branch.
+Wayhome by 1mb sets up a personal gateway: a Raspberry Pi on your home router that your phone and laptop connect back to. While you are away they use your home internet connection, and reach your home network and the gateway itself.
 
-**Your network, your gateway, your control.**
+WireGuard carries their traffic straight home, and SSH gives a shell on the gateway. Setup adds a firewall unless you say no. With it, both need a key from outside, and setup opens nothing else.
 
-## Overview
+Your router needs a public address, static or changing, and a port you can forward. There is no relay, so it does not work where the provider shares one address between customers (CGNAT). A network that blocks VPNs blocks this one. Away from home, a device is as fast as your home upload at most.
 
-Wayhome by 1mb is a gateway for reaching a self-hosted network from outside, on a machine you own. WireGuard reaches the network, SSH the gateway itself, each with a key, and the firewall refuses the rest. Remote connections end at your machine, not at a company's.
+Start from a fresh system: Raspberry Pi OS based on Debian 13, or Debian 13 on another machine. Setup changes its settings, there is no uninstall, and updates can restart it at 04:00. Your own services can run there too, on [ports you open](https://1mb-dev.github.io/wayhome/operations/daily-operations/#firewall-management).
 
-It is a set of scripts for Debian 13, to read first and then run. A Raspberry Pi is the recommended device, not a requirement.
+Sites see your home address, so this is not anonymity. It does not publish services to the internet, and it does not limit what a VPN device reaches on your home network.
 
-## When to Use This
+## Install
 
-Wayhome is for you if:
-- You want SSH hardening, VPN, and firewall configured together as a single setup
-- You prefer an opinionated configuration over assembling pieces yourself
-
-Consider alternatives if:
-- You only need a VPN — [PiVPN](https://pivpn.io/) is simpler for WireGuard-only setups
-- You want fine-grained control over every setting — manual setup gives you that
-- Your network has no public address, or you cannot forward a port on the router: there is no relay, so Wayhome does not work there
-
-## Installation
+On the gateway, from the account you log in with:
 
 ```bash
-# Clone the repository
+sudo apt-get update && sudo apt-get install -y git
 git clone https://github.com/1mb-dev/wayhome.git
 cd wayhome
-
-# On the gateway, from the account you log in with
 sudo ./setup.sh
 ```
 
-Setup leaves password login on for the local network. Log in with a key on port 2222, then end password login and port 22:
+This installs from `main`. The v1.4.0 release cannot complete an install.
 
-```bash
-sudo ./scripts/ssh-setup.sh --finalize
-```
-
-Port 2222 is then open to every address that reaches the machine, keys only.
-
-## Features
-
-**Core Security:**
-- SSH with keys only, once finalized, and fail2ban
-- WireGuard VPN server with client management
-- Firewall configuration (UFW) with secure defaults
-- System security hardening
-
-**Upkeep:**
-- One file with the keys and settings a new card needs
-- DuckDNS updates, optional
-- A health ping that stops when the gateway is not well, optional
-
-## Requirements
-
-### Hardware
-- A Raspberry Pi 4 or 5, recommended, or another machine
-- 32GB+ of storage
-- Reliable power supply & network connection
-
-### Software
-- Debian 13 (trixie), or Raspberry Pi OS based on it
-- Administrator access to home router
-- A name that follows your public address, if it changes: a DuckDNS account, or a router that updates one
-- SSH client for initial access
-
-Extensions and remote desktop are not in this tree. v1.4.0 is the last release that carries them; they are unmaintained, and some open unauthenticated ports.
+Setup asks before it changes anything, and `./setup.sh --dry-run` prints the changes without making them. Password login stays on until you end it. The [quick start](https://1mb-dev.github.io/wayhome/getting-started/quick-start/) covers that, the router and the first phone or laptop. The VPN needs UDP 51820 forwarded. For SSH from outside without the VPN, forward TCP 2222 too, once password login has ended.
 
 Wayhome was called Pi Gateway before. Setup refuses an install or a backup made under that name: start from a fresh system.
 
-## Documentation
-
-Full documentation at [1mb-dev.github.io/wayhome](https://1mb-dev.github.io/wayhome/).
-
-### Getting Started
-- [Quick Start Guide](docs/getting-started/quick-start.md) - From a fresh system to a VPN client
-- [Setup Guide](docs/getting-started/setup.md) - Detailed installation instructions
-- [Deployment Guide](docs/operations/production-deployment.md) - Production deployment
-
-### Daily Operations
-- [Daily Operations](docs/operations/daily-operations.md) - How to use installed services
-- [Troubleshooting](docs/operations/troubleshooting.md) - Common issues and solutions
-
-### Advanced Topics
-- [Security Updates](docs/operations/security-updates.md) - Security hardening and updates
-- [Technical Architecture](docs/reference/technical-blog.md) - Technical deep dive
-- [Release Notes](docs/reference/release-notes.md) - Version history
-
-## Project Structure
-
-```
-wayhome/
-├── setup.sh                      # Master setup script
-├── scripts/                      # Modular service scripts
-├── docs/                         # Documentation
-└── tests/                       # Validation scripts
-```
-
-## Development & Testing
-
-```bash
-make test-unit              # BATS unit tests, no system changes
-make test-docker            # The real setup, in Docker containers
-make lint                   # Code quality checks
-```
-
-`make test-docker` needs privileged containers and WireGuard in the kernel. Setup's kernel settings reach the machine Docker runs on, and stay until it restarts.
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Run `make test` and `make validate`
-5. Submit a pull request
-
-## License
-
-MIT License - see [LICENSE](LICENSE) file for details.
-
-## Support
-
-For issues and feature requests, please visit the [GitHub Issues](https://github.com/1mb-dev/wayhome/issues) page.
+The rest is in the [docs](https://1mb-dev.github.io/wayhome/). Bugs go in [issues](https://github.com/1mb-dev/wayhome/issues), and [CONTRIBUTING](CONTRIBUTING.md) has the test commands. [MIT](LICENSE) licensed.
