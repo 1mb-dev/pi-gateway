@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Pi Gateway - Timers
+# Wayhome - Timers
 # DuckDNS updates and the health ping. Each runs only once it is configured
 #
 
@@ -61,12 +61,12 @@ parse_arguments() {
 }
 
 install_timer() { # name, script, minutes, description
-    local unit="pi-gateway-$1"
+    local unit="wayhome-$1"
 
     # Root's timer must not run a file that the login account can change.
     write_file "/usr/local/sbin/$unit" 755 <"$SCRIPT_DIR/$2"
     write_file "/etc/systemd/system/$unit.service" 644 <<CONF
-# Written by Pi Gateway
+# Written by Wayhome
 [Unit]
 Description=$4
 Wants=network-online.target
@@ -77,7 +77,7 @@ Type=oneshot
 ExecStart=/usr/local/sbin/$unit
 CONF
     write_file "/etc/systemd/system/$unit.timer" 644 <<CONF
-# Written by Pi Gateway
+# Written by Wayhome
 [Unit]
 Description=$4
 
@@ -94,7 +94,7 @@ CONF
 }
 
 remove_timer() { # name
-    local unit="pi-gateway-$1"
+    local unit="wayhome-$1"
     [[ -e "/etc/systemd/system/$unit.timer" ]] || return 0
     run systemctl disable --quiet --now "$unit.timer"
     run rm -f "/etc/systemd/system/$unit.timer" "/etc/systemd/system/$unit.service" "/usr/local/sbin/$unit"
@@ -121,9 +121,9 @@ setup_duckdns() {
         info "DuckDNS: not configured"
         return 0
     fi
-    install_timer duckdns duckdns-update.sh 5 "Pi Gateway DuckDNS update"
-    if run /usr/local/sbin/pi-gateway-duckdns; then
-        run systemctl reset-failed pi-gateway-duckdns.service 2>/dev/null || true
+    install_timer duckdns duckdns-update.sh 5 "Wayhome DuckDNS update"
+    if run /usr/local/sbin/wayhome-duckdns; then
+        run systemctl reset-failed wayhome-duckdns.service 2>/dev/null || true
         success "DuckDNS is updated every 5 minutes"
     else
         warning "DuckDNS did not take the update. It is tried again every 5 minutes. A wrong name or token stays wrong: run this again with --duckdns before you add VPN clients"
@@ -138,9 +138,9 @@ setup_health() {
         info "Health ping: not configured"
         return 0
     fi
-    install_timer health health-ping.sh 15 "Pi Gateway health ping"
-    if run /usr/local/sbin/pi-gateway-health; then
-        run systemctl reset-failed pi-gateway-health.service 2>/dev/null || true
+    install_timer health health-ping.sh 15 "Wayhome health ping"
+    if run /usr/local/sbin/wayhome-health; then
+        run systemctl reset-failed wayhome-health.service 2>/dev/null || true
         success "The health URL is requested every 15 minutes while the gateway is well"
     else
         warning "The health ping was not sent, for the reason above. It is tried again every 15 minutes"
@@ -149,11 +149,11 @@ setup_health() {
 
 main() {
     parse_arguments "$@"
-    check_root || exit 1
+    check_start || exit 1
     init_logging
 
     print_section "Timers"
-    run mkdir -p "$PI_GATEWAY_CONFIG_DIR"
+    run mkdir -p "$WAYHOME_CONFIG_DIR"
     setup_duckdns
     setup_health
 }

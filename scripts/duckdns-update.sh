@@ -1,13 +1,13 @@
 #!/bin/bash
 #
-# Pi Gateway - DuckDNS Update
+# Wayhome - DuckDNS Update
 # Points the DuckDNS name at the address this network has on the internet.
 # timers-setup.sh installs a copy that root's timer runs, so it reads no other file of the project.
 #
 
 set -uo pipefail
 
-readonly CONF="/etc/pi-gateway/duckdns.curl"
+readonly CONF="/etc/wayhome/duckdns.curl"
 
 [[ -s "$CONF" ]] || exit 0
 

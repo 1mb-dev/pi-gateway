@@ -17,9 +17,9 @@ Technical references, release notes, and additional resources.
 
 ## External Resources
 
-- **GitHub Repository:** [1mb-dev/pi-gateway](https://github.com/1mb-dev/pi-gateway)
-- **Issue Tracker:** [GitHub Issues](https://github.com/1mb-dev/pi-gateway/issues)
-- **Discussions:** [GitHub Discussions](https://github.com/1mb-dev/pi-gateway/discussions)
+- **GitHub Repository:** [1mb-dev/wayhome](https://github.com/1mb-dev/wayhome)
+- **Issue Tracker:** [GitHub Issues](https://github.com/1mb-dev/wayhome/issues)
+- **Discussions:** [GitHub Discussions](https://github.com/1mb-dev/wayhome/discussions)
 - **WireGuard Documentation:** [wireguard.com](https://www.wireguard.com/)
 - **SSH Best Practices:** [OpenBSD sshd_config](https://man.openbsd.org/sshd_config)
 - **UFW (Firewall):** [Ubuntu Wiki](https://wiki.ubuntu.com/UncomplicatedFirewall)

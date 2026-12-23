@@ -5,7 +5,9 @@ parent: Reference
 layout: default
 ---
 
-# Pi Gateway Release Notes
+# Wayhome Release Notes
+
+Up to v1.4.0 the project was called Pi Gateway.
 
 ## Version 1.4.0 - Documentation Site
 
@@ -14,7 +16,7 @@ layout: default
 
 ### What's New
 
-- **Documentation site** — Professional documentation hosted on GitHub Pages at [1mb-dev.github.io/pi-gateway](https://1mb-dev.github.io/pi-gateway/) using Jekyll with the Just the Docs theme
+- **Documentation site** — Professional documentation hosted on GitHub Pages at [1mb-dev.github.io/wayhome](https://1mb-dev.github.io/wayhome/) using Jekyll with the Just the Docs theme
 - **Hierarchical docs structure** — Reorganized documentation into Getting Started, Guides, Operations, Development, and Reference sections
 - **5 example guides** — Problem-oriented guides for quick install, SSH setup, VPN clients, dynamic DNS, and troubleshooting
 - **Knowledge transfer document** — Comprehensive 12-section technical guide for team onboarding

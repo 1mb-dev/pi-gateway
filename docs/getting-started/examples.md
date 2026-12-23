@@ -7,7 +7,7 @@ layout: default
 
 # Example Guides
 
-Problem-oriented examples for common Pi Gateway scenarios.
+Problem-oriented examples for common Wayhome scenarios.
 
 ## Quick Start
 

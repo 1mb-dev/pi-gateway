@@ -85,4 +85,4 @@ sudo fail2ban-client status sshd
 sudo fail2ban-client set sshd unbanip 192.168.1.50
 ```
 
-**Locked out.** With a keyboard and screen on the Pi, remove `/etc/ssh/sshd_config.d/10-pi-gateway.conf`, run `sudo systemctl reload ssh`, then `sudo ./scripts/ssh-setup.sh` and `sudo ./scripts/firewall-setup.sh`. This brings back the state from before finalize. If a script stops because someone is logged in from outside, it names the command that ends that session.
+**Locked out.** With a keyboard and screen on the Pi, remove `/etc/ssh/sshd_config.d/10-wayhome.conf`, run `sudo systemctl reload ssh`, then `sudo ./scripts/ssh-setup.sh` and `sudo ./scripts/firewall-setup.sh`. This brings back the state from before finalize. If a script stops because someone is logged in from outside, it names the command that ends that session.

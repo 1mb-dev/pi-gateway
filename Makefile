@@ -12,7 +12,7 @@ RESET := \033[0m
 SCRIPTS_DIR := scripts
 
 help: ## Show this help message
-	@echo "$(BLUE)Pi Gateway - Homelab Bootstrap$(RESET)"
+	@echo "$(BLUE)Wayhome - SSH, WireGuard and firewall for a gateway at home$(RESET)"
 	@echo ""
 	@echo "$(GREEN)Available targets:$(RESET)"
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z_-]+:.*##/ { \
@@ -28,8 +28,8 @@ validate: ## Validate configuration files and scripts
 	@find $(SCRIPTS_DIR) -name "*.sh" -exec shellcheck {} +
 	@echo "$(GREEN)Validation complete$(RESET)"
 
-setup: check ## Run the main setup script (must be run on target Pi)
-	@echo "$(BLUE)Starting Pi Gateway setup...$(RESET)"
+setup: check ## Run the main setup script (on the gateway itself)
+	@echo "$(BLUE)Starting Wayhome setup...$(RESET)"
 	@sudo ./setup.sh
 
 test: ## Run lint and unit tests
@@ -40,6 +40,7 @@ lint: ## Check script formatting and best practices
 	@echo "$(BLUE)Linting scripts...$(RESET)"
 	@find . -name "*.sh" -not -path "./tests/bats-core/*" -not -path "./todos/*" -exec shellcheck {} +
 	@./tests/lint-counters.sh setup.sh scripts/*.sh
+	@./tests/lint-old-name.sh
 
 clean: ## Clean up temporary files and generated configs
 	@echo "$(BLUE)Cleaning up...$(RESET)"
@@ -51,10 +52,10 @@ clean: ## Clean up temporary files and generated configs
 backup: ## Write the keys and settings a new card needs into your home directory
 	@sudo ./scripts/backup.sh
 
-status: ## Check status of Pi Gateway services
+status: ## Check status of Wayhome services
 	@sudo ./scripts/service-status.sh || true
 
-logs: ## Show recent logs from Pi Gateway services
+logs: ## Show recent logs from Wayhome services
 	@echo "$(BLUE)Recent service logs:$(RESET)"
 	@echo "$(YELLOW)SSH:$(RESET)"
 	@journalctl -u ssh --no-pager -n 20 || true

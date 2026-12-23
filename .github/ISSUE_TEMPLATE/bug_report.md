@@ -21,15 +21,15 @@ What should happen.
 What actually happened.
 
 ## Environment
-- **Pi Gateway Version:** (run `cat VERSION`)
-- **Raspberry Pi Model:** (e.g., Pi 4 Model B 8GB)
+- **Wayhome Version:** (run `cat VERSION`)
+- **Hardware:** (e.g., Raspberry Pi 4 Model B 8GB)
 - **OS:** (run `cat /etc/os-release | grep PRETTY_NAME`)
 - **Installation Method:** (git clone / manual)
 
 ## Logs
 ```
 Paste relevant logs from:
-- /tmp/pi-gateway-*.log
+- /var/log/wayhome/setup.log
 - sudo journalctl -u ssh
 - sudo journalctl -u wg-quick@wg0
 ```

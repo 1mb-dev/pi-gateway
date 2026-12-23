@@ -7,7 +7,7 @@ layout: default
 
 # Guides
 
-Task-focused documentation for working with Pi Gateway components.
+Task-focused documentation for working with Wayhome components.
 
 ## Available Guides
 

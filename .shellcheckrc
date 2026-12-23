@@ -1,4 +1,4 @@
-# ShellCheck configuration for Pi Gateway project
+# ShellCheck configuration for Wayhome project
 # Disable overly strict rules while maintaining meaningful checks
 
 # Disable SC2155 - declaring and assigning separately is often unnecessary overhead

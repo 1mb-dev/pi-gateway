@@ -7,15 +7,15 @@ layout: default
 
 # Manual Setup Guide
 
-> **Not yet run on a Raspberry Pi.** CI runs the whole setup on Debian trixie, in containers. v1.4.0 cannot complete an install: use the `main` branch.
+> v1.4.0 cannot complete an install: use the `main` branch.
 
-Detailed step-by-step installation of Pi Gateway for users who prefer manual control.
+Detailed step-by-step installation of Wayhome for users who prefer manual control.
 
 ## Prerequisites
 
 ### Hardware Requirements
 
-- **Raspberry Pi**: Pi 4 or Pi 5 recommended (Pi 3 supported with limited performance)
+- **Machine**: Raspberry Pi 4 or 5 recommended, not required
 - **Storage**: 32GB+ MicroSD card (Class 10 or better) or USB SSD
 - **Network**: Ethernet connection recommended for initial setup
 - **Power**: Official Raspberry Pi power supply
@@ -23,7 +23,7 @@ Detailed step-by-step installation of Pi Gateway for users who prefer manual con
 
 ### Software Requirements
 
-- **Raspberry Pi OS**: based on Debian 13 (trixie). Setup stops on other releases
+- **System**: Debian 13 (trixie), or Raspberry Pi OS based on it. Setup stops on other releases
 - **Network Access**: Internet connection for package downloads
 - **Router Access**: Administrative access to configure port forwarding
 - **SSH Client**: For remote access (PuTTY, Terminal, etc.)
@@ -101,14 +101,14 @@ sudo raspi-config
 # 5. Finish and reboot
 ```
 
-## Installing Pi Gateway
+## Installing Wayhome
 
 ### 1. Clone Repository
 
 ```bash
-# Clone the Pi Gateway repository
-git clone https://github.com/1mb-dev/pi-gateway.git
-cd pi-gateway
+# Clone the Wayhome repository
+git clone https://github.com/1mb-dev/wayhome.git
+cd wayhome
 ```
 
 ### 2. Run Setup
@@ -204,6 +204,6 @@ After successful installation:
 ## Getting Help
 
 - **Status Check**: `sudo ./scripts/service-status.sh`
-- **Logs**: `make logs`, and `/var/log/pi-gateway/setup.log` for setup
+- **Logs**: `make logs`, and `/var/log/wayhome/setup.log` for setup
 - **Troubleshooting**: See [Troubleshooting]({{ site.baseurl }}/operations/troubleshooting/)
-- **Issues**: [GitHub Issues](https://github.com/1mb-dev/pi-gateway/issues)
+- **Issues**: [GitHub Issues](https://github.com/1mb-dev/wayhome/issues)

@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Pi Gateway - System Hardening
+# Wayhome - System Hardening
 # Updates, kernel settings, accounts, services, limits and fail2ban
 #
 
@@ -14,7 +14,7 @@ configure_automatic_updates() {
 
     # Debian's own 50unattended-upgrades covers Debian security. This adds the archive that Pi
     # kernels and firmware come from.
-    write_file /etc/apt/apt.conf.d/52pi-gateway 644 <<'CONF'
+    write_file /etc/apt/apt.conf.d/52wayhome 644 <<'CONF'
 Unattended-Upgrade::Origins-Pattern {
     "origin=Raspberry Pi Foundation,codename=${distro_codename}";
 };
@@ -32,12 +32,12 @@ CONF
 }
 
 apply_kernel_settings() {
-    local file=/etc/sysctl.d/99-pi-gateway-hardening.conf
+    local file=/etc/sysctl.d/99-wayhome-hardening.conf
     print_section "Kernel settings"
 
     # Forwarding is left alone here. The firewall phase turns it on.
     write_file "$file" 644 <<'CONF'
-# Written by Pi Gateway
+# Written by Wayhome
 
 # For every interface, the ones already there included: "all" and "default" do not reach those.
 # No source routing, no redirects
@@ -126,16 +126,16 @@ set_permissions() {
 configure_limits() {
     print_section "Limits"
 
-    write_file /etc/security/limits.d/99-pi-gateway.conf 644 <<'CONF'
-# Written by Pi Gateway
+    write_file /etc/security/limits.d/99-wayhome.conf 644 <<'CONF'
+# Written by Wayhome
 * soft nproc 1024
 * hard nproc 2048
 * hard core 0
 * soft nofile 65536
 * hard nofile 65536
 CONF
-    write_file /etc/logrotate.d/pi-gateway 644 <<CONF
-$PI_GATEWAY_LOG_DIR/*.log {
+    write_file /etc/logrotate.d/wayhome 644 <<CONF
+$WAYHOME_LOG_DIR/*.log {
     weekly
     rotate 12
     compress
@@ -153,7 +153,7 @@ configure_fail2ban() {
 
     # The only jail this project writes. trixie has no auth.log, so it reads the journal.
     # ignoreip: v1.4.0 left a jail.local that exempts every private address.
-    write_file /etc/fail2ban/jail.d/pi-gateway.local 644 <<CONF
+    write_file /etc/fail2ban/jail.d/wayhome.local 644 <<CONF
 [sshd]
 enabled = true
 port = 22,$DEFAULT_SSH_PORT
@@ -174,7 +174,7 @@ CONF
 
 main() {
     parse_phase_arguments "$@"
-    check_root || exit 1
+    check_start || exit 1
     init_logging
 
     configure_automatic_updates

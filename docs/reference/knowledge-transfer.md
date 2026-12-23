@@ -5,10 +5,10 @@ parent: Reference
 layout: default
 ---
 
-# Pi Gateway - Knowledge Transfer Guide
+# Wayhome - Knowledge Transfer Guide
 
 **Date:** 2026-03-01
-**Project:** Pi Gateway (1mb-dev/pi-gateway)
+**Project:** Wayhome (1mb-dev/wayhome)
 **Status:** Setup does not complete; see the README notice.
 **Audience:** New contributors, team members, maintainers
 
@@ -16,11 +16,11 @@ layout: default
 
 ## 1. Project Overview
 
-**What Pi Gateway Does:**
-Pi Gateway transforms a Raspberry Pi into a hardened, secure remote access gateway. It provides SSH and VPN access to your home network with production-grade security controls.
+**What Wayhome Does:**
+Wayhome transforms a Raspberry Pi into a hardened, secure remote access gateway. It provides SSH and VPN access to your home network with production-grade security controls.
 
 **Why It Exists:**
-Homelab users and small businesses need secure remote access without the complexity of enterprise infrastructure. Pi Gateway makes this achievable in under 10 minutes while maintaining security best practices.
+Homelab users and small businesses need secure remote access without the complexity of enterprise infrastructure. Wayhome makes this achievable in under 10 minutes while maintaining security best practices.
 
 **Who Uses It:**
 - Homelab enthusiasts wanting remote SSH access to their Pi
@@ -44,9 +44,9 @@ Homelab users and small businesses need secure remote access without the complex
 | Releases | Maintainers | Version management, release notes, changelog |
 
 **Key Links:**
-- **Repository:** https://github.com/1mb-dev/pi-gateway
+- **Repository:** https://github.com/1mb-dev/wayhome
 - **Documentation Hub:** `docs/` directory (11 comprehensive guides)
-- **Issues:** https://github.com/1mb-dev/pi-gateway/issues
+- **Issues:** https://github.com/1mb-dev/wayhome/issues
 - **Contributing:** See `CONTRIBUTING.md` (to be created)
 - **Security:** See `docs/security.md` for hardening details
 - **Slack/Chat:** (Configure as needed)
@@ -62,7 +62,7 @@ Homelab users and small businesses need secure remote access without the complex
 │                    Home Network                          │
 │                                                          │
 │  ┌──────────────────────────────────────────────┐       │
-│  │         Raspberry Pi (Pi Gateway)            │       │
+│  │         Raspberry Pi (Wayhome)               │       │
 │  │                                              │       │
 │  │  ┌─────────────┐  ┌──────────┐  ┌────────┐ │       │
 │  │  │ SSH Server  │  │WireGuard │  │Firewall│ │       │
@@ -142,7 +142,7 @@ Homelab users and small businesses need secure remote access without the complex
    └─> SSH Client (ssh user@example.duckdns.org)
 
 2. Network
-   └─> Pi Gateway (port 22, behind firewall)
+   └─> Wayhome (port 22, behind firewall)
 
 3. SSH Service
    ├─ Check public key in ~/.ssh/authorized_keys
@@ -164,7 +164,7 @@ Homelab users and small businesses need secure remote access without the complex
    └─> WireGuard Client (connects to vpn.example.duckdns.org:51820)
 
 2. Network
-   └─> Pi Gateway WireGuard Interface
+   └─> Wayhome WireGuard Interface
 
 3. VPN Service
    ├─ Validate client public key
@@ -232,7 +232,7 @@ Remote User
     ├─> Initiates: ssh -p 2222 you@gateway.duckdns.org
     │
     └─> Network Request
-        └─> Pi Gateway SSH Service (port 2222)
+        └─> Wayhome SSH Service (port 2222)
             │
             ├─ fail2ban Check
             │  ├─ Is IP rate-limited? (5 failed logins in 10 min)
@@ -313,7 +313,7 @@ After 10 minutes: IP is unblocked automatically
 
 ## 4. Dependencies & Integration Points
 
-### Upstream (Services Calling Pi Gateway)
+### Upstream (Services Calling Wayhome)
 
 These are the users/clients connecting to the services:
 
@@ -324,12 +324,12 @@ These are the users/clients connecting to the services:
 
 **Integration Pattern:**
 - Clients initiate connections outbound
-- Pi Gateway listens and accepts
+- Wayhome listens and accepts
 - No inbound API dependencies (clean design)
 
 ### Downstream (External Services)
 
-Pi Gateway depends on these external services:
+Wayhome depends on these external services:
 
 | Service | Purpose | Criticality | Fallback |
 |---------|---------|------------|----------|
@@ -392,8 +392,8 @@ sudo apt-get install shellcheck bats git make
 #### 1. Clone Repository
 
 ```bash
-git clone --recurse-submodules https://github.com/1mb-dev/pi-gateway.git
-cd pi-gateway
+git clone --recurse-submodules https://github.com/1mb-dev/wayhome.git
+cd wayhome
 ```
 
 #### 2. Verify Environment
@@ -425,7 +425,7 @@ make test-docker
 ### Directory Layout for Development
 
 ```
-pi-gateway/
+wayhome/
 ├── setup.sh                    # Master setup script (entry point)
 ├── scripts/
 │   ├── common.sh              # Shared utilities (ALWAYS source this first)
@@ -616,7 +616,7 @@ Before merging to main:
 
 **1. SSH Key Passphrases**
 - SSH keys can have passphrases for extra security
-- BUT: Pi Gateway setup assumes no passphrase (auto-login)
+- BUT: Wayhome setup assumes no passphrase (auto-login)
 - Solution: Migrate to passphrase-protected keys after initial setup
 - Warning: Document this limitation
 
@@ -903,9 +903,9 @@ sudo ./scripts/firewall-setup.sh
 
 ssh you@raspberrypi.local
 
-# 4. Clone Pi Gateway repository
-git clone https://github.com/1mb-dev/pi-gateway.git
-cd pi-gateway
+# 4. Clone Wayhome repository
+git clone https://github.com/1mb-dev/wayhome.git
+cd wayhome
 
 # 5. Run setup (interactive)
 sudo make setup
@@ -927,8 +927,8 @@ sudo make setup
 # 1. SSH to Pi
 ssh -p 2222 you@gateway.example.duckdns.org
 
-# 2. Pull latest Pi Gateway
-cd ~/pi-gateway
+# 2. Pull latest Wayhome
+cd ~/wayhome
 git pull origin main
 
 # 3. Dry-run the setup to check for changes
@@ -952,7 +952,7 @@ If something breaks after updating:
 git revert <bad-commit>
 
 # 2. Or restore from backup (if you made one)
-sudo cp ~/.pi-gateway-backup/sshd_config /etc/ssh/sshd_config
+sudo cp ~/.wayhome-backup/sshd_config /etc/ssh/sshd_config
 
 # 3. Re-run setup to apply old configuration
 sudo make setup
@@ -1078,7 +1078,7 @@ Recovery:
 # 1. Connect keyboard + monitor to Pi
 # 2. Become root: sudo su
 # 3. Delete a DENY or REJECT rule of your own that covers 22 or 2222: ufw status numbered, then ufw delete <number>
-# 4. In the pi-gateway directory, bring back the rules for SSH and WireGuard: ./scripts/firewall-setup.sh
+# 4. In the wayhome directory, bring back the rules for SSH and WireGuard: ./scripts/firewall-setup.sh
 ```
 
 **Issue 3: VPN Not Working**
@@ -1105,9 +1105,9 @@ journalctl -u wg-quick@wg0 -n 20
 
 ## 10. Product & Feature Context
 
-### What Pi Gateway Enables
+### What Wayhome Enables
 
-Pi Gateway is the security foundation for a home infrastructure setup:
+Wayhome is the security foundation for a home infrastructure setup:
 
 ```
 User Goals:
@@ -1116,7 +1116,7 @@ User Goals:
   ├─ Set it up quickly (under 10 minutes)
   └─ Maintain it easily (automated)
 
-Pi Gateway solves:
+Wayhome solves:
   ├─ SSH: Remote terminal access
   ├─ VPN: Encrypted tunnel to home network
   ├─ Firewall: Security boundary
@@ -1168,11 +1168,11 @@ What the business cares about:
 
 ### Quick Demo (10 minutes)
 
-**Goal:** Show someone how Pi Gateway works
+**Goal:** Show someone how Wayhome works
 
 ```bash
 # 1. Show the repository structure
-ls -la pi-gateway/
+ls -la wayhome/
 
 # 2. Show test results (prove it works)
 make test-unit  # All tests pass
@@ -1196,8 +1196,8 @@ ls docs/
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/1mb-dev/pi-gateway.git
-cd pi-gateway
+git clone https://github.com/1mb-dev/wayhome.git
+cd wayhome
 
 # 2. Run validation (safe, read-only)
 ./scripts/check-requirements.sh
@@ -1342,5 +1342,5 @@ Before your first contribution:
 
 ---
 
-*Knowledge Transfer Guide for Pi Gateway*
+*Knowledge Transfer Guide for Wayhome*
 *For questions or updates, open an issue on GitHub*

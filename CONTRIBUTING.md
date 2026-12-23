@@ -1,13 +1,13 @@
-# Contributing to Pi Gateway
+# Contributing to Wayhome
 
-Thank you for your interest in contributing to Pi Gateway! This document provides guidelines for contributing to the project.
+Thank you for your interest in contributing to Wayhome! This document provides guidelines for contributing to the project.
 
 ## Development Setup
 
 1. **Clone the repository**:
    ```bash
-   git clone https://github.com/1mb-dev/pi-gateway.git
-   cd pi-gateway
+   git clone https://github.com/1mb-dev/wayhome.git
+   cd wayhome
    ```
 
 2. **Set up development environment**:
@@ -131,4 +131,4 @@ If you have questions about contributing, feel free to:
 - Review existing documentation
 - Check the project's README.md
 
-We appreciate your contributions to making Pi Gateway better!
+We appreciate your contributions to making Wayhome better!

@@ -5,11 +5,11 @@ nav_order: 3
 parent: Operations
 ---
 
-# Pi Gateway Deployment Guide
+# Wayhome Deployment Guide
 
-> **Not yet run on a Raspberry Pi.** CI runs the whole setup on Debian trixie, in containers. v1.4.0 cannot complete an install: use the `main` branch.
+> v1.4.0 cannot complete an install: use the `main` branch.
 
-A guide to deploying Pi Gateway.
+A guide to deploying Wayhome.
 
 ## Table of Contents
 
@@ -29,7 +29,7 @@ A guide to deploying Pi Gateway.
 ### Hardware Requirements
 
 ✅ **Minimum Specifications**
-- Raspberry Pi 4 Model B (4GB RAM minimum, 8GB recommended)
+- Raspberry Pi 4 or 5 recommended, not required. 1 GB of memory
 - 64GB+ MicroSD card (Class 10 or better)
 - Reliable power supply (3.5A USB-C)
 - Ethernet connection for initial setup
@@ -87,12 +87,12 @@ sudo raspi-config
 
 ## Initial Installation
 
-### 1. Clone Pi Gateway
+### 1. Clone Wayhome
 
 ```bash
 # Clone the repository
-git clone https://github.com/1mb-dev/pi-gateway.git
-cd pi-gateway
+git clone https://github.com/1mb-dev/wayhome.git
+cd wayhome
 
 # Check system requirements
 make check
@@ -123,7 +123,7 @@ sudo ufw status verbose
 
 Give the Pi a fixed address in the router (DHCP reservation), not on the Pi. A changed address breaks port forwarding.
 
-The VPN endpoint is stored in `/etc/pi-gateway/setup.conf`. Set it with `sudo ./scripts/vpn-client-manager.sh endpoint <host>`.
+The VPN endpoint is stored in `/etc/wayhome/setup.conf`. Set it with `sudo ./scripts/vpn-client-manager.sh endpoint <host>`.
 
 ## Security Deployment
 
@@ -169,7 +169,7 @@ sudo ./scripts/vpn-client-manager.sh show phone
 
 ```bash
 # Configure local DNS resolution
-echo "192.168.1.100 pi-gateway.local" | sudo tee -a /etc/hosts
+echo "192.168.1.100 wayhome.local" | sudo tee -a /etc/hosts
 ```
 
 ## Monitoring & Maintenance
@@ -197,7 +197,7 @@ Make a backup with `make backup` and keep it off the Pi. [Restore]({{ site.baseu
 # Manual security update
 sudo apt update && sudo apt upgrade -y
 
-# Update Pi Gateway
+# Update Wayhome
 git pull && sudo ./setup.sh
 ```
 
@@ -212,7 +212,7 @@ sudo journalctl -u ssh -f
 
 ```bash
 # On your computer: a new SSH key. Add its .pub file on the Pi with ssh-setup.sh --ssh-key-file
-ssh-keygen -t ed25519 -f ~/.ssh/pi-gateway-new
+ssh-keygen -t ed25519 -f ~/.ssh/wayhome-new
 
 # On the Pi: new keys for one VPN client
 sudo ./scripts/vpn-client-manager.sh remove phone
@@ -265,8 +265,8 @@ sudo ./scripts/vpn-client-manager.sh list
 # System logs
 sudo journalctl -f
 
-# Pi Gateway logs
-sudo tail -f /var/log/pi-gateway/setup.log
+# Wayhome logs
+sudo tail -f /var/log/wayhome/setup.log
 ```
 
 ### 3. Emergency Procedures
@@ -326,9 +326,9 @@ sudo ./scripts/firewall-setup.sh
 
 ## Support and Resources
 
-- **Documentation**: [Pi Gateway Wiki](https://github.com/1mb-dev/pi-gateway/wiki)
-- **Issues**: [GitHub Issues](https://github.com/1mb-dev/pi-gateway/issues)
-- **Community**: [Discussion Forum](https://github.com/1mb-dev/pi-gateway/discussions)
+- **Documentation**: [Wayhome Wiki](https://github.com/1mb-dev/wayhome/wiki)
+- **Issues**: [GitHub Issues](https://github.com/1mb-dev/wayhome/issues)
+- **Community**: [Discussion Forum](https://github.com/1mb-dev/wayhome/discussions)
 - **Updates**: Watch the repository for release notifications
 
 ---

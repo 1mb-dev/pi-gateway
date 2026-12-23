@@ -5,9 +5,9 @@ parent: Operations
 layout: default
 ---
 
-# Pi Gateway Usage Guide
+# Wayhome Usage Guide
 
-Daily operations and management guide for your Pi Gateway homelab system.
+Daily operations and management guide for your Wayhome homelab system.
 
 ## Table of Contents
 
@@ -43,11 +43,11 @@ The gateway can request a URL every 15 minutes while it is well. A service that 
 
 The URL stays in sudo's log, and other accounts on the Pi can see it while the command runs. Whoever has it can keep the check green. If that happens, make a new check.
 
-No request is sent while SSH, fail2ban, the firewall, WireGuard or its forwarding is down, when the list of security updates is missing or has expired, which takes a week, or when automatic updates have not worked for three days. A URL that answers with a redirect is refused: use the address it leads to. `journalctl -u pi-gateway-health` has the reason. The ping needs the firewall, and leaves out WireGuard when it is not set up.
+No request is sent while SSH, fail2ban, the firewall, WireGuard or its forwarding is down, when the list of security updates is missing or has expired, which takes a week, or when automatic updates have not worked for three days. A URL that answers with a redirect is refused: use the address it leads to. `journalctl -u wayhome-health` has the reason. The ping needs the firewall, and leaves out WireGuard when it is not set up.
 
 It shows that the gateway can reach out, not that anyone can reach in: a missing port forward stays unseen.
 
-To end it, delete `/etc/pi-gateway/health.curl` and run `sudo ./scripts/timers-setup.sh`.
+To end it, delete `/etc/wayhome/health.curl` and run `sudo ./scripts/timers-setup.sh`.
 
 ### System Health
 
@@ -318,15 +318,15 @@ sudo tail -f /var/log/ufw.log
 
 ```bash
 # Configure logrotate
-sudo nano /etc/logrotate.d/pi-gateway
+sudo nano /etc/logrotate.d/wayhome
 
 # Example configuration:
-/var/log/pi-gateway/*.log {
+/var/log/wayhome/*.log {
     weekly
     rotate 4
     compress
     notifempty
-    create 644 pi-gateway pi-gateway
+    create 644 wayhome wayhome
 }
 ```
 
@@ -337,7 +337,7 @@ sudo nano /etc/logrotate.d/pi-gateway
 crontab -e
 
 # Add line for hourly health check:
-0 * * * * /opt/pi-gateway/scripts/health-check.sh
+0 * * * * /opt/wayhome/scripts/health-check.sh
 ```
 
 ### Updates & Upgrades
@@ -358,11 +358,11 @@ sudo apt full-upgrade
 sudo apt autoremove
 ```
 
-#### Pi Gateway Updates
+#### Wayhome Updates
 
 ```bash
-# Update Pi Gateway
-cd /opt/pi-gateway
+# Update Wayhome
+cd /opt/wayhome
 git pull origin main
 
 # Run update script if available
@@ -427,13 +427,15 @@ sudo ufw delete [number]
 make backup
 ```
 
-This writes `pi-gateway-backup-<date>.tgz` to your home directory and prints the command that copies it to your computer. It holds the WireGuard server and its clients, the SSH host keys and settings, the keys that can log in, and the DuckDNS and health ping settings.
+This writes `wayhome-backup-<date>.tgz` to your home directory and prints the command that copies it to your computer. It holds the WireGuard server and its clients, the SSH host keys and settings, the keys that can log in, and the DuckDNS and health ping settings.
 
 The file is not encrypted. Whoever has it can connect to your home network as one of your VPN clients, pose as your gateway and, with DuckDNS set up, point your DuckDNS names elsewhere. A restore puts its files in place as root, so whoever can change it can take over the new gateway. Keep the copy where only you can read and change it, and delete the one on the Pi: a backup on the card is lost with the card.
 
 Make a new one after adding or removing a VPN client or an SSH key. An older one brings back access that was removed since.
 
 ### Restore
+
+A `pi-gateway-backup-<date>.tgz`, made before the project was called Wayhome, cannot be restored. Do not unpack it on the new card: setup refuses the card afterwards.
 
 On a new card, with Raspberry Pi OS and **the same account names** as before:
 
@@ -442,15 +444,15 @@ On a new card, with Raspberry Pi OS and **the same account names** as before:
 ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 
 # On your computer. Answer yes only to that fingerprint
-scp -o UserKnownHostsFile=/dev/null pi-gateway-backup-<date>.tgz you@192.168.1.100:
+scp -o UserKnownHostsFile=/dev/null wayhome-backup-<date>.tgz you@192.168.1.100:
 ssh -o UserKnownHostsFile=/dev/null you@192.168.1.100
 
 # On the Pi
-sudo tar -xzpf ~/pi-gateway-backup-<date>.tgz -C /
-git clone https://github.com/1mb-dev/pi-gateway.git
-cd pi-gateway
+sudo tar -xzpf ~/wayhome-backup-<date>.tgz -C /
+git clone https://github.com/1mb-dev/wayhome.git
+cd wayhome
 sudo ./setup.sh --non-interactive
-rm ~/pi-gateway-backup-<date>.tgz
+rm ~/wayhome-backup-<date>.tgz
 sudo reboot
 ```
 

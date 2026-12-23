@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Pi Gateway VPN Client Manager
+# Wayhome VPN Client Manager
 # Adds, removes and lists WireGuard clients
 #
 
@@ -15,7 +15,7 @@ readonly CLIENT_DIR="/etc/wireguard/clients"
 readonly VPN_PREFIX="10.13.13"
 
 check_requirements() {
-    check_root || exit 1
+    check_start || exit 1
 
     if ! command -v wg >/dev/null 2>&1; then
         error "WireGuard is not installed"
@@ -240,7 +240,7 @@ show_client() {
 
 show_help() {
     cat <<HELP
-Pi Gateway VPN Client Manager
+Wayhome VPN Client Manager
 
 Usage: sudo $(basename "$0") <command>
 
@@ -272,7 +272,7 @@ main() {
             list_clients
             ;;
         endpoint)
-            check_root || exit 1
+            check_start || exit 1
             if [[ $# -gt 1 ]]; then
                 set_endpoint "$name"
                 success "Clients added from now on connect to $(get_endpoint)"
@@ -281,7 +281,7 @@ main() {
             fi
             ;;
         dns)
-            check_root || exit 1
+            check_start || exit 1
             if [[ $# -gt 1 ]]; then
                 set_dns "$name" || exit 1
                 success "Clients added from now on use the DNS server $(get_dns)"

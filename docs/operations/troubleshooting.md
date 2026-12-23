@@ -5,7 +5,7 @@ parent: Operations
 layout: default
 ---
 
-# Pi Gateway Troubleshooting Guide
+# Wayhome Troubleshooting Guide
 
 Comprehensive troubleshooting guide for common issues and solutions.
 
@@ -627,7 +627,7 @@ sudo ufw status
 mount -o remount,rw /
 
 # Reset to defaults
-cd /opt/pi-gateway
+cd /opt/wayhome
 ./setup.sh --reset-config
 ```
 
@@ -641,7 +641,7 @@ cd /opt/pi-gateway
 # 2. Boot with new card
 # 3. Mount old SD card (USB adapter)
 # 4. Recover data from /home and /etc
-# 5. Reinstall Pi Gateway
+# 5. Reinstall Wayhome
 # 6. Restore configuration from backup
 ```
 
@@ -649,7 +649,7 @@ cd /opt/pi-gateway
 
 ```bash
 # System overview
-sudo ./scripts/service-status.sh         # Pi Gateway status
+sudo ./scripts/service-status.sh         # Wayhome status
 sudo systemctl --failed                 # Failed services
 df -h && free -h                       # Disk and memory
 vcgencmd measure_temp                   # Temperature
@@ -679,7 +679,7 @@ If you can't resolve an issue:
 
 1. **Gather Information**: Run diagnostic commands above
 2. **Check Logs**: Look for error messages in relevant logs
-3. **Search Issues**: Check [GitHub Issues](https://github.com/1mb-dev/pi-gateway/issues)
+3. **Search Issues**: Check [GitHub Issues](https://github.com/1mb-dev/wayhome/issues)
 4. **Create Issue**: Provide system info, logs, and steps to reproduce
 
 **Previous**: [Daily Operations]({{ site.baseurl }}/operations/daily-operations/) | **Back**: [Home]({{ site.baseurl }}/)

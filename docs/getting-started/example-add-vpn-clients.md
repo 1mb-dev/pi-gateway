@@ -8,7 +8,7 @@ layout: default
 
 # Add VPN Clients
 
-Each device gets its own client. Run these on the Pi, in the `pi-gateway` directory.
+Each device gets its own client. Run these on the Pi, in the `wayhome` directory.
 
 ## Add
 

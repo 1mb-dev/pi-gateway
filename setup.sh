@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Pi Gateway - Setup Script
+# Wayhome - Setup Script
 # Runs the phases in order and stops at the first that fails. Safe to run again.
 #
 
@@ -48,7 +48,7 @@ HEALTH_URL=""
 
 show_help() {
     cat <<HELP
-Pi Gateway Setup - SSH, WireGuard and firewall for a gateway at home
+Wayhome Setup - SSH, WireGuard and firewall for a gateway at home
 
 Usage: sudo $(basename "$0") [options]
 
@@ -206,7 +206,7 @@ show_next_steps() {
         echo "   Then, on this machine: sudo ./scripts/ssh-setup.sh --finalize"
         number=$((number + 1))
     fi
-    echo "$number. In the router, reserve the Pi's current address (DHCP reservation) before forwarding ports. A changed address breaks the forward."
+    echo "$number. In the router, reserve this machine's current address (DHCP reservation) before forwarding ports. A changed address breaks the forward."
     number=$((number + 1))
     if is_selected vpn; then
         echo "$number. In the router, forward UDP port $DEFAULT_VPN_PORT to $address"
@@ -232,10 +232,10 @@ show_next_steps() {
 main() {
     parse_arguments "$@"
     export DRY_RUN
-    check_root || exit 1
+    check_start || exit 1
     get_login_user >/dev/null || exit 1
 
-    echo "Pi Gateway $PI_GATEWAY_VERSION"
+    echo "Wayhome $WAYHOME_VERSION"
     if is_dry_run; then
         warning "Dry run: nothing will be changed"
     fi

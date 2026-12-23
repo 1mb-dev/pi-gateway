@@ -113,7 +113,7 @@ CASES
     write_file target 600 <<<"new"
     run_logged touch logged
     # bats has a run of its own, so ours is called in a fresh shell
-    bash -c 'source "$1"; DRY_RUN=true; run touch plain' _ "$PI_GATEWAY_ROOT/scripts/common.sh"
+    bash -c 'source "$1"; DRY_RUN=true; run touch plain' _ "$WAYHOME_ROOT/scripts/common.sh"
     [ -z "$(find . -type f)" ]
 }
 

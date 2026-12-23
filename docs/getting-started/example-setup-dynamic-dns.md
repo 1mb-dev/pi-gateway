@@ -15,13 +15,13 @@ Most home connections change their public address now and then. VPN clients need
 > CI runs this against a stand-in for DuckDNS. No update to the real service has been run.
 
 1. Log in at [duckdns.org](https://www.duckdns.org/), add a name, and note the token shown there.
-2. On the Pi, in the `pi-gateway` directory, with your name in place of `home`:
+2. On the Pi, in the `wayhome` directory, with your name in place of `home`:
 
 ```bash
 sudo ./scripts/timers-setup.sh --duckdns home
 ```
 
-It asks for the token, updates the name at once and then every 5 minutes. The token is stored in `/etc/pi-gateway/duckdns.curl`, readable by root only. If no endpoint is stored yet, new VPN clients connect to `home.duckdns.org`.
+It asks for the token, updates the name at once and then every 5 minutes. The token is stored in `/etc/wayhome/duckdns.curl`, readable by root only. If no endpoint is stored yet, new VPN clients connect to `home.duckdns.org`.
 
 Setup takes the same option. There the token comes from a file:
 
@@ -33,8 +33,8 @@ rm ~/token
 ### Check It
 
 ```bash
-sudo systemctl start pi-gateway-duckdns && echo updated
-systemctl list-timers 'pi-gateway-*'
+sudo systemctl start wayhome-duckdns && echo updated
+systemctl list-timers 'wayhome-*'
 getent ahostsv4 home.duckdns.org
 ```
 
@@ -45,7 +45,7 @@ The name must resolve to the public address the router shows. If the router show
 For another name or token, run the command again. New VPN clients then get the new name, unless you stored another endpoint. Clients added earlier keep the endpoint they were made with. To end it:
 
 ```bash
-sudo rm /etc/pi-gateway/duckdns.curl
+sudo rm /etc/wayhome/duckdns.curl
 sudo ./scripts/timers-setup.sh
 ```
 
@@ -59,7 +59,7 @@ sudo ./scripts/vpn-client-manager.sh endpoint home.example.org
 
 ## Problems
 
-`journalctl -u pi-gateway-duckdns` has the reason.
+`journalctl -u wayhome-duckdns` has the reason.
 
 | Message | Meaning |
 |---------|---------|

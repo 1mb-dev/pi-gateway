@@ -8,7 +8,7 @@ layout: default
 
 # Quick Install
 
-> **Not yet run on a Raspberry Pi.** CI runs the whole setup on Debian trixie, in containers. v1.4.0 cannot complete an install: use the `main` branch.
+> v1.4.0 cannot complete an install: use the `main` branch.
 
 The steps are in [Quick Start]({{ site.baseurl }}/getting-started/quick-start/). This page lists what setup does and how to check it.
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Pi Gateway - Health Ping
+# Wayhome - Health Ping
 # Requests a URL while the gateway is well. Whoever expects the request raises the alarm when it
 # stays away, so this also covers power, network and card failures.
 # timers-setup.sh installs a copy that root's timer runs, so it reads no other file of the project.
@@ -8,7 +8,7 @@
 
 set -uo pipefail
 
-readonly CONF="/etc/pi-gateway/health.curl"
+readonly CONF="/etc/wayhome/health.curl"
 
 unwell() {
     echo "No ping: $1" >&2
@@ -46,7 +46,7 @@ security_list_is_current || unwell "no current list of security updates, see sud
 # Renewed when the nightly upgrade went through. Until then the file setup wrote for it tells the
 # time since.
 stamp=/var/lib/apt/periodic/upgrade-stamp
-[[ -e "$stamp" ]] || stamp=/etc/apt/apt.conf.d/52pi-gateway
+[[ -e "$stamp" ]] || stamp=/etc/apt/apt.conf.d/52wayhome
 [[ -n "$(find "$stamp" -mtime -3 2>/dev/null)" ]] || unwell "automatic updates have not worked for three days, see journalctl -u apt-daily-upgrade"
 
 # -g: brackets in the URL are no list of URLs. A redirect is not followed: the answer could send
