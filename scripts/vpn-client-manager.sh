@@ -147,9 +147,11 @@ peer_keys() {
     sed -nE 's/^[[:space:]]*[Pp][Uu][Bb][Ll][Ii][Cc][Kk][Ee][Yy][[:space:]]*=[[:space:]]*([^[:space:]#]+).*/\1/p' "$SERVER_CONFIG"
 }
 
-# True unless every IPv4 address in wg0.conf is a single one, and none is this client's.
-may_have_peer() { # client file
+# True unless wg0.conf has no peer marked as this client's, every IPv4 address in it is a single
+# one, and none is this client's.
+may_have_peer() { # client file, name
     local address
+    ! grep -qxE "# Client: ${2//./\\.}[[:space:]]*" "$SERVER_CONFIG" || return 0
     address="$(value Address "$1")"
     address="${address%/32}"
     [[ "$address" =~ ^[0-9]+(\.[0-9]+){3}$ ]] || return 0
@@ -157,7 +159,7 @@ may_have_peer() { # client file
 }
 
 peer_addresses() {
-    sed -nE 's/^[[:space:]]*[Aa][Ll][Ll][Oo][Ww][Ee][Dd][Ii][Pp][Ss][[:space:]]*=([^#]*).*/\1/p' "$SERVER_CONFIG" | tr -d ' \t' | tr ',' '\n'
+    sed -nE 's/^[[:space:]]*[Aa][Ll][Ll][Oo][Ww][Ee][Dd][Ii][Pp][Ss][[:space:]]*=([^#]*).*/\1/p' "$SERVER_CONFIG" | tr -d ' \t\r' | tr ',' '\n'
 }
 
 remove_client() {
@@ -174,8 +176,8 @@ remove_client() {
 
     # With no peer left at all, as after a new server file, there is only the client's file to remove.
     if ! peer_keys | grep -xF "$key" >/dev/null; then
-        if may_have_peer "$file"; then
-            error "No peer in $SERVER_CONFIG has the key of '$name', so nothing was removed. Its access may be under another key: look for a peer that covers $(value Address "$file") and remove it by hand"
+        if may_have_peer "$file" "$name"; then
+            error "No peer in $SERVER_CONFIG has the key of '$name', so nothing was removed. Its access may be under another key: look for a peer that covers $(value Address "$file") and remove it by hand. If there is none, move $file away"
             return 1
         fi
         result="It had no peer in $SERVER_CONFIG"
