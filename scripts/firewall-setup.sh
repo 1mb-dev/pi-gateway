@@ -43,38 +43,6 @@ remove_old_route_rules() { # default interface
     done < <(ufw show added | grep "comment 'Pi Gateway VPN clients'")
 }
 
-# Every interface with a default route, not only the one in use: a Pi can be on a cable and Wi-Fi.
-get_uplinks() {
-    { ip -o -4 route show default && { [[ ! -e /proc/net/if_inet6 ]] || ip -o -6 route show default; }; } |
-        awk '{ for (i = 1; i < NF; i++) if ($i == "dev") print $(i + 1) }' | sort -u | xargs
-}
-
-# With passwords on, a rule that opens SSH to the internet must not stay unseen. A rule for
-# another interface, such as that of a second VPN, is the choice of whoever added it.
-check_no_open_ssh() {
-    local rules uplinks name source rule open="" limited=""
-    rules="$(other_ssh_rules)" || { error "Cannot tell which firewall rules open SSH"; return 1; }
-    uplinks="$(get_uplinks)" || { error "Cannot read the default routes"; return 1; }
-    while read -r name source rule; do
-        [[ -n "$name" ]] || continue
-        if ! rule_covers "$name" "$uplinks"; then
-            limited+="$name "
-        elif [[ "$source" == "any" ]] || { [[ "$source" == *:*/* ]] && ((${source##*/} < 32)); } ||
-            { [[ "$source" != *:* && "$source" == */* ]] && ((${source##*/} < 8)); }; then
-            open+="$rule"$'\n'
-        fi
-    done <<<"$rules"
-    if [[ -n "$open" ]]; then
-        error "SSH still accepts passwords, and these rules open it to every address:"
-        printf '%s' "$open" >&2
-        error "Find each in 'sudo ufw show added', delete it with 'sudo ufw delete <rule>', then run this again"
-        return 1
-    fi
-    if [[ -n "$limited" ]]; then
-        warning "Rules of your own also open SSH, passwords included, on: $(tr ' ' '\n' <<<"$limited" | sort -u | xargs)"
-    fi
-}
-
 main() {
     local login_user interface state=open
 

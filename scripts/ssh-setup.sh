@@ -61,7 +61,8 @@ as_user() {
 }
 
 read_authorized_keys() {
-    as_user cat "$LOGIN_HOME/.ssh/authorized_keys" "$LOGIN_HOME/.ssh/authorized_keys2" 2>/dev/null || true
+    # sshd skips spaces in front of a key.
+    { as_user cat "$LOGIN_HOME/.ssh/authorized_keys" "$LOGIN_HOME/.ssh/authorized_keys2" 2>/dev/null || true; } | sed 's/^[[:space:]]*//'
 }
 
 fingerprint() { # one key line
@@ -86,7 +87,7 @@ add_keys() {
             info "The key $(fingerprint "$line") is already there"
         elif grep -qF -- "$blob" <<<"$present"; then
             # A second line without them would lift the limits they set.
-            warning "The key $(fingerprint "$line") is already there, with options in front of it. It stays as it is"
+            warning "The key $(fingerprint "$line") is already there, with options in front of it. It stays as it is. Finalize needs a login with a key that has none"
         elif is_dry_run; then
             echo "[DRY-RUN] add the key $(fingerprint "$line") for $LOGIN_USER"
         else
@@ -363,6 +364,7 @@ setup_ssh() {
         # The way back from finalize: 2222 must not take passwords while it is open to everyone.
         if ! is_dry_run && command -v ufw >/dev/null &&
             ufw show added | grep -xF "ufw limit $DEFAULT_SSH_PORT/tcp comment '$SSH_RULE'" >/dev/null; then
+            check_no_open_ssh || exit 1
             check_sessions_stay_allowed || exit 1
             set_ssh_rules open || die "SSH is open to every address in the firewall, so password login stays off"
         fi
