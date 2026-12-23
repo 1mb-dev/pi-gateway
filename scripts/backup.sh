@@ -11,6 +11,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/common.sh"
 
 WORK_DIR=""
+PART=""
 FILES=() # relative to /
 KEYS=() # relative to WORK_DIR
 
@@ -65,7 +66,7 @@ main() {
     cd /
     if ! is_dry_run; then
         WORK_DIR="$(mktemp -d /run/wayhome-backup.XXXXXX)"
-        trap 'rm -rf "$WORK_DIR"' EXIT
+        trap 'rm -rf "$WORK_DIR"; rm -f "$PART"' EXIT
     fi
     collect "$user"
     if is_dry_run; then
@@ -80,10 +81,12 @@ main() {
     [[ ! -e "$file" ]] || die "$file is there already"
 
     # Written by the account itself: root would follow a link the account put there.
+    # It gets its name once it is whole.
+    PART="$file.part"
     # shellcheck disable=SC2016  # expanded by the inner shell
     if ! tar -cz --recursion "${FILES[@]}" ${KEYS[@]+--no-recursion -C "$WORK_DIR" "${KEYS[@]}"} |
-        runuser -u "$user" -- bash -c 'umask 077; set -C; cat >"$1" && sync "$1"' _ "$file"; then
-        runuser -u "$user" -- rm -f "$file"
+        runuser -u "$user" -- bash -c 'umask 077; set -C; cat >"$1" && sync "$1"' _ "$PART" ||
+        ! runuser -u "$user" -- mv "$PART" "$file"; then
         die "The backup was not written"
     fi
 

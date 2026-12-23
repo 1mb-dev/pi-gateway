@@ -104,7 +104,7 @@ disable_services() {
     local service
     print_section "Services"
 
-    for service in bluetooth hciuart triggerhappy avahi-daemon.socket avahi-daemon cups cups-browsed ModemManager; do
+    for service in bluetooth hciuart triggerhappy avahi-daemon.socket avahi-daemon cups.socket cups.path cups cups-browsed ModemManager; do
         if systemctl is-enabled --quiet "$service" 2>/dev/null; then
             run systemctl disable --quiet --now "$service"
             info "Disabled $service"

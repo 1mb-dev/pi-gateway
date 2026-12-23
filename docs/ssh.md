@@ -28,7 +28,7 @@ In both states root cannot log in.
 Finalize refuses, and leaves both ports and passwords as they are, when:
 
 - no key login from another machine is open on port 2222
-- a key whose private half is on the gateway can log in
+- it finds, directly in your home directory or `~/.ssh` on the gateway, the private half of a key that can log in
 - another file in the sshd configuration overrides these settings, or has a `Match` block
 
 ## A shorter command

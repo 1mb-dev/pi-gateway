@@ -33,11 +33,11 @@ parse_arguments() {
         case "$1" in
             --ssh-key-file)
                 [[ -r "${2:-}" ]] || die "Cannot read the key file '${2:-}'"
-                NEW_KEYS="$(read_public_keys <"$2")" || exit 1
+                NEW_KEYS+="$(read_public_keys <"$2")"$'\n' || exit 1
                 shift
                 ;;
             --ssh-key)
-                NEW_KEYS="$(read_public_keys <<<"${2:-}")" || exit 1
+                NEW_KEYS+="$(read_public_keys <<<"${2:-}")"$'\n' || exit 1
                 shift
                 ;;
             --finalize) FINALIZE=true ;;
@@ -82,6 +82,7 @@ add_keys() {
 
     present="$(read_authorized_keys | grep -vE '^[[:space:]]*#' || true)"
     while IFS= read -r line; do
+        [[ -n "$line" ]] || continue
         blob="$(awk '{ print $2 }' <<<"$line")"
         if grep -E '^(ssh-|ecdsa-|sk-)' <<<"$present" | grep -F -- "$blob" >/dev/null; then
             info "The key $(fingerprint "$line") is already there"
@@ -99,6 +100,7 @@ add_keys() {
                 [[ -z "$(tail -c 1 .ssh/authorized_keys)" ]] || echo >>.ssh/authorized_keys
                 printf "%s\n" "$KEY" >>.ssh/authorized_keys
             ' _ "$LOGIN_HOME" || die "Cannot write the authorized keys of $LOGIN_USER"
+            present+=$'\n'"$line"
             success "The key $(fingerprint "$line") can log in as $LOGIN_USER"
         fi
     done <<<"$NEW_KEYS"
@@ -136,8 +138,8 @@ print_keys() {
 # The private half of a login key belongs on the computer you log in from, not here.
 check_no_local_keys() {
     local file line print private="" found=false
-    for file in "$LOGIN_HOME"/.ssh/*; do
-        if [[ -f "$file" ]] && as_user grep -q 'PRIVATE KEY' "$file" 2>/dev/null; then
+    for file in "$LOGIN_HOME"/* "$LOGIN_HOME"/.ssh/*; do
+        if [[ -f "$file" ]] && as_user head -c 1024 "$file" 2>/dev/null | grep -a 'PRIVATE KEY' >/dev/null; then
             private+="$(as_user ssh-keygen -l -f "$file" 2>/dev/null | awk '{ print $2 }') "
         fi
     done
@@ -244,14 +246,14 @@ check_candidate() { # open|final
 }
 
 # What sshd is told to listen on, compared with what it has. A port another program holds, or a
-# reload that failed, shows up only here.
+# reload that failed, shows up only here. sshd names an address twice when two files give its port.
 wait_for_sshd() {
     local wanted listening i
-    wanted="$(sshd_settings "$LOGIN_USER" | awk '/^listenaddress / { print $2 }' | sort)"
+    wanted="$(sshd_settings "$LOGIN_USER" | awk '/^listenaddress / { print $2 }' | sort -u)"
     # sshd names them all the same when the kernel runs without IPv6.
     [[ -e /proc/net/if_inet6 ]] || wanted="$(grep -v '^\[' <<<"$wanted" || true)"
     for ((i = 0; i < 20; i++)); do
-        listening="$(ss -Hltnp | awk '/"sshd"/ { print $4 }' | sort)"
+        listening="$(ss -Hltnp | awk '/"sshd"/ { print $4 }' | sort -u)"
         if [[ -n "$wanted" && "$listening" == "$wanted" ]]; then
             return 0
         fi
@@ -333,6 +335,9 @@ has_key_login() {
 
 finalize() {
     print_section "Finalize SSH"
+
+    add_keys
+    is_dry_run || check_final_has_key "$LOGIN_USER" || exit 1
 
     # A finalized file with a daemon or firewall that did not follow is an interrupted run. Only
     # the login test is skipped for it: passwords may already be off.

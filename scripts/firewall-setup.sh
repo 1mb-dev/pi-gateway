@@ -25,7 +25,7 @@ remove_old_route_rules() { # default interface
 main() {
     local login_user interface state=open vpn=false
 
-    # From setup.sh: in a dry run the VPN phase leaves no wg0.conf behind.
+    # From setup.sh, which runs this before the VPN phase writes wg0.conf.
     if [[ "${1:-}" == "--vpn" ]]; then
         vpn=true
         shift
@@ -43,7 +43,8 @@ main() {
     if [[ "$vpn" == "false" && -d "${WG_CONFIG%/*}" && ! -x "${WG_CONFIG%/*}" ]]; then
         warning "Only a run with sudo can tell whether the VPN is installed. If it is, its rules are missing below"
     fi
-    if is_ssh_final "$login_user"; then
+    # Without sudo, sshd does not say what it runs with.
+    if is_ssh_final "$login_user" || { [[ $EUID -ne 0 ]] && has_final_dropin; }; then
         state=final
     fi
     # Before the first change: a check that fails must leave the owner's rules as they were.

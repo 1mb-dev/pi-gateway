@@ -169,7 +169,7 @@ get_endpoint() {
     [[ -f "$WAYHOME_SETUP_CONF" ]] && sed -n 's/^ENDPOINT=//p' "$WAYHOME_SETUP_CONF" | grep .
 }
 
-readonly IPV6_PATTERN='^[0-9A-Fa-f:]*:[0-9A-Fa-f:.]*$'
+readonly IPV6_PATTERN='^[0-9A-Fa-f]*:[0-9A-Fa-f]*:[0-9A-Fa-f:.]*$'
 
 check_endpoint() {
     local name='^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$'
@@ -189,9 +189,13 @@ set_endpoint() {
 }
 
 store_setting() { # name, value
+    local others=""
     run mkdir -p "$WAYHOME_CONFIG_DIR" || return 1
-    { [[ ! -f "$WAYHOME_SETUP_CONF" ]] || sed "/^$1=/d" "$WAYHOME_SETUP_CONF"; echo "$1=$2"; } |
-        write_file "$WAYHOME_SETUP_CONF" 600
+    if ! is_dry_run && [[ -f "$WAYHOME_SETUP_CONF" ]]; then
+        others="$(sed "/^$1=/d" "$WAYHOME_SETUP_CONF")" || return 1
+    fi
+    write_file "$WAYHOME_SETUP_CONF" 600 <<<"${others:+$others
+}$1=$2"
 }
 
 # --- DNS servers of the VPN clients -----------------------------------------------------------
