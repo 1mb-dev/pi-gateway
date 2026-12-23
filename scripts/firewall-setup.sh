@@ -53,7 +53,6 @@ main() {
     fi
 
     run_logged ufw default deny incoming || die "ufw refused a default"
-    run_logged ufw default allow outgoing || die "ufw refused a default"
     run_logged ufw default deny routed || die "ufw refused a default"
 
     set_ssh_rules "$state" || die "Cannot set the SSH rules"

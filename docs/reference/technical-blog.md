@@ -214,7 +214,6 @@ The firewall uses UFW (Uncomplicated Firewall) for rule management, but the simp
 ```bash
 # Default policies
 ufw default deny incoming
-ufw default allow outgoing
 
 # Explicit allowances
 ufw limit 2222/tcp    # SSH, once finalized. Before that, local network only
