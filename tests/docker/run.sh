@@ -300,8 +300,11 @@ scenario_flow() {
     fails "status sees a firewall that is off" owner 'sudo ./scripts/service-status.sh'
     gw 'ufw --force enable' >/dev/null
 
-    gw 'systemctl stop wg-quick@wg0; mv /etc/wireguard/wg0.conf /root/wg0.conf'
-    fails "status sees a VPN that lost its server file" owner 'sudo ./scripts/service-status.sh'
+    gw 'mv /etc/wireguard/wg0.conf /root/wg0.conf'
+    refuses "status sees a running VPN that lost its server file" "wg0.conf is missing" owner 'sudo ./scripts/service-status.sh'
+    # The file is needed to stop it.
+    gw 'mv /root/wg0.conf /etc/wireguard/wg0.conf; systemctl stop wg-quick@wg0; mv /etc/wireguard/wg0.conf /root/wg0.conf'
+    refuses "status sees it when the VPN is down" "wg0.conf is missing" owner 'sudo ./scripts/service-status.sh'
     gw 'mv /root/wg0.conf /etc/wireguard/wg0.conf; systemctl start wg-quick@wg0'
     gw 'useradd -m bob; sed -i "s/^AllowUsers .*/AllowUsers bob owner/" /etc/ssh/sshd_config.d/10-pi-gateway.conf'
     ok "finalize succeeds beside an account without a key, and names it" owner "set -o pipefail; $finalize | grep 'bob has no key'"
@@ -333,10 +336,15 @@ scenario_flow() {
     docker exec -d "$NET-outside" bash -c "$KEY_SSH -b $INTERNET -p 2222 owner@$GW sleep 60"
     sleep 3
     gw 'rm /etc/ssh/sshd_config.d/10-pi-gateway.conf; systemctl reload ssh'
-    refuses "taking finalize back refuses to shut out a session from the internet" "outside the local network" owner 'sudo ./scripts/ssh-setup.sh'
-    ok "its way in is still there" gw 'ufw show added | grep "^ufw limit 2222/tcp"'
-    outside 'pkill ssh' >/dev/null 2>&1
-    sleep 1
+    gw 'ufw allow in on eth0 to any port 2222 proto tcp' >/dev/null 2>&1
+    rules_before="$(rules)"
+    refuses "taking finalize back refuses beside a rule that opens ssh" "open it to every address" owner 'sudo ./scripts/ssh-setup.sh'
+    ok "refusing changed no firewall rule" same "$rules_before" "$(rules)"
+    gw 'ufw delete allow in on eth0 to any port 2222 proto tcp' >/dev/null 2>&1
+    rules_before="$(rules)"
+    refuses "it refuses to shut out a session from the internet" "outside the local network" owner 'sudo ./scripts/ssh-setup.sh'
+    ok "refusing changed no firewall rule, again" same "$rules_before" "$(rules)"
+    ok "the command it names ends that session" owner "\$(sudo ./scripts/ssh-setup.sh 2>&1 | grep -oE 'sudo kill [0-9]+') && sleep 1 && ! ss -Htn state established '( sport = :2222 )' | grep -F $INTERNET"
     ok "finalize can be taken back" owner 'sudo ./scripts/ssh-setup.sh'
     ok "ssh listens on 22 and 2222 again" sshd_ports '22 2222'
     ok "port 2222 is allowed from the LAN only, before the firewall phase runs" only_from_lan 2222
@@ -388,7 +396,9 @@ scenario_nokey() {
     owner 'sed -i "s|^ssh-|from=\"10.255.0.0/16\" ssh-|" ~/.ssh/authorized_keys; cp ~/.ssh/authorized_keys ~/keys-before'
     ok "a key with options is named" owner 'set -o pipefail; sudo ./scripts/ssh-setup.sh --ssh-key-file ~/key.pub | grep "with options"'
     ok "its options stay the only way in" owner 'grep "^from=" ~/keys-before && cmp ~/keys-before ~/.ssh/authorized_keys'
-    owner 'cp ~/key.pub ~/.ssh/authorized_keys; rm ~/keys-before'
+    owner 'sed "s/^/  /" ~/key.pub > ~/.ssh/authorized_keys; rm ~/keys-before'
+    ok "a key behind spaces counts as a plain one" owner 'set -o pipefail; sudo ./scripts/ssh-setup.sh --ssh-key-file ~/key.pub | grep "already there$"'
+    owner 'cp ~/key.pub ~/.ssh/authorized_keys'
     gw 'systemctl stop ssh; ls -d /run/sshd' >/dev/null 2>&1
     ok "ssh setup repairs a stopped sshd" owner 'sudo ./scripts/ssh-setup.sh'
     gw 'mkdir -p /run/sshd; systemctl start ssh' >/dev/null 2>&1
@@ -516,6 +526,11 @@ scenario_clients() {
     gw 'cp /etc/wireguard/wg0.conf /root/wg'
     owner "$manage add third" >/dev/null 2>&1
     gw 'cat /root/wg > /etc/wireguard/wg0.conf'
+    owner "$manage add marked" >/dev/null 2>&1
+    gw 'sed -i "/^# Client: marked/,\$ { s|^PublicKey = .*|PublicKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=|; s|^AllowedIPs = .*|AllowedIPs = 10.13.13.99/32| }" /etc/wireguard/wg0.conf'
+    ok "a peer marked as a client's has another key and address" gw 'grep -A 3 "^# Client: marked" /etc/wireguard/wg0.conf | grep "10.13.13.99/32"'
+    refuses "removing that client is refused" "nothing was removed" owner "$manage remove marked"
+    gw 'cat /root/wg > /etc/wireguard/wg0.conf; rm /etc/wireguard/clients/marked.conf'
     ok "a client without a peer, as after a new server file, can be removed and added again" owner "$manage remove third | tee /dev/stderr | grep 'had no peer' && $manage add third && $manage remove third | grep 'access has ended'"
     fails "the second peer is gone from wg0.conf and from the interface" gw "{ cat /etc/wireguard/wg0.conf; wg show wg0 peers; } | grep -F '$second_key'"
     fails "the second no longer reaches the gateway" client 'ping -I wg0 -c 2 -W 2 10.13.13.1'
