@@ -368,8 +368,13 @@ main() {
     echo "🔧 Core Services:"
     for service in "${!SERVICES[@]}"; do
         # The package brings the unit, setup brings the file: without it the VPN was not chosen.
-        if [[ "$service" == "wg-quick@wg0" && ! -e "$WG_CONFIG" ]] && ! systemctl is-enabled --quiet "$service" 2>/dev/null; then
-            info "WireGuard VPN: not set up"
+        if [[ "$service" == "wg-quick@wg0" && ! -e "$WG_CONFIG" ]]; then
+            if systemctl is-enabled --quiet "$service" 2>/dev/null || systemctl is-active --quiet "$service"; then
+                error "WireGuard VPN: $WG_CONFIG is missing, so it cannot start again"
+                FAILED_SERVICES=$((FAILED_SERVICES + 1))
+            else
+                info "WireGuard VPN: not set up"
+            fi
             continue
         fi
         check_systemd_service "$service" "${SERVICES[$service]}" || true
