@@ -211,7 +211,7 @@ read_dns() {
             # 0 and 127 are the client itself.
             [[ "$address" =~ ^$octet(\.$octet){3}$ && ! "$address" =~ ^(0|127)\. ]] || { list=""; break; }
             # A client in the same network would send the tunnel's own packets into the tunnel.
-            if ip -4 -o address show 2>/dev/null | grep -v ' wg0 ' | grep -F " $address/" >/dev/null; then
+            if [[ "$address" != "10.13.13.1" && "$(ip -4 route get "$address" 2>/dev/null)" == "local "* ]]; then
                 error "$address is this gateway. VPN clients reach it at 10.13.13.1: give that address"
                 return 1
             fi
@@ -232,7 +232,10 @@ get_dns() {
 set_dns() {
     local servers
     servers="$(read_dns "$1")" || return 1
-    store_setting DNS "$servers"
+    store_setting DNS "$servers" || return 1
+    if [[ ", $servers," == *", 10.13.13.1,"* ]]; then
+        info "Open the DNS port of this gateway to VPN clients: sudo ufw allow in on wg0 to any port 53"
+    fi
 }
 
 # --- DuckDNS and the health ping --------------------------------------------------------------

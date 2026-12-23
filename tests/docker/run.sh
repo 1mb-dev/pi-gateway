@@ -528,7 +528,12 @@ scenario_clients() {
     ok "with no DNS server stored, clients use Cloudflare" gw 'grep -x "DNS = 1.1.1.1, 1.0.0.1" /etc/wireguard/clients/first.conf'
     refuses "a DNS server that is not one is refused" "DNS server must be" owner "$manage dns 'x; id'"
     refuses "the gateway's own address in the network is refused" "give that address" owner "$manage dns $GW"
-    ok "its address in the VPN is not" owner "$manage dns 10.13.13.1"
+    ok "its address in the VPN is not, and the firewall rule it needs is named" owner "$manage dns 10.13.13.1 2>&1 | grep 'sudo ufw allow in on wg0 to any port 53'"
+    gw 'ip link add ptp type dummy && ip addr add 10.8.0.6 peer 10.8.0.5/32 dev ptp && ip link set ptp up'
+    refuses "its address on a link with one other machine is refused" "give that address" owner "$manage dns 10.8.0.6"
+    ok "the address of that machine is not" owner "$manage dns 10.8.0.5"
+    gw 'ip link del ptp'
+    owner "$manage dns 10.13.13.1" >/dev/null 2>&1
     ok "add dnstest with it" owner "$manage add dnstest"
     ok "that client connects" tunnel_up /etc/wireguard/clients/dnstest.conf
     client 'wg-quick down wg0' >/dev/null 2>&1
