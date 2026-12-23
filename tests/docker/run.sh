@@ -377,10 +377,17 @@ while True: s.sendto(b"answer", s.recvfrom(99)[1])'
     ok_after_setup "it changes nothing" same "$before" "$(snapshot)"
 
     gw 'printf "net.ipv4.ip_forward=0\nnet.ipv6.conf.all.forwarding=0\n" > /etc/sysctl.d/00-harness.conf'
+    # Stands in for Docker, beside a tunnel that is slow to start.
+    gw 'printf "[Service]\nType=oneshot\nExecStart=/bin/sh -c \"ip -4 addr show wg0 > /root/docker-saw\"\n[Install]\nWantedBy=multi-user.target\n" > /etc/systemd/system/docker.service
+        mkdir -p /etc/systemd/system/wg-quick@wg0.service.d
+        printf "[Service]\nExecStartPre=/bin/sleep 5\n" > /etc/systemd/system/wg-quick@wg0.service.d/slow.conf
+        systemctl enable docker' >/dev/null 2>&1
     docker restart -t 10 "$NET-gw" >/dev/null
     wait_boot gw
     route
     echo "# after a restart"
+    ok "Docker starts once the VPN address is there" gw 'grep -F 10.13.13.1/24 /root/docker-saw'
+    gw 'systemctl disable docker; rm /etc/systemd/system/docker.service /etc/systemd/system/wg-quick@wg0.service.d/slow.conf; systemctl daemon-reload' >/dev/null 2>&1
     check_final
     ok "the client reconnects" tunnel_up /etc/wireguard/clients/phone.conf
     ok "the client has a handshake" handshake
