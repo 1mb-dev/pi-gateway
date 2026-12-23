@@ -17,7 +17,7 @@ readonly PACKAGES=(
     openssh-server ufw iptables nftables fail2ban python3-systemd
     wireguard-tools qrencode unattended-upgrades ca-certificates curl
     # Tools for the administrator
-    wget git unzip gnupg lsb-release htop iotop nethogs tcpdump nmap python3 tree vim nano
+    git lsb-release tcpdump python3 nano
 )
 
 apt_get() {
