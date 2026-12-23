@@ -354,7 +354,11 @@ while True: s.sendto(b"answer", s.recvfrom(99)[1])'
     rules_before="$(rules)"
     refuses "taking finalize back refuses beside a rule that opens ssh" "open it to every address" owner 'sudo ./scripts/ssh-setup.sh'
     ok "refusing changed no firewall rule" same "$rules_before" "$(rules)"
-    gw 'ufw delete allow in on eth0 to any port 2222 proto tcp' >/dev/null 2>&1
+    gw 'ufw delete allow in on eth0 to any port 2222 proto tcp; ufw allow 2222/tcp' >/dev/null 2>&1
+    ok "a rule for the same port takes the place of the one finalize added" gw 'ufw show added | grep -x "ufw allow 2222/tcp" && ! ufw show added | grep "^ufw limit 2222/tcp"'
+    refuses "it refuses beside that rule too" "open it to every address" owner 'sudo ./scripts/ssh-setup.sh'
+    ok "ssh does not listen on 2222" sshd_ports '22'
+    gw 'ufw limit 2222/tcp comment "Wayhome SSH"' >/dev/null 2>&1
     rules_before="$(rules)"
     refuses "it refuses to shut out a session from the internet" "outside the local network" owner 'sudo ./scripts/ssh-setup.sh'
     ok "refusing changed no firewall rule, again" same "$rules_before" "$(rules)"
@@ -364,6 +368,12 @@ while True: s.sendto(b"answer", s.recvfrom(99)[1])'
     ok "port 2222 is allowed from the LAN only, before the firewall phase runs" only_from_lan 2222
     ok "the firewall phase finishes after it" owner 'sudo ./scripts/firewall-setup.sh'
     ok "port 2222 is allowed from the LAN only again" only_from_lan 2222
+
+    gw 'ufw --force reset && ufw --force enable' >/dev/null 2>&1
+    fails "with the firewall on and no rule for ssh, nobody can log in" client "$KEY_SSH -p 2222 owner@$GW true"
+    ok "ssh setup finishes then" owner 'sudo ./scripts/ssh-setup.sh'
+    ok "the local network can log in again" client "$KEY_SSH -p 2222 owner@$GW true"
+    ok "and nobody else" only_from_lan 2222
 }
 
 scenario_nokey() {
@@ -438,6 +448,11 @@ scenario_nokey() {
     gw 'systemctl stop ssh; ls -d /run/sshd' >/dev/null 2>&1
     ok "ssh setup repairs a stopped sshd" owner 'sudo ./scripts/ssh-setup.sh'
     gw 'mkdir -p /run/sshd; systemctl start ssh' >/dev/null 2>&1
+
+    gw 'rm /etc/ssh/sshd_config.d/10-wayhome.conf; systemctl reload ssh; ufw allow 2222/tcp comment "Mine"' >/dev/null 2>&1
+    refuses "ssh setup refuses beside a rule that opens 2222" "open it to every address" owner 'sudo ./scripts/ssh-setup.sh'
+    ok "ssh does not listen on 2222 then" sshd_ports '22'
+    gw 'ufw delete allow 2222/tcp' >/dev/null 2>&1
 
     gw 'rm /etc/sysctl.d/99-wayhome-vpn.conf; sysctl -qw net.ipv4.ip_forward=0
         systemctl stop wg-quick@wg0; grep PrivateKey /etc/wireguard/wg0.conf > /root/old-key' >/dev/null 2>&1

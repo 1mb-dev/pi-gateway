@@ -364,12 +364,12 @@ setup_ssh() {
         install_dropin final || die "SSH setup failed"
         success "SSH stays finalized: port $DEFAULT_SSH_PORT, keys only"
     else
-        # The way back from finalize: 2222 must not take passwords while it is open to everyone.
-        if ! is_dry_run && command -v ufw >/dev/null &&
-            ufw show added | grep -xF "ufw limit $DEFAULT_SSH_PORT/tcp comment '$SSH_RULE'" >/dev/null; then
+        # SSH can take passwords from here on, so no rule may open it to everyone, whoever added it.
+        # Ours go in now: a rule deleted for that can be the only one that let the owner in.
+        if ! is_dry_run && command -v ufw >/dev/null; then
             check_no_open_ssh || exit 1
             check_sessions_stay_allowed || exit 1
-            set_ssh_rules open || die "SSH is open to every address in the firewall, so password login stays off"
+            set_ssh_rules open || die "Cannot set the SSH rules"
         fi
         install_dropin open || die "SSH setup failed"
         success "SSH listens on ports 22 and $DEFAULT_SSH_PORT"
