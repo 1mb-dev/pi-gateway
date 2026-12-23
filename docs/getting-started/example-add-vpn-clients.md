@@ -35,7 +35,14 @@ sudo ./scripts/vpn-client-manager.sh dns google
 sudo ./scripts/vpn-client-manager.sh dns 192.168.1.53
 ```
 
-Give IPv4 addresses, with commas between them if there are two. A server on another machine in your network works, as long as it answers the gateway. One on the gateway itself needs a firewall rule of its own.
+Give IPv4 addresses, with commas between them if there are two. A server on another machine in your network works, as long as it answers the gateway.
+
+For a server on the gateway itself, give `10.13.13.1` and open its port to VPN clients:
+
+```bash
+sudo ./scripts/vpn-client-manager.sh dns 10.13.13.1
+sudo ufw allow in on wg0 to any port 53
+```
 
 A client keeps the DNS server it was made with. To change one, remove it and add it again.
 

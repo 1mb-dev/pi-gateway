@@ -247,6 +247,14 @@ scenario_flow() {
     ok "a client can be added" owner 'sudo ./scripts/vpn-client-manager.sh add phone'
     ok "the client reaches the gateway through the tunnel" tunnel_up /etc/wireguard/clients/phone.conf
     ok "the client reaches another network, from the gateway's address" same "$(client "nc -w 4 $FAR 8080")" "$GW"
+    docker exec -d "$NET-gw" python3 -c 'import socket
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.bind(("10.13.13.1", 53))
+while True: s.sendto(b"answer", s.recvfrom(99)[1])'
+    sleep 1
+    fails "a DNS server on the gateway is closed to clients" client 'echo | nc -u -w 2 10.13.13.1 53 | grep answer'
+    gw 'ufw allow in on wg0 to any port 53' >/dev/null 2>&1
+    ok "the documented rule opens it" client 'echo | nc -u -w 2 10.13.13.1 53 | grep answer'
+    gw 'ufw delete allow in on wg0 to any port 53' >/dev/null 2>&1
     docker exec -d "$NET-client" socat TCP-LISTEN:8081,fork,reuseaddr 'SYSTEM:echo open'
     sleep 1
     ok "the gateway reaches a port on the client" gw 'timeout 4 bash -c "< /dev/tcp/10.13.13.2/8081"'
@@ -519,6 +527,12 @@ scenario_clients() {
     ok "client files are 0600 and carry the endpoint" gw "[[ \"\$(stat -c %a /etc/wireguard/clients/first.conf /etc/wireguard/clients/second.conf | xargs)\" == '600 600' ]] && grep -x 'Endpoint = $ENDPOINT:51820' /etc/wireguard/clients/first.conf"
     ok "with no DNS server stored, clients use Cloudflare" gw 'grep -x "DNS = 1.1.1.1, 1.0.0.1" /etc/wireguard/clients/first.conf'
     refuses "a DNS server that is not one is refused" "DNS server must be" owner "$manage dns 'x; id'"
+    refuses "the gateway's own address in the network is refused" "give that address" owner "$manage dns $GW"
+    ok "its address in the VPN is not" owner "$manage dns 10.13.13.1"
+    ok "add dnstest with it" owner "$manage add dnstest"
+    ok "that client connects" tunnel_up /etc/wireguard/clients/dnstest.conf
+    client 'wg-quick down wg0' >/dev/null 2>&1
+    owner "$manage remove dnstest" >/dev/null 2>&1
     ok "a DNS server of the owner's can be stored" owner "$manage dns 192.168.1.53"
     ok "the endpoint stays stored next to it" same "$(owner "$manage endpoint")" "$ENDPOINT"
     ok "add dnstest" owner "$manage add dnstest"

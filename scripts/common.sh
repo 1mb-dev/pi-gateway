@@ -210,6 +210,11 @@ read_dns() {
         for address in "${addresses[@]}"; do
             # 0 and 127 are the client itself.
             [[ "$address" =~ ^$octet(\.$octet){3}$ && ! "$address" =~ ^(0|127)\. ]] || { list=""; break; }
+            # A client in the same network would send the tunnel's own packets into the tunnel.
+            if ip -4 -o address show 2>/dev/null | grep -v ' wg0 ' | grep -F " $address/" >/dev/null; then
+                error "$address is this gateway. VPN clients reach it at 10.13.13.1: give that address"
+                return 1
+            fi
             list+="${list:+, }$address"
         done
     fi
