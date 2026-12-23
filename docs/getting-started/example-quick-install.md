@@ -22,6 +22,7 @@ The steps are in [Quick Start]({{ site.baseurl }}/getting-started/quick-start/).
 | SSH Setup | Adds port 2222 beside 22, adds your key, turns off root login |
 | VPN Setup | Creates the WireGuard server on UDP 51820 |
 | Firewall | Denies incoming traffic except SSH and WireGuard |
+| Timers, only if asked for | [DuckDNS updates]({{ site.baseurl }}/getting-started/example-setup-dynamic-dns/) and the [health ping]({{ site.baseurl }}/operations/daily-operations/#health-ping) |
 
 It makes no login key on the Pi. The key you log in with is made on your computer and stays there.
 

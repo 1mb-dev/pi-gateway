@@ -181,20 +181,13 @@ echo "192.168.1.100 pi-gateway.local" | sudo tee -a /etc/hosts
 sudo ./scripts/service-status.sh
 ```
 
+To be told when the gateway goes silent, set up the [health ping]({{ site.baseurl }}/operations/daily-operations/#health-ping).
+
 ## Backup & Recovery
 
 ### 1. Disaster Recovery
 
-```bash
-# Emergency restoration procedure
-# 1. Fresh Pi OS installation
-# 2. Clone Pi Gateway repository
-# 3. Run setup
-
-git clone https://github.com/1mb-dev/pi-gateway.git
-cd pi-gateway
-sudo ./setup.sh
-```
+Make a backup with `make backup` and keep it off the Pi. [Restore]({{ site.baseurl }}/operations/daily-operations/#restore) lists the steps for a new card.
 
 ## Security Best Practices
 
@@ -307,7 +300,7 @@ sudo ./scripts/firewall-setup.sh
 - [ ] Firewall rules configured
 - [ ] VPN server operational
 - [ ] DNS configuration working
-- [ ] Backup system tested
+- [ ] Backup restored once on a spare card
 
 ### Security Verification
 
@@ -321,7 +314,7 @@ sudo ./scripts/firewall-setup.sh
 ### Performance Validation
 
 - [ ] System performance tuned
-- [ ] Backup schedule verified
+- [ ] Backup copied off the Pi after the last client change
 
 ### Documentation
 

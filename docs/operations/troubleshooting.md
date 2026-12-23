@@ -208,6 +208,15 @@ sudo ss -ulpn | grep 51820
 sudo systemctl restart wg-quick@wg0
 ```
 
+#### Problem: ``wg0' already exists``
+
+`/etc/wireguard/wg0.conf` was missing when the service stopped, so the interface stayed behind. Put the file back, then:
+
+```bash
+sudo ip link delete wg0
+sudo systemctl restart wg-quick@wg0
+```
+
 #### Problem: VPN clients can't connect
 
 ```bash
@@ -487,8 +496,7 @@ ps aux | grep -E "(nc|netcat|socat)"
 # Review UFW logs for blocked attempts
 sudo tail -f /var/log/ufw.log
 
-# Check for rootkits (install rkhunter)
-sudo apt install rkhunter
+# Check for rootkits. Programs updated since setup are reported as changed
 sudo rkhunter --check
 ```
 
