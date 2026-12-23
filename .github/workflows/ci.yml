@@ -1,9 +1,7 @@
 name: Pi Gateway CI
 
-# Lint, formatting and unit tests. Nothing here runs a real install, so green does not mean the
-# scripts work. The unit tests run them in mock mode, which prints fixed output for two scripts,
-# and the hardening test passes while that script exits 1. The Docker test logs a failed
-# hardening run as a warning, so it cannot gate.
+# Lint, formatting, unit tests, and the real setup in Debian trixie containers. No Raspberry Pi is
+# involved, so green says nothing about Pi hardware or Raspberry Pi OS.
 on:
   push:
     branches: [main]
@@ -54,6 +52,21 @@ jobs:
       - name: Run unit tests
         run: make test-unit
 
+  setup:
+    name: Setup in Containers
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      # Containers share the runner's kernel and cannot load modules into it.
+      - name: Load WireGuard
+        run: sudo modprobe wireguard
+
+      - name: Run setup and check the result
+        run: make test-docker
+
   secret-scan:
     name: Secret Scan
     uses: 1mb-dev/.github/.github/workflows/secret-scan.yml@main
@@ -61,7 +74,7 @@ jobs:
   ci-result:
     name: CI Result
     runs-on: ubuntu-latest
-    needs: [lint-and-format, unit-tests, secret-scan]
+    needs: [lint-and-format, unit-tests, setup, secret-scan]
     if: always()
     steps:
       - name: Require every job

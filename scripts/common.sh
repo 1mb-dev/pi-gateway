@@ -1,209 +1,442 @@
 #!/bin/bash
 #
 # Pi Gateway - Common Utilities
-# Shared functions and constants
+# Paths, constants and helpers shared by setup.sh and the scripts beside this file
 #
 
-# Ensure this file is sourced only once
 if [[ -n "${PI_GATEWAY_COMMON_LOADED:-}" ]]; then
     return 0
 fi
 readonly PI_GATEWAY_COMMON_LOADED=1
 
-# Script information
-readonly PI_GATEWAY_ROOT="${PI_GATEWAY_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+PI_GATEWAY_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+readonly PI_GATEWAY_ROOT
 PI_GATEWAY_VERSION="$(cat "$PI_GATEWAY_ROOT/VERSION" 2>/dev/null || echo unknown)"
 readonly PI_GATEWAY_VERSION
 
-# Common paths
+# Every path the scripts create, except those another package reads from a fixed place.
 readonly PI_GATEWAY_LOG_DIR="/var/log/pi-gateway"
+readonly PI_GATEWAY_LOG_FILE="$PI_GATEWAY_LOG_DIR/setup.log"
 readonly PI_GATEWAY_CONFIG_DIR="/etc/pi-gateway"
+readonly PI_GATEWAY_SETUP_CONF="$PI_GATEWAY_CONFIG_DIR/setup.conf"
 readonly PI_GATEWAY_BACKUP_DIR="/var/backups/pi-gateway"
-readonly PI_GATEWAY_RUN_DIR="/var/run/pi-gateway"
+readonly SSH_DROPIN="/etc/ssh/sshd_config.d/10-pi-gateway.conf"
+readonly WG_CONFIG="/etc/wireguard/wg0.conf"
 
-# System constants
-readonly MIN_RAM_MB=1024
-readonly MIN_STORAGE_GB=8
 readonly DEFAULT_SSH_PORT=2222
 readonly DEFAULT_VPN_PORT=51820
 
-# Dry-run support
 DRY_RUN="${DRY_RUN:-false}"
-VERBOSE_DRY_RUN="${VERBOSE_DRY_RUN:-false}"
 
-# Initialize logging
-init_logging() {
-    local script_name="${1:-$(basename "$0")}"
-    local log_file="${2:-/tmp/pi-gateway-${script_name%%.sh}.log}"
-
-    export PI_GATEWAY_LOG_FILE="$log_file"
-
-    local log_dir
-    log_dir="$(dirname "$log_file")"
-    [[ -d "$log_dir" ]] || mkdir -p "$log_dir"
-
-    echo "$(date '+%Y-%m-%d %H:%M:%S') - Starting $script_name" > "$log_file"
-}
-
-# Logging functions - plain text only
-log() {
-    local level="${1:-INFO}"
-    shift
-    echo "$(date '+%Y-%m-%d %H:%M:%S') - $level: $*" | tee -a "${PI_GATEWAY_LOG_FILE:-/tmp/pi-gateway.log}"
-}
-
-success() {
-    echo "[OK] $1"
-    log "SUCCESS" "$1"
-}
-
-error() {
-    echo "[ERROR] $1" >&2
-    log "ERROR" "$1"
-}
-
-warning() {
-    echo "[WARNING] $1"
-    log "WARN" "$1"
-}
-
-info() {
-    echo "[INFO] $1"
-    log "INFO" "$1"
-}
-
-debug() {
-    if [[ "${VERBOSE_DRY_RUN:-false}" == "true" ]]; then
-        echo "[DEBUG] $1"
-        log "DEBUG" "$1"
-    fi
-}
-
-progress() {
-    echo "[PROGRESS] $1"
-    log "PROGRESS" "$1"
-}
-
-# Testing and mocking utilities
 is_dry_run() {
-    [[ "${DRY_RUN:-false}" == "true" ]]
+    [[ "$DRY_RUN" == "true" ]]
 }
 
-is_mocked() {
-    local component="${1:-}"
-    [[ "${MOCK_MODE:-false}" == "true" ]] || [[ "${PI_GATEWAY_TESTING:-false}" == "true" ]]
-}
+# --- output and log ---------------------------------------------------------------------------
 
-# Dry-run execution wrapper
-execute_command() {
-    local cmd="$*"
+LOGGING=false
 
-    if [[ "$DRY_RUN" == "true" ]]; then
-        echo "[DRY-RUN] $cmd"
-        log "DRY-RUN" "$cmd"
+# Root only: the log holds what apt and sshd print.
+init_logging() {
+    if is_dry_run || [[ $EUID -ne 0 ]]; then
         return 0
+    fi
+    mkdir -p "$PI_GATEWAY_LOG_DIR"
+    chown root:root "$PI_GATEWAY_LOG_DIR"
+    chmod 700 "$PI_GATEWAY_LOG_DIR"
+    LOGGING=true
+    log INFO "Started $(basename "$0")"
+}
+
+log() { # level, message
+    if [[ "$LOGGING" == "true" ]]; then
+        echo "$(date '+%Y-%m-%d %H:%M:%S') $1: $2" >>"$PI_GATEWAY_LOG_FILE"
+    fi
+}
+
+success() { echo "[OK] $1"; log OK "$1"; }
+info() { echo "[INFO] $1"; log INFO "$1"; }
+warning() { echo "[WARNING] $1"; log WARNING "$1"; }
+error() { echo "[ERROR] $1" >&2; log ERROR "$1"; }
+die() { error "$1"; exit 1; }
+print_section() { echo; echo "--- $1 ---"; }
+
+# --- changes to the system --------------------------------------------------------------------
+
+# Every change goes through run or write_file, so that a dry run makes none.
+run() {
+    if is_dry_run; then
+        echo "[DRY-RUN] $*"
     else
-        debug "Executing: $cmd"
-        eval "$cmd"
+        "$@"
     fi
 }
 
-# System check functions
+# Output to the log; on failure its end goes to the terminal too.
+run_logged() {
+    local output
+    if is_dry_run; then
+        echo "[DRY-RUN] $*"
+        return 0
+    fi
+    output="$(mktemp)"
+    if "$@" >"$output" 2>&1; then
+        cat "$output" >>"$PI_GATEWAY_LOG_FILE"
+        rm -f "$output"
+    else
+        cat "$output" >>"$PI_GATEWAY_LOG_FILE"
+        tail -n 15 "$output" >&2
+        rm -f "$output"
+        return 1
+    fi
+}
+
+# Replace a file with what is on stdin, in one step: a reader sees the old file or the new one.
+write_file() { # path, mode
+    local path="$1" mode="$2" temp
+    if is_dry_run; then
+        cat >/dev/null
+        echo "[DRY-RUN] write $path"
+        return 0
+    fi
+    temp="$(mktemp "$path.XXXXXX")" || return 1
+    if ! { cat >"$temp" && chmod "$mode" "$temp" && sync "$temp" && mv "$temp" "$path" && sync "$(dirname "$path")"; }; then
+        rm -f "$temp"
+        return 1
+    fi
+}
+
+# Keeps the first copy only: a rerun would replace the original with our own version.
+backup_file() {
+    local copy
+    copy="$PI_GATEWAY_BACKUP_DIR/$(basename "$1").orig"
+    if [[ -f "$1" && ! -e "$copy" ]]; then
+        run mkdir -p "$PI_GATEWAY_BACKUP_DIR"
+        run cp -p "$1" "$copy"
+    fi
+}
+
+# Phase scripts take only --dry-run unless they parse more themselves.
+parse_phase_arguments() {
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            -d | --dry-run) DRY_RUN=true ;;
+            *) die "Unknown option: $1" ;;
+        esac
+        shift
+    done
+}
+
 check_root() {
-    if [[ $EUID -ne 0 ]]; then
-        error "This script must be run as root (use sudo)"
+    if [[ $EUID -ne 0 ]] && ! is_dry_run; then
+        error "Run this with sudo"
         return 1
     fi
 }
 
-check_os() {
-    if [[ ! -f /etc/os-release ]]; then
-        error "Cannot determine operating system"
+# --- facts about the machine ------------------------------------------------------------------
+
+# The login account setup was started from. Root is not one: SSH refuses it after setup.
+get_login_user() {
+    if [[ -n "${SUDO_USER:-}" && "$SUDO_USER" != "root" ]]; then
+        echo "$SUDO_USER"
+    elif [[ $EUID -ne 0 ]]; then
+        id -un
+    else
+        error "Run this with sudo from the account you log in with, not as root"
         return 1
     fi
+}
 
-    # shellcheck source=/dev/null
-    source /etc/os-release
+get_default_interface() {
+    local interface
+    interface="$(ip -o route show default | awk '{ for (i = 1; i < NF; i++) if ($i == "dev") { print $(i + 1); exit } }')"
+    if [[ -z "$interface" ]]; then
+        error "No default route, so the network interface is unknown"
+        return 1
+    fi
+    echo "$interface"
+}
 
-    if [[ "$ID" != "raspbian" ]] && [[ "$ID_LIKE" != *"debian"* ]]; then
-        warning "Untested OS: $PRETTY_NAME"
+# --- VPN endpoint -----------------------------------------------------------------------------
+
+# The name or address VPN clients connect to. Nothing here guesses it.
+get_endpoint() {
+    [[ -f "$PI_GATEWAY_SETUP_CONF" ]] && sed -n 's/^ENDPOINT=//p' "$PI_GATEWAY_SETUP_CONF"
+}
+
+readonly IPV6_PATTERN='^[0-9A-Fa-f:]*:[0-9A-Fa-f:.]*$'
+
+check_endpoint() {
+    local name='^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$'
+    if [[ ! "$1" =~ $name && ! "$1" =~ $IPV6_PATTERN ]]; then
+        error "The endpoint must be a host name or an IP address, without a port"
+        return 1
     fi
 }
 
-# Network utilities
-get_primary_ip() {
-    hostname -I | awk '{print $1}'
+set_endpoint() {
+    local endpoint="$1"
+    check_endpoint "$endpoint" || return 1
+    if [[ "$endpoint" =~ $IPV6_PATTERN ]]; then
+        endpoint="[$endpoint]"
+    fi
+    run mkdir -p "$PI_GATEWAY_CONFIG_DIR" || return 1
+    { [[ ! -f "$PI_GATEWAY_SETUP_CONF" ]] || sed '/^ENDPOINT=/d' "$PI_GATEWAY_SETUP_CONF"; echo "ENDPOINT=$endpoint"; } |
+        write_file "$PI_GATEWAY_SETUP_CONF" 600
 }
 
-check_internet() {
-    local test_hosts=("8.8.8.8" "1.1.1.1")
-    for host in "${test_hosts[@]}"; do
-        if ping -c 1 -W 3 "$host" >/dev/null 2>&1; then
+# --- SSH keys ---------------------------------------------------------------------------------
+
+# Reads public keys on stdin and prints them one per line, or fails. What it refuses is not
+# printed: it may be a private key.
+read_public_keys() {
+    local LC_ALL=C line keys="" bits
+    local pattern='^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com) [A-Za-z0-9+/]+=*( [^[:cntrl:]]*)?$'
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        line="${line%$'\r'}"
+        if [[ -z "${line// /}" || "$line" == \#* ]]; then
+            continue
+        fi
+        if [[ ! "$line" =~ $pattern ]] || ! bits="$(ssh-keygen -l -f - <<<"$line" 2>/dev/null)"; then
+            error "Not an SSH public key. Pass the .pub file, without options before the key"
+            return 1
+        fi
+        if [[ "$line" == ssh-rsa* && "${bits%% *}" -lt 2048 ]]; then
+            error "RSA keys need 2048 bits or more"
+            return 1
+        fi
+        keys+="$line"$'\n'
+    done
+    if [[ -z "$keys" ]]; then
+        error "No SSH public key found"
+        return 1
+    fi
+    printf '%s' "$keys"
+}
+
+# --- SSH state and its firewall rules ---------------------------------------------------------
+
+# sshd -T needs a whole connection to answer for. The account is the only part that matters
+# where there are no Match blocks.
+sshd_settings() { # user
+    sshd -T -C "user=$1,host=gateway.invalid,addr=192.0.2.1,laddr=192.0.2.2,lport=$DEFAULT_SSH_PORT"
+}
+
+# Reads what sshd -T -ddd prints. A Match block can turn passwords back on for some connections,
+# and sshd -T answers for one connection at a time.
+count_match_blocks() {
+    grep -c 'checking match for' || true
+}
+
+has_final_dropin() {
+    [[ -f "$SSH_DROPIN" ]] && grep -qx 'PasswordAuthentication no' "$SSH_DROPIN" && ! grep -qx 'Port 22' "$SSH_DROPIN"
+}
+
+# True when the running daemon has the finalized settings. The file alone does not show that:
+# sshd may not have read it yet.
+is_ssh_final() { # user
+    local settings listening
+    has_final_dropin || return 1
+    settings="$(sshd_settings "$1" 2>/dev/null)" || return 1
+    grep -qx 'passwordauthentication no' <<<"$settings" || return 1
+    grep -qx 'kbdinteractiveauthentication no' <<<"$settings" || return 1
+    [[ "$(sshd -T -ddd -C "user=$1,host=gateway.invalid,addr=192.0.2.1,laddr=192.0.2.2,lport=$DEFAULT_SSH_PORT" 2>&1 | count_match_blocks)" -eq 0 ]] || return 1
+    listening="$(ss -Hltnp | awk '/"sshd"/ { sub(/.*:/, "", $4); print $4 }' | sort -u)"
+    [[ "$listening" == "$DEFAULT_SSH_PORT" ]]
+}
+
+readonly SSH_RULE="Pi Gateway SSH"
+
+# Networks the default interface is directly on. Any neighbour can announce an IPv6 network, so
+# one wider than a LAN has is not taken.
+get_lan_networks() {
+    local interface
+    interface="$(get_default_interface)" || return 1
+    ip -o -4 route show dev "$interface" scope link | awk '{ split($1, part, "/") } part[2] >= 8 { print $1 }'
+    if grep -qix 'IPV6=yes' /etc/default/ufw 2>/dev/null; then
+        ip -o -6 route show dev "$interface" | awk '{ split($1, part, "/") } part[2] >= 64 && $0 !~ / via / { print $1 }'
+    fi
+}
+
+# Before finalize 22 and 2222 are open to the LAN, afterwards 2222 to everyone. New rules go in
+# before old ones leave, so an interruption leaves too many of ours, never none.
+set_ssh_rules() { # open|final
+    local -a rules=("allow in on wg0 to any port $DEFAULT_SSH_PORT proto tcp") words
+    local networks network port rule wanted present
+
+    if [[ "$1" == "final" ]]; then
+        rules+=("limit $DEFAULT_SSH_PORT/tcp")
+    else
+        networks="$(get_lan_networks)" || return 1
+        if [[ -z "$networks" ]]; then
+            error "No local network found on the default interface"
+            return 1
+        fi
+        for network in $networks; do
+            for port in 22 "$DEFAULT_SSH_PORT"; do
+                rules+=("allow from $network to any port $port proto tcp")
+            done
+        done
+    fi
+    for rule in "${rules[@]}"; do
+        read -ra words <<<"$rule"
+        run_logged ufw "${words[@]}" comment "$SSH_RULE" || return 1
+    done
+    if is_dry_run; then
+        return 0
+    fi
+
+    # The other comments are those of v1.4.0, which opened 2222 to everyone.
+    present="$(ufw show added | grep -E "comment '($SSH_RULE|SSH access on custom port|SSH rate limiting)'")" || {
+        error "Cannot read the firewall rules back"
+        return 1
+    }
+    wanted="$(printf '%s\n' "${rules[@]}")"
+    while read -r rule; do
+        rule="${rule#ufw }"
+        rule="${rule% comment *}"
+        if ! grep -qxF -- "$rule" <<<"$wanted"; then
+            read -ra words <<<"$rule"
+            run_logged ufw --force delete "${words[@]}" || return 1
+        fi
+    done <<<"$present"
+}
+
+# Every port SSH can be on. sshd names one given in a ListenAddress only there.
+get_ssh_ports() {
+    # Gone when ssh was stopped, and sshd answers nothing without it.
+    install -d -m 755 /run/sshd
+    { echo 22; echo "$DEFAULT_SSH_PORT"; sshd_settings root | awk '/^port / { print $2 } /^listenaddress / { sub(/.*:/, ""); print }'; } |
+        sort -u | xargs
+}
+
+# Someone else's rules that let TCP in on a port sshd has: interface, source, rule. ufw's own files
+# hold what it made of each: application names, lists and ranges are already ports there.
+other_ssh_rules() {
+    local ports ours
+    ports="$(get_ssh_ports)" || return 1
+    # Comments are in hexadecimal there. The last two are those of v1.4.0.
+    ours="$(for rule in "$SSH_RULE" "SSH access on custom port" "SSH rate limiting"; do
+        printf '%s' "$rule" | od -An -v -tx1 | tr -d ' \n'
+        echo
+    done | xargs)"
+    awk -v ports="$ports" -v ours="$ours" '
+        BEGIN { count = split(ports, ssh, " "); split(ours, list, " "); for (i in list) own[list[i]] = 1 }
+        /^### tuple ###/ { comment = ""; if (match($0, /comment=[0-9a-f]+/)) comment = substr($0, RSTART + 8, RLENGTH - 8); next }
+        comment in own { next }
+        !/^-A ufw6?-user-input .*-j (ACCEPT|ufw6?-user-limit-accept)( |$)/ { next }
+        / -p (udp|esp|ah|gre|igmp|ipv6) / { next }
+        {
+            covered = 1; interface = "any"; source = "any"
+            for (i = 1; i < NF; i++) {
+                if ($i == "-i") interface = $(i + 1)
+                if ($i == "-s") source = $(i + 1)
+                if ($i ~ /^--dports?$/) {
+                    covered = 0
+                    n = split($(i + 1), parts, ",")
+                    for (j = 1; j <= n; j++) {
+                        if (split(parts[j], ends, ":") == 1) ends[2] = ends[1]
+                        for (k = 1; k <= count; k++) if (ends[1] <= ssh[k] + 0 && ssh[k] + 0 <= ends[2]) covered = 1
+                    }
+                }
+            }
+            if (covered) print interface, source, $0
+        }' /etc/ufw/user.rules /etc/ufw/user6.rules
+}
+
+# In a rule, eth+ stands for every interface that starts with eth.
+rule_covers() { # interface of a rule, interfaces
+    local interface
+    [[ "$1" != "any" ]] || return 0
+    for interface in $2; do
+        if [[ "$interface" == "$1" ]] || [[ "$1" == *+ && "$interface" == "${1%+}"* ]]; then
             return 0
         fi
     done
     return 1
 }
 
-# Service management
-ensure_service() {
-    local service="$1"
-    local action="${2:-enable}"
+# Every interface with a default route, not only the one in use: a Pi can be on a cable and Wi-Fi.
+get_uplinks() {
+    { ip -o -4 route show default && { [[ ! -e /proc/net/if_inet6 ]] || ip -o -6 route show default; }; } |
+        awk '{ for (i = 1; i < NF; i++) if ($i == "dev") print $(i + 1) }' | sort -u | xargs
+}
 
-    case "$action" in
-        enable|start|restart|stop)
-            execute_command "systemctl $action $service"
-            ;;
-        *)
-            error "Invalid service action: $action"
+# With passwords on, a rule that opens SSH to the internet must not stay unseen. A rule for
+# another interface, such as that of a second VPN, is the choice of whoever added it.
+check_no_open_ssh() {
+    local rules uplinks name source rule open="" limited=""
+    rules="$(other_ssh_rules)" || { error "Cannot tell which firewall rules open SSH"; return 1; }
+    uplinks="$(get_uplinks)" || { error "Cannot read the default routes"; return 1; }
+    while read -r name source rule; do
+        [[ -n "$name" ]] || continue
+        if ! rule_covers "$name" "$uplinks"; then
+            limited+="$name "
+        elif [[ "$source" == "any" ]] || { [[ "$source" == *:*/* ]] && ((${source##*/} < 32)); } ||
+            { [[ "$source" != *:* && "$source" == */* ]] && ((${source##*/} < 8)); }; then
+            open+="$rule"$'\n'
+        fi
+    done <<<"$rules"
+    if [[ -n "$open" ]]; then
+        error "SSH still accepts passwords, and these rules open it to every address:"
+        printf '%s' "$open" >&2
+        error "Find each in 'sudo ufw show added', delete it with 'sudo ufw delete <rule>', then run this again"
+        return 1
+    fi
+    if [[ -n "$limited" ]]; then
+        warning "Rules of your own also open SSH, passwords included, on: $(tr ' ' '\n' <<<"$limited" | sort -u | xargs)"
+    fi
+}
+
+# Addresses with a login open over SSH, the process that holds each and the interface it comes in
+# on. Before the login only root and the sshd account hold the connection.
+logged_in_peers() {
+    local connections ports own peer process pid uid address
+    connections="$(ss -Htnp state established)" || return 1
+    ports="$(get_ssh_ports)" || return 1
+    while read -r _ _ own peer process; do
+        # What a tunnel opens to elsewhere belongs to a process named sshd too.
+        [[ " $ports " == *" ${own##*:} "* ]] || continue
+        address="${peer%:*}"
+        address="${address#\[}"
+        address="${address%\]}"
+        # shellcheck disable=SC2013  # words are what this wants
+        for pid in $(grep -oE 'pid=[0-9]+' <<<"$process" | cut -d= -f2); do
+            uid="$(ps -o uid= -p "$pid" | tr -d ' ')"
+            if [[ -n "$uid" && "$uid" != 0 && "$uid" != "$(id -u sshd)" ]]; then
+                echo "${address%%%*} $pid $(ip -o route get "${address%%%*}" 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p')"
+                break
+            fi
+        done
+    done < <(awk '/"sshd/' <<<"$connections")
+}
+
+# Whoever runs setup from a network the new rules leave out would be shut out by them.
+check_sessions_stay_allowed() {
+    local address pid interface name source rest allowed networks peers rules
+    networks="$(get_lan_networks)" || return 1
+    peers="$(logged_in_peers)" || { error "Cannot tell who is logged in over SSH"; return 1; }
+    rules="$(other_ssh_rules)" || { error "Cannot tell which firewall rules open SSH"; return 1; }
+    while read -r address pid interface; do
+        [[ -n "$address" && "$interface" != "lo" && "$interface" != "wg0" ]] || continue
+        allowed="$networks"
+        while read -r name source rest; do
+            if [[ -n "$name" ]] && rule_covers "$name" "$interface"; then
+                allowed+=$'\n'"${source/#any/$address}"
+            fi
+        done <<<"$rules"
+        # python3 is there: ufw is written in it.
+        if ! python3 -I -c '
+import ipaddress, sys
+address = ipaddress.ip_address(sys.argv[1])
+address = getattr(address, "ipv4_mapped", None) or address
+networks = [ipaddress.ip_network(n, strict=False) for n in sys.argv[2].split()]
+sys.exit(not any(address in n for n in networks if n.version == address.version))' "$address" "$allowed"; then
+            error "Someone is logged in over SSH from $address, outside the local network, and could not come back"
+            error "If that is you, allow your network first, then run this again: sudo ufw allow from <network> to any port $DEFAULT_SSH_PORT proto tcp"
+            error "If not, end that session, then run this again: sudo kill $pid"
             return 1
-            ;;
-    esac
-}
-
-# File operations
-backup_file() {
-    local file="$1"
-    local backup_dir="${2:-$PI_GATEWAY_BACKUP_DIR}"
-    local timestamp
-    timestamp="$(date +%Y%m%d_%H%M%S)"
-
-    if [[ -f "$file" ]]; then
-        execute_command "mkdir -p '$backup_dir'"
-        execute_command "cp '$file' '$backup_dir/$(basename "$file").$timestamp'"
-        success "Backed up $file"
-    fi
-}
-
-# Error handling
-cleanup_on_exit() {
-    local exit_code=$?
-    if [[ $exit_code -ne 0 ]]; then
-        error "Script failed with exit code $exit_code"
-        if [[ -n "${PI_GATEWAY_LOG_FILE:-}" ]]; then
-            echo "Check log file: ${PI_GATEWAY_LOG_FILE}"
         fi
-    fi
+    done <<<"$peers"
 }
-
-# Set up common error handling
-trap cleanup_on_exit EXIT
-
-# Load test mocks if in test environment
-load_test_mocks() {
-    local script_dir
-    script_dir="$(dirname "${BASH_SOURCE[0]}")"
-
-    for mock_file in common system hardware network; do
-        local mock_path="$script_dir/../tests/mocks/$mock_file.sh"
-        if [[ -f "$mock_path" ]]; then
-            # shellcheck source=/dev/null
-            source "$mock_path"
-        fi
-    done
-}
-
-# Auto-load test mocks if available
-if [[ "${DRY_RUN:-false}" == "true" ]] || [[ -n "${MOCK_HARDWARE:-}" ]]; then
-    load_test_mocks
-fi

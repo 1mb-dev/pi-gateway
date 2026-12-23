@@ -64,7 +64,7 @@ During initial setup, you're asked for Dynamic DNS configuration:
 
 ```bash
 # SSH to Pi
-ssh -i ~/.ssh/pi-gateway-key pi@your-name.duckdns.org
+ssh -p 2222 you@your-name.duckdns.org
 
 # Check that dynamic DNS client is running
 sudo systemctl status duckdns
@@ -83,7 +83,7 @@ nslookup your-name.duckdns.org
 
 ```bash
 # From a different network (mobile hotspot, work, etc.):
-ssh -i ~/.ssh/pi-gateway-key pi@your-name.duckdns.org
+ssh -p 2222 you@your-name.duckdns.org
 
 # Should work instantly (or within 5 minutes after IP change)
 ```
@@ -101,7 +101,7 @@ ssh -i ~/.ssh/pi-gateway-key pi@your-name.duckdns.org
 
 ```bash
 # SSH to Pi
-ssh -i ~/.ssh/pi-gateway-key pi@raspberrypi.local
+ssh -p 2222 you@192.168.1.100
 
 # Install No-IP client
 sudo apt-get update
@@ -324,7 +324,7 @@ sudo systemctl restart noip2
 
 ```bash
 # SSH to Pi
-ssh -i ~/.ssh/pi-gateway-key pi@your-domain.duckdns.org
+ssh -p 2222 you@your-domain.duckdns.org
 
 # Run setup again
 cd ~/pi-gateway
@@ -352,11 +352,11 @@ sudo ./setup.sh
 
 ```bash
 # Periodically verify your domain still works
-*/6 * * * * ssh -i ~/.ssh/pi-gateway-key pi@your-domain.duckdns.org exit
+*/6 * * * * ssh -p 2222 you@your-domain.duckdns.org exit
 # This cron job tests connectivity every 6 hours
 
 # Or manually test monthly:
-ssh -i ~/.ssh/pi-gateway-key pi@your-domain.duckdns.org
+ssh -p 2222 you@your-domain.duckdns.org
 ```
 
 ### Update Intervals

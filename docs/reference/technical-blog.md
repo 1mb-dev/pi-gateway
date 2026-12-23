@@ -113,19 +113,14 @@ Every script supports a `DRY_RUN` mode that simulates changes without modifying 
 2. **Development safety**: Develop and test on production-like environments
 3. **Documentation**: The dry-run output serves as inline documentation of operations
 
-Implementation uses a consistent wrapper pattern:
+Every change goes through `run`, or `write_file` for whole files:
 
 ```bash
-execute_command() {
-    local cmd="$1"
-    local description="${2:-}"
-
-    if [[ "$DRY_RUN" == "true" ]]; then
-        echo "[DRY-RUN] $description"
-        echo "[DRY-RUN] $cmd"
-        return 0
+run() {
+    if is_dry_run; then
+        echo "[DRY-RUN] $*"
     else
-        eval "$cmd"
+        "$@"
     fi
 }
 ```
@@ -206,8 +201,8 @@ WireGuard setup focuses on operational simplicity without sacrificing security. 
 The server configuration includes proper NAT and forwarding rules that are atomically applied and removed with the interface:
 
 ```bash
-PostUp = iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
-PostDown = iptables -t nat -D POSTROUTING -o eth0 -j MASQUERADE
+PostUp = iptables -t nat -A POSTROUTING -s 10.13.13.0/24 -o eth0 -j MASQUERADE
+PostDown = iptables -t nat -D POSTROUTING -s 10.13.13.0/24 -o eth0 -j MASQUERADE
 ```
 
 This ensures the VPN doesn't leave orphaned iptables rules if the service crashes or is manually stopped.
@@ -222,7 +217,7 @@ ufw default deny incoming
 ufw default allow outgoing
 
 # Explicit allowances
-ufw allow 2222/tcp    # SSH on custom port
+ufw limit 2222/tcp    # SSH, once finalized. Before that, local network only
 ufw allow 51820/udp   # WireGuard VPN
 ```
 
@@ -230,43 +225,9 @@ Integration with fail2ban adds dynamic IP blocking for failed authentication att
 
 ## Testing Strategy
 
-The testing infrastructure mirrors the modular architecture. We use BATS (Bash Automated Testing System) for unit tests, Docker for integration tests, and QEMU for hardware emulation:
+BATS unit tests cover input rules and file edits. A Docker runner covers the rest: it starts a Debian trixie container with systemd, runs the real `setup.sh` in it, and checks the result from two other containers, one on the local network and one outside it.
 
-```bash
-# Unit tests validate individual functions
-# tests/unit/vpn-setup.bats
-
-@test "VPN configuration creates correct network" {
-  DRY_RUN=true ./scripts/vpn-setup.sh
-
-  # Verify network configuration
-  grep -q "10.13.13.0/24" /tmp/test-config/wg0.conf
-}
-
-# Integration tests use Docker
-
-docker run --privileged \
-  -v "$PWD:/workspace" \
-  debian:bookworm \
-  /workspace/setup.sh --dry-run
-
-# QEMU tests use full Pi emulation
-# tests/qemu/run-pi-vm.sh
-
-qemu-system-aarch64 \
-  -M raspi3b \
-  -kernel kernel.img \
-  -dtb bcm2710-rpi-3-b-plus.dtb
-```
-
-The suite covers:
-
-- Configuration parsing and validation
-- Dry-run mode completeness
-- Idempotent execution
-- Error handling and rollback
-- Service health verification
-- Mock hardware simulation
+The checks include logins and refused logins, a fail2ban ban, traffic through the tunnel, a second run that must change nothing, `--finalize`, and all of it again after a restart. No Raspberry Pi is involved.
 
 ## Real-World Usage Patterns
 
@@ -276,8 +237,8 @@ The primary use case: secure access to a home lab environment. A typical deploym
 
 1. Fresh Raspberry Pi 4 with Pi OS Lite
 2. Clone the repository and run `make setup`
-3. Configure router port forwarding: 2222 → Pi IP, 51820 → Pi IP
-4. Add VPN clients: `sudo wg-add-client phone`
+3. Finalize SSH, then forward UDP 51820 to the Pi, and TCP 2222 if SSH should work without the VPN
+4. Add VPN clients: `sudo ./scripts/vpn-client-manager.sh add phone`
 5. Connect from anywhere with WireGuard client
 
 The gateway provides access to internal services without exposing them directly to the internet. All external connections terminate at the hardened Pi gateway.
@@ -341,7 +302,6 @@ Maintaining bash scripts requires different practices than application code. We 
 - Strict mode (`set -euo pipefail`) must be on every script
 - Shellcheck must be part of CI, not optional
 - Quoting variables correctly is critical (`"$var"` not `$var`)
-- Testing requires mocking system commands, not just functions
 
 ### Dry-Run Mode Is Not Optional
 
@@ -362,7 +322,7 @@ Early versions assumed users would provide valid input. Adding validation at con
 
 ### Testing Shell Scripts Requires Different Tools
 
-Standard unit testing frameworks don't work well for shell scripts. BATS provided the right abstraction level - tests are still shell scripts, but with structure and assertion helpers. Docker and QEMU testing caught environment-specific issues unit tests couldn't.
+Standard unit testing frameworks don't work well for shell scripts. BATS provided the right abstraction level - tests are still shell scripts, but with structure and assertion helpers. Docker testing caught issues unit tests couldn't.
 
 ## When to Use Pi Gateway
 

@@ -8,151 +8,53 @@ layout: default
 
 # Add VPN Clients
 
-Configure VPN access for your devices (laptops, phones, tablets).
+Each device gets its own client. Run these on the Pi, in the `pi-gateway` directory.
 
-## Using the VPN Client Manager
-
-```bash
-# Start the interactive manager
-./scripts/vpn-client-manager.sh
-```
-
-Follow the prompts:
-1. Select "Add new client"
-2. Enter client name (e.g., "laptop", "iphone", "work-computer")
-3. System generates keys and creates configuration
-
-## Supported Devices
-
-### macOS / iOS
-
-**On your Pi:**
-```bash
-./scripts/vpn-client-manager.sh
-# Select: 1) Add new client
-# Name: my-iphone
-# The script generates a QR code
-```
-
-**On your iPhone:**
-1. Install WireGuard app from App Store
-2. Open WireGuard app
-3. Tap "+" → "Create from QR Code"
-4. Scan the QR code from your Pi's terminal
-5. Name the configuration and activate
-
-**On your Mac:**
-1. Install WireGuard from `brew install wireguard-tools`
-2. Export the config: `cat ~/.wireguard/clients/my-mac.conf`
-3. Save to file and import into WireGuard app
-
-### Windows
+## Add
 
 ```bash
-# On your Pi, export the config
-cat ~/.wireguard/clients/my-windows-pc.conf > config.conf
-
-# Copy config.conf to your Windows machine
-
-# On Windows:
-# 1. Download WireGuard from wireguard.com/install
-# 2. Install and launch
-# 3. Click "Import tunnel(s) from file"
-# 4. Select config.conf
-# 5. Connect
+sudo ./scripts/vpn-client-manager.sh add phone
 ```
 
-### Linux
+This prints a QR code and writes `/etc/wireguard/clients/phone.conf`. The file holds the client's private key. Only root can read it.
+
+If no endpoint is stored yet, set the name or address your router is reached at:
 
 ```bash
-# Export client config
-cat ~/.wireguard/clients/my-linux.conf
-
-# Create /etc/wireguard/my-tunnel.conf with the content above
-
-# Bring up the connection
-sudo wg-quick up my-tunnel
-
-# Check connection
-sudo wg show
-
-# View assigned IP (should be 10.0.0.x)
-ip addr show wg-quick
+sudo ./scripts/vpn-client-manager.sh endpoint home.example.org
 ```
 
-### Android
+A client keeps the endpoint it was made with.
 
-Similar to iOS:
-1. Install WireGuard from Play Store
-2. Open app and tap "+"
-3. Scan QR code from your Pi
-4. Connect
+## Connect
 
-## Managing Clients
+**iOS and Android:** in the WireGuard app, tap "+", then scan the QR code. To see it again:
 
 ```bash
-# List all clients
-ls -la ~/.wireguard/clients/
-
-# Remove a client (revoke access)
-sudo wg set wg0 peer <client-public-key> remove
-
-# Then restart WireGuard
-sudo systemctl restart wg-quick@wg0
-
-# View active connections
-sudo wg show wg0 peers
+sudo ./scripts/vpn-client-manager.sh show phone
 ```
 
-## Testing Your Connection
+**macOS and Windows:** copy the file to the computer and import it in the WireGuard app. Delete the copy afterwards.
+
+**Linux:** save it as `/etc/wireguard/gateway.conf`, mode 600, then `sudo wg-quick up gateway`. The file sets a DNS server, which needs `resolvconf` on Debian: `sudo apt install openresolv`.
+
+All of the client's traffic goes through the Pi. The tunnel carries IPv4 only: IPv6 traffic is sent into it and stops there.
+
+## List and Remove
 
 ```bash
-# After connecting your client:
-
-# 1. Check your VPN IP
-curl -s https://checkip.amazonaws.com
-
-# Should return 10.0.0.x (your Pi's internal network)
-
-# 2. Ping other devices on home network
-ping 192.168.1.X  # Another device on your home network
-
-# 3. SSH through the VPN
-ssh -i ~/.ssh/pi-gateway-key user@10.0.0.1
+sudo ./scripts/vpn-client-manager.sh list
+sudo ./scripts/vpn-client-manager.sh remove phone
 ```
 
-## Troubleshooting
+Removing ends the client's access at once. Other clients stay connected.
 
-**Client can't connect?**
-```bash
-# Check if WireGuard is running on Pi
-sudo systemctl status wg-quick@wg0
+## Check
 
-# Check firewall allows port 51820
-sudo ufw status | grep 51820
-# Should show: 51820/udp ALLOW
+On the Pi, `sudo wg show` lists a recent handshake for a connected client. On the client, `ping 10.13.13.1` answers through the tunnel.
 
-# Restart WireGuard
-sudo systemctl restart wg-quick@wg0
-```
+## Problems
 
-**Connected but can't reach home network?**
-```bash
-# Verify routing on Pi
-sudo ip route show
-# Should include: 10.0.0.0/24 via ... dev wg0
+**No handshake.** The router must forward UDP port 51820 to the Pi's current address, and the endpoint must resolve to the router. Test from another network, such as mobile data.
 
-# Check firewall isn't blocking internal network
-sudo ufw status
-```
-
-**Phone keeps disconnecting?**
-- Check router isn't rate-limiting UDP
-- Verify firewall rule for port 51820 is active
-- Restart WireGuard app on phone
-
-## Next Steps
-
-- [Configure SSH Access]({{ site.baseurl }}/getting-started/example-configure-ssh/)
-- [Set Up Dynamic DNS]({{ site.baseurl }}/getting-started/example-setup-dynamic-dns/)
-- [Daily Operations Guide]({{ site.baseurl }}/operations/daily-operations/)
+**A handshake, but nothing beyond the Pi.** Check that `sysctl net.ipv4.ip_forward` is 1 and that `sudo ufw status` is active. `sudo ./scripts/firewall-setup.sh` sets both.

@@ -19,12 +19,16 @@ parent: Operations
 
 ## SSH Hardening
 
-**Configured automatically by Pi Gateway:**
-- Disable root login
-- Disable password authentication
-- Use ed25519 or RSA 4096-bit keys
-- Custom port (default: 2222)
-- fail2ban protection against brute force
+**Setup:**
+- Disables root login
+- Adds port 2222
+- Allows SSH from the local network and the VPN only
+- Bans addresses that keep failing, with fail2ban
+
+**`sudo ./scripts/ssh-setup.sh --finalize`:**
+- Disables password authentication
+- Closes port 22
+- Opens port 2222 to every address that reaches the machine
 
 **Manual verification:**
 ```bash
@@ -38,6 +42,7 @@ sudo fail2ban-client status sshd
 ## System Hardening
 
 **Applied by `system-hardening.sh`:**
+- Unattended Debian security and Raspberry Pi updates. When an update asks for a restart, the machine restarts at 04:00
 - Kernel parameter hardening (sysctl)
 - Network security settings
 - Service hardening
@@ -57,9 +62,9 @@ systemctl list-units --type=service --state=running
 
 **Default rules (UFW):**
 - Deny all incoming by default
-- Allow SSH on custom port
+- Allow SSH from the local network and the VPN. After finalize, port 2222 from everywhere, rate limited
 - Allow WireGuard VPN (51820/udp)
-- Rate limiting on SSH
+- Let VPN clients out, and nothing in to them
 
 **Check firewall status:**
 ```bash
@@ -72,13 +77,12 @@ sudo ufw show raw
 **WireGuard best practices:**
 - Unique keys per client
 - Rotate keys periodically (90 days recommended)
-- Limit VPN network access (not full tunnel by default)
 - Monitor active connections
 
 **Manage VPN clients:**
 ```bash
 # List clients
-./scripts/vpn-client-manager.sh list
+sudo ./scripts/vpn-client-manager.sh list
 
 # Remove compromised client
 sudo ./scripts/vpn-client-manager.sh remove <client-name>
@@ -95,13 +99,13 @@ sudo ./scripts/vpn-client-manager.sh add <new-client>
 sudo journalctl -u ssh --since today
 
 # Firewall blocks
-sudo tail -f /var/log/ufw.log
+sudo journalctl -k -g UFW -f
 
 # fail2ban actions
 sudo tail -f /var/log/fail2ban.log
 
 # System authentication
-sudo tail -f /var/log/auth.log
+sudo journalctl -t sudo -t sshd-session -f
 ```
 
 ## Updates & Maintenance
@@ -114,7 +118,7 @@ sudo apt update && sudo apt upgrade -y
 # Update Pi Gateway
 cd /path/to/pi-gateway
 git pull
-make validate
+sudo ./setup.sh
 
 # Check for security advisories
 sudo apt list --upgradable
@@ -125,7 +129,7 @@ sudo apt list --upgradable
 **If compromised:**
 1. Disconnect from network immediately
 2. Change all SSH keys and VPN credentials
-3. Review auth logs: `sudo grep -i 'accepted\|failed' /var/log/auth.log`
+3. Review auth logs: `sudo journalctl -u ssh -g 'accepted|failed'`
 4. Rebuild system from clean Pi Gateway installation
 5. Report incident (see the [security policy](https://github.com/1mb-dev/pi-gateway/security/policy))
 
@@ -134,7 +138,6 @@ sudo apt list --upgradable
 **For high-security environments:**
 - Enable audit logging: `sudo apt install auditd`
 - Use 2FA for SSH: `sudo apt install libpam-google-authenticator`
-- Implement intrusion detection: `sudo apt install aide`
 - Configure log forwarding to remote syslog server
 
 ## Security Resources

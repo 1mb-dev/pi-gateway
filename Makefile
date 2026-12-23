@@ -32,14 +32,14 @@ setup: check ## Run the main setup script (must be run on target Pi)
 	@echo "$(BLUE)Starting Pi Gateway setup...$(RESET)"
 	@sudo ./setup.sh
 
-test: ## Run tests and validation
+test: ## Run lint and unit tests
 	@echo "$(BLUE)Running tests...$(RESET)"
-	@$(MAKE) validate
-	@if [ -f "tests/run-tests.sh" ]; then ./tests/run-tests.sh; fi
+	@$(MAKE) lint test-unit
 
 lint: ## Check script formatting and best practices
 	@echo "$(BLUE)Linting scripts...$(RESET)"
-	@find . -name "*.sh" -not -path "./tests/bats-core/*" -exec shellcheck {} +
+	@find . -name "*.sh" -not -path "./tests/bats-core/*" -not -path "./todos/*" -exec shellcheck {} +
+	@./tests/lint-counters.sh setup.sh scripts/*.sh
 
 clean: ## Clean up temporary files and generated configs
 	@echo "$(BLUE)Cleaning up...$(RESET)"
@@ -76,7 +76,7 @@ vpn-remove: ## Remove VPN client (usage: make vpn-remove CLIENT=name)
 	@sudo ./scripts/vpn-client-manager.sh remove $(CLIENT)
 
 vpn-list: ## List VPN clients
-	@./scripts/vpn-client-manager.sh list
+	@sudo ./scripts/vpn-client-manager.sh list
 
 install-deps: ## Install development dependencies (shellcheck, etc.)
 	@echo "$(BLUE)Installing development dependencies...$(RESET)"
@@ -91,58 +91,17 @@ install-deps: ## Install development dependencies (shellcheck, etc.)
 dev-setup: install-deps ## Set up development environment
 	@echo "$(GREEN)Development environment ready$(RESET)"
 
-test-dry-run-verbose: ## Run dry-run tests with verbose output
-	@echo "$(BLUE)Running verbose dry-run tests...$(RESET)"
-	@echo "$(YELLOW)→ check-requirements.sh:$(RESET)"
-	@DRY_RUN=true MOCK_HARDWARE=true MOCK_NETWORK=true VERBOSE_DRY_RUN=true ./scripts/check-requirements.sh
-	@echo "$(YELLOW)→ install-dependencies.sh:$(RESET)"
-	@DRY_RUN=true MOCK_HARDWARE=true MOCK_NETWORK=true MOCK_SYSTEM=true VERBOSE_DRY_RUN=true ./scripts/install-dependencies.sh
-	@echo "$(YELLOW)→ system-hardening.sh:$(RESET)"
-	@DRY_RUN=true MOCK_HARDWARE=true MOCK_NETWORK=true MOCK_SYSTEM=true VERBOSE_DRY_RUN=true ./scripts/system-hardening.sh
-
-mock-pi-hardware: ## Test with complete Pi hardware simulation
-	@echo "$(BLUE)Simulating Raspberry Pi 4 hardware environment...$(RESET)"
-	@MOCK_HARDWARE=true MOCK_PI_MODEL="Raspberry Pi 4 Model B Rev 1.4" MOCK_PI_MEMORY_MB=4096 MOCK_PI_STORAGE_GB=64 MOCK_PI_CPU_CORES=4 DRY_RUN=true ./scripts/check-requirements.sh
-
 test-unit: ## Run BATS unit tests
 	@echo "$(BLUE)Running BATS unit tests...$(RESET)"
-	@if [ -d "tests/bats-core" ]; then \
+	@if [ -x "tests/bats-core/bin/bats" ]; then \
 		./tests/bats-core/bin/bats tests/unit/*.bats; \
 	else \
 		echo "$(RED)BATS-core not found. Run 'git submodule update --init' first$(RESET)"; \
+		exit 1; \
 	fi
 
-test-integration: ## Run integration tests in QEMU Pi environment
-	@echo "$(BLUE)Running integration tests in QEMU Pi environment...$(RESET)"
-	@if [ -f "tests/qemu/pi-gateway-test/run-pi-vm.sh" ]; then \
-		./tests/bats-core/bin/bats tests/integration/*.bats; \
-	else \
-		echo "$(RED)QEMU environment not set up. Run 'make setup-qemu' first$(RESET)"; \
-	fi
-
-setup-qemu: ## Set up QEMU Pi environment for integration testing
-	@echo "$(BLUE)Setting up QEMU Pi environment...$(RESET)"
-	@./tests/qemu/setup-pi-vm.sh
-
-test-docker: ## Run integration tests in Docker environment (simple mode)
-	@echo "$(BLUE)Running integration tests in Docker environment...$(RESET)"
-	@./tests/docker/docker-test.sh run
-
-test-docker-systemd: ## Run integration tests in Docker with full systemd support
-	@echo "$(BLUE)Running integration tests in Docker systemd environment...$(RESET)"
-	@USE_SIMPLE_MODE=false ./tests/docker/docker-test.sh run
-
-docker-build: ## Build Docker test image
-	@echo "$(BLUE)Building Docker test image...$(RESET)"
-	@./tests/docker/docker-test.sh build
-
-docker-shell: ## Open shell in Docker test container
-	@echo "$(BLUE)Starting interactive shell in Docker container...$(RESET)"
-	@./tests/docker/docker-test.sh shell
-
-docker-cleanup: ## Clean up Docker test containers and images
-	@echo "$(BLUE)Cleaning up Docker test environment...$(RESET)"
-	@./tests/docker/docker-test.sh cleanup
+test-docker: ## Run the real setup in Docker containers and check the result
+	@./tests/docker/run.sh
 
 test-all: test-unit ## Run all tests
 
@@ -150,17 +109,16 @@ format: ## Format shell scripts and fix common issues
 	@echo "$(BLUE)Formatting shell scripts...$(RESET)"
 	@echo "$(YELLOW)→ Checking script permissions$(RESET)"
 	@find scripts/ -name "*.sh" -exec chmod +x {} \;
-	@find tests/mocks/ -name "*.sh" -exec chmod +x {} \; 2>/dev/null || true
 	@echo "$(YELLOW)→ Removing trailing whitespace$(RESET)"
-	@find scripts/ tests/mocks/ -name "*.sh" -exec sed -i.bak 's/[[:space:]]*$$//' {} \; -exec rm {}.bak \;
+	@find setup.sh scripts/ tests/docker/ -name "*.sh" -exec sed -i.bak 's/[[:space:]]*$$//' {} \; -exec rm {}.bak \;
 	@echo "$(YELLOW)→ Ensuring files end with newline$(RESET)"
-	@find scripts/ tests/mocks/ -name "*.sh" -exec sh -c 'tail -c1 "$$0" | read -r _ || echo >> "$$0"' {} \;
+	@find setup.sh scripts/ tests/docker/ -name "*.sh" -exec sh -c 'tail -c1 "$$0" | read -r _ || echo >> "$$0"' {} \;
 	@echo "$(GREEN)Code formatting complete$(RESET)"
 
 format-check: ## Check if code needs formatting
 	@echo "$(BLUE)Checking code formatting...$(RESET)"
 	@scripts_need_formatting=0; \
-	for file in $$(find scripts/ tests/mocks/ -name "*.sh" 2>/dev/null); do \
+	for file in $$(find setup.sh scripts/ tests/docker/ -name "*.sh" 2>/dev/null); do \
 		if [ -f "$$file" ]; then \
 			if grep -q '[[:space:]]$$' "$$file" || ! tail -c1 "$$file" | read -r _; then \
 				echo "  $(YELLOW)⚠$(RESET) $$file needs formatting"; \

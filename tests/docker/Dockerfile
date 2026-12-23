@@ -1,54 +1,22 @@
-# Pi Gateway Docker Test Environment
-# ARM64 container for cross-platform Pi Gateway testing
+# Machines for tests/docker/run.sh. The gateway image holds only what a minimal Debian install
+# with an SSH login has: a package the setup should install must not be added here.
+FROM debian:trixie AS base
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update -q \
+ && apt-get install -yq --no-install-recommends systemd systemd-sysv dbus openssh-server openssh-client \
+    sudo iproute2 iputils-ping procps kmod ca-certificates curl wget git >/dev/null \
+ && rm -f /usr/sbin/policy-rc.d /etc/ssh/ssh_host_* \
+ && useradd -m -s /bin/bash -G sudo owner \
+ && echo 'owner:owner-password' | chpasswd \
+ && echo 'owner ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/owner
+CMD ["/sbin/init"]
 
-FROM debian:bookworm-slim
+# Downloaded, not installed: setup still has to install these, and does not wait on the mirror.
+FROM base AS gateway
+RUN ssh-keygen -A && apt-get install -yq --download-only ufw fail2ban python3-systemd wireguard wireguard-tools \
+    unattended-upgrades nftables qrencode rkhunter chkrootkit logwatch aide aide-common htop iotop nethogs tcpdump nmap \
+    unzip gnupg lsb-release python3 tree vim nano >/dev/null
 
-# Install basic system dependencies
-RUN apt-get update && apt-get install -y \
-    curl \
-    wget \
-    git \
-    sudo \
-    systemd \
-    openssh-server \
-    init \
-    dbus \
-    && rm -rf /var/lib/apt/lists/*
-
-# Create pi user with sudo access
-RUN useradd -m -s /bin/bash pi && \
-    echo "pi:raspberry" | chpasswd && \
-    usermod -aG sudo pi && \
-    echo "pi ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
-
-# Configure SSH
-RUN mkdir -p /var/run/sshd && \
-    sed -i 's/#PermitRootLogin prohibit-password/PermitRootLogin yes/' /etc/ssh/sshd_config && \
-    sed -i 's/#PasswordAuthentication yes/PasswordAuthentication yes/' /etc/ssh/sshd_config && \
-    sed -i 's/#Port 22/Port 22/' /etc/ssh/sshd_config
-
-# Set up systemd and SSH service (for service management testing)
-RUN systemctl enable ssh.service || true
-RUN mkdir -p /etc/systemd/system/multi-user.target.wants && \
-    ln -sf /lib/systemd/system/ssh.service /etc/systemd/system/multi-user.target.wants/ssh.service || true
-
-# Create Pi Gateway test directory
-WORKDIR /home/pi/pi-gateway
-
-# Copy Pi Gateway scripts
-COPY . /home/pi/pi-gateway/
-RUN chown -R pi:pi /home/pi/pi-gateway && \
-    chmod +x /home/pi/pi-gateway/scripts/*.sh
-
-# Expose SSH port
-EXPOSE 22
-
-# Keep as root for systemd - pi user will be used via docker exec
-# USER pi
-
-# Set up environment
-ENV HOME=/home/pi
-ENV USER=pi
-
-# Default command
-CMD ["/bin/bash"]
+FROM base AS peer
+RUN apt-get install -yq --no-install-recommends sshpass wireguard-tools iptables netcat-openbsd socat >/dev/null \
+ && systemctl disable ssh

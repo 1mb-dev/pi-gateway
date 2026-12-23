@@ -7,50 +7,61 @@ layout: default
 
 # Quick Start
 
-> **Not working yet.** `setup.sh` stops at its first phase, before it changes anything, so Pi Gateway cannot complete an install. Reproduced on bash 5.2; not yet run on a Pi. CI does not run a real install.
+> **Not yet run on a Raspberry Pi.** CI runs the whole setup on Debian trixie, in containers. v1.4.0 cannot complete an install: use the `main` branch.
 
-## What Setup Is Meant to Do
+## Before You Start
 
-- Install dependencies (openssh-server, wireguard, ufw, fail2ban)
-- Configure SSH with key-based authentication
-- Set up WireGuard VPN
-- Enable firewall protection
-- Apply system hardening
+- Raspberry Pi 4 or newer with Raspberry Pi OS based on Debian 13 (trixie)
+- An account on it that can use `sudo`
+- An SSH key on your own computer. `ssh-keygen -t ed25519` makes one
+- A name or address your router is reached at, for the VPN. A dynamic DNS name works
 
-## After Installation
+## 1. Run Setup
 
-Once setup can complete, you'll have:
+Copy your public key to the Pi, then run setup there:
 
-- ✅ Secure SSH access with key-based authentication
-- ✅ Personal VPN server for remote access
-- ✅ Hardened firewall with fail2ban protection
-- ✅ System security hardening applied
+```bash
+# On your computer
+scp ~/.ssh/id_ed25519.pub you@192.168.1.100:
 
-## Next Steps
+# On the Pi
+git clone https://github.com/1mb-dev/pi-gateway.git
+cd pi-gateway
+sudo ./setup.sh --ssh-key-file ~/id_ed25519.pub --endpoint home.example.org
+```
 
-1. **Export SSH key** — Copy your SSH key to your local machine
-2. **Configure Dynamic DNS** — Set up DuckDNS or No-IP
-3. **Add VPN clients** — Create configurations for your devices
-4. **Verify services** — Check that all services are running
-5. **Review operations guide** — Learn daily management tasks
+Setup asks which parts to install. `--non-interactive` installs everything and asks nothing. `--dry-run` prints the changes and makes none.
 
-## Need Custom Setup?
+## 2. End Password Login
 
-For more control over installation, see [Manual Setup Guide]({{ site.baseurl }}/getting-started/setup/).
+Setup leaves password login on, for the local network only, so that a missing key cannot lock you out. Log in with your key on port 2222 and leave that session open:
 
-## Troubleshooting
+```bash
+ssh -p 2222 you@192.168.1.100
+```
 
-- **Installation fails?** → See [Troubleshooting Guide]({{ site.baseurl }}/operations/troubleshooting/)
-- **Can't SSH in?** → Check [Troubleshooting - SSH]({{ site.baseurl }}/operations/troubleshooting/#ssh-issues)
-- **VPN not working?** → See [Troubleshooting - VPN]({{ site.baseurl }}/operations/troubleshooting/#vpn-issues)
+Then, on the Pi:
 
-## System Requirements
+```bash
+sudo ./scripts/ssh-setup.sh --finalize
+```
 
-Before starting, ensure you have:
-- Raspberry Pi 4 or newer
-- 32GB+ MicroSD card
-- Raspberry Pi OS installed
-- Network connection (Ethernet recommended)
-- Administrator access to your router
+This ends password login and port 22, and opens port 2222 to every address that reaches the Pi. It refuses when no key login is open on 2222.
 
-Learn more: [Full Setup Guide]({{ site.baseurl }}/getting-started/setup/) →
+## 3. Set Up the Router
+
+1. Reserve the Pi's current address (DHCP reservation). A changed address breaks the forward.
+2. Forward UDP port 51820 to the Pi, for the VPN.
+3. Forward TCP port 2222 only if you want SSH from outside without the VPN, and only after `--finalize`.
+
+## 4. Add a VPN Client
+
+```bash
+sudo ./scripts/vpn-client-manager.sh add phone
+```
+
+See [Add VPN Clients]({{ site.baseurl }}/getting-started/example-add-vpn-clients/).
+
+## If Something Fails
+
+Setup stops at the first phase that fails and says why. Fix it and run setup again: finished parts, keys and VPN clients are kept. Details are in `/var/log/pi-gateway/setup.log`. See also [Troubleshooting]({{ site.baseurl }}/operations/troubleshooting/).

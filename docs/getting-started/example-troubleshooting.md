@@ -105,7 +105,7 @@ sudo apt-get install openssh-server wireguard ufw fail2ban
 **Diagnosis:**
 ```bash
 # Check SSH service is running (need local access)
-ssh pi@raspberrypi.local
+ssh -p 2222 you@192.168.1.100
 sudo systemctl status ssh
 ```
 
@@ -150,7 +150,7 @@ sudo systemctl restart ssh
 **Diagnosis:**
 ```bash
 # Run SSH with verbose output
-ssh -vvv -i ~/.ssh/pi-gateway-key pi@your-domain.duckdns.org
+ssh -vvv -p 2222 you@your-domain.duckdns.org
 # Look for which key was offered and why it was rejected
 ```
 
@@ -165,12 +165,12 @@ cat ~/.ssh/authorized_keys
 echo "ssh-ed25519 AAAA..." >> ~/.ssh/authorized_keys
 
 # Check key file permissions on your machine
-ls -la ~/.ssh/pi-gateway-key
+ls -la ~/.ssh/id_ed25519
 # Should be: -rw------- (600)
-chmod 600 ~/.ssh/pi-gateway-key
+chmod 600 ~/.ssh/id_ed25519
 
 # Try again
-ssh -i ~/.ssh/pi-gateway-key pi@your-domain.duckdns.org
+ssh -p 2222 you@your-domain.duckdns.org
 ```
 
 ### "Too many authentication failures"
@@ -195,11 +195,11 @@ sudo fail2ban-client status sshd
 
 ### Cannot Copy Files (SCP) But SSH Works
 
-**Symptom:** `ssh pi@...` works, but `scp` fails silently or hangs
+**Symptom:** `ssh you@...` works, but `scp` fails silently or hangs
 
 ```bash
 # Solution: Add verbose output
-scp -vvv -i ~/.ssh/pi-gateway-key myfile.txt pi@your-domain.duckdns.org:~/
+scp -vvv -P 2222 myfile.txt you@your-domain.duckdns.org:~/
 
 # If it hangs, check:
 # - Permission to write to /home/pi/
@@ -216,7 +216,7 @@ scp -vvv -i ~/.ssh/pi-gateway-key myfile.txt pi@your-domain.duckdns.org:~/
 **Diagnosis:**
 ```bash
 # Check WireGuard service is running
-ssh -i ~/.ssh/pi-gateway-key pi@your-domain.duckdns.org
+ssh -p 2222 you@your-domain.duckdns.org
 sudo systemctl status wg-quick@wg0
 # Should show: active (running)
 
@@ -236,8 +236,7 @@ sudo ufw status | grep 51820
 sudo systemctl restart wg-quick@wg0
 
 # If port 51820 not in firewall:
-sudo ufw allow 51820/udp
-sudo systemctl restart wg-quick@wg0
+sudo ./scripts/firewall-setup.sh
 
 # Verify clients have correct config
 # (Check you exported QR code / config correctly)
@@ -251,10 +250,10 @@ sudo systemctl restart wg-quick@wg0
 ```bash
 # Check VPN IP is correct
 ip addr show
-# Should show: 10.0.0.x (or similar)
+# Should show: 10.13.13.x (or similar)
 
 # Try to ping Pi (should work)
-ping 10.0.0.1
+ping 10.13.13.1
 
 # Try to ping home network (should work)
 ping 192.168.1.1
@@ -265,20 +264,14 @@ ping 8.8.8.8
 
 **Solution:**
 ```bash
-# Problem 1: Firewall blocking tunneled traffic
-# Fix on Pi:
-sudo ufw allow from 10.0.0.0/24
+# Problem 1: The firewall or forwarding is off
+# On the Pi, this sets both:
+sudo ./scripts/firewall-setup.sh
 
-# Problem 2: IP forwarding disabled
-# Check and fix on Pi:
-cat /proc/sys/net/ipv4/ip_forward
-# If output is 0, enable it:
-sudo sysctl -w net.ipv4.ip_forward=1
-
-# Problem 3: VPN client config is wrong
-# Regenerate the config on Pi:
-./scripts/vpn-client-manager.sh
-# Select: 3) Regenerate config
+# Problem 2: VPN client config is wrong
+# On the Pi, make a new one:
+sudo ./scripts/vpn-client-manager.sh remove phone
+sudo ./scripts/vpn-client-manager.sh add phone
 
 # Re-import on your device
 ```
@@ -314,7 +307,7 @@ sudo journalctl -u wg-quick@wg0 -f
 ```bash
 # Check Pi has DHCP server for VPN
 sudo wg show wg0
-# Look for: allowed_ips = 10.0.0.x
+# Look for: allowed_ips = 10.13.13.x
 
 # If blank, WireGuard is misconfigured
 # Check config:
@@ -323,8 +316,8 @@ sudo cat /etc/wireguard/wg0.conf
 # Restart WireGuard:
 sudo systemctl restart wg-quick@wg0
 
-# If still broken, regenerate:
-./scripts/vpn-setup.sh
+# If still broken, let setup check it. It keeps the server and its clients:
+sudo ./scripts/vpn-setup.sh
 ```
 
 ## Network & Firewall Issues
@@ -337,14 +330,11 @@ sudo systemctl restart wg-quick@wg0
 # Check firewall rules
 sudo ufw status
 # Should show rules allowing:
-# - 22/tcp (SSH)
+# - 2222/tcp on wg0 (SSH from VPN clients)
 # - 51820/udp (VPN)
-# - 10.0.0.0/24 (VPN subnet)
 
 # If rules missing:
-sudo ufw allow 22/tcp
-sudo ufw allow 51820/udp
-sudo ufw allow from 10.0.0.0/24
+sudo ./scripts/firewall-setup.sh
 
 # Verify with:
 sudo ufw status numbered
@@ -363,13 +353,7 @@ sudo ss -tlnp | grep :22
 sudo systemctl stop [conflicting-service]
 sudo systemctl disable [conflicting-service]
 
-# Solution 2: Change to different port
-# Edit SSH config:
-sudo nano /etc/ssh/sshd_config
-# Change: Port 2222
-# Save and restart:
-sudo systemctl restart ssh
-sudo ufw allow 2222/tcp
+# Setup itself uses 22 and 2222, and stops with an error when another program holds one
 ```
 
 ## Dynamic DNS Issues
@@ -477,7 +461,7 @@ ping your-domain.duckdns.org
 # > 200ms: Slow (likely ISP or distance)
 
 # Check Pi isn't overloaded
-ssh -i ~/.ssh/pi-gateway-key pi@your-domain.duckdns.org
+ssh -p 2222 you@your-domain.duckdns.org
 top
 # Look for high CPU or memory usage
 
@@ -621,7 +605,7 @@ sudo journalctl -p err -n 100 > errors.txt
 | `Permission denied` | Not authorized | Use sudo for system commands |
 | `Connection refused` | Service not listening | Start the service |
 | `Connection timeout` | Host unreachable or blocked | Check firewall, routing, network |
-| `Host key verification failed` | First-time connection | Answer `yes` to accept key |
+| `Host key verification failed` | The host key is not the one stored: the Pi was reinstalled, or another machine answers | Compare with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the Pi before accepting |
 | `Device or resource busy` | File/device locked | Restart service or reboot |
 
 ## FAQ

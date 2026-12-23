@@ -3,17 +3,17 @@
 [![Release](https://img.shields.io/github/v/release/1mb-dev/pi-gateway)](https://github.com/1mb-dev/pi-gateway/releases)
 [![License](https://img.shields.io/github/license/1mb-dev/pi-gateway)](LICENSE)
 
-> **Not working yet.** `setup.sh` stops at its first phase, before it changes anything, so Pi Gateway cannot complete an install. Reproduced on bash 5.2; not yet run on a Pi. CI does not run a real install.
+> **Not yet run on a Raspberry Pi.** CI runs the whole setup on Debian trixie, in containers. v1.4.0 cannot complete an install: use the `main` branch.
 
 **Setup scripts for a Raspberry Pi remote access gateway: SSH, VPN, firewall.**
 
 ## Overview
 
-Pi Gateway is meant to set up hardened SSH, WireGuard VPN, and firewall protection on a Raspberry Pi.
+Pi Gateway sets up hardened SSH, WireGuard VPN, and firewall protection on a Raspberry Pi.
 
 ## When to Use This
 
-Pi Gateway is meant for you if:
+Pi Gateway is for you if:
 - You want SSH hardening, VPN, and firewall configured together as a single setup
 - You prefer an opinionated configuration over assembling pieces yourself
 
@@ -29,32 +29,31 @@ Consider alternatives if:
 git clone https://github.com/1mb-dev/pi-gateway.git
 cd pi-gateway
 
-# Check system requirements
-make check
-
-# Run the setup (on your Raspberry Pi)
-make setup
+# On the Raspberry Pi, from the account you log in with
+sudo ./setup.sh
 ```
+
+Setup leaves password login on for the local network. Log in with a key on port 2222, then end password login and port 22:
+
+```bash
+sudo ./scripts/ssh-setup.sh --finalize
+```
+
+Port 2222 is then open to every address that reaches the machine, keys only.
 
 ## Features
 
 **Core Security:**
-- SSH hardening with key-based authentication and fail2ban
+- SSH with keys only, once finalized, and fail2ban
 - WireGuard VPN server with client management
 - Firewall configuration (UFW) with secure defaults
 - System security hardening
-
-**Optional Components:**
-- Custom port configuration
-
-**Quality:**
-- Docker and QEMU-based integration testing
 
 ## Requirements
 
 ### Hardware
 - Raspberry Pi 500 (or compatible Pi 4/5)
-- Raspberry Pi OS (Lite or Desktop)
+- Raspberry Pi OS based on Debian 13 (trixie)
 - 32GB+ MicroSD card
 - Reliable power supply & network connection
 
@@ -70,7 +69,7 @@ Extensions, remote desktop and dynamic DNS setup are not in this tree. v1.4.0 is
 Full documentation at [1mb-dev.github.io/pi-gateway](https://1mb-dev.github.io/pi-gateway/).
 
 ### Getting Started
-- [Quick Start Guide](docs/getting-started/quick-start.md) - 15-minute setup guide
+- [Quick Start Guide](docs/getting-started/quick-start.md) - From a fresh Pi to a VPN client
 - [Setup Guide](docs/getting-started/setup.md) - Detailed installation instructions
 - [Deployment Guide](docs/operations/production-deployment.md) - Production deployment
 
@@ -96,12 +95,12 @@ pi-gateway/
 ## Development & Testing
 
 ```bash
-make test-unit              # BATS unit tests
-make test-docker            # Docker integration tests
+make test-unit              # BATS unit tests, no system changes
+make test-docker            # The real setup, in Docker containers
 make lint                   # Code quality checks
 ```
 
-For end-to-end testing with Pi simulation, see `tests/docker/`.
+`make test-docker` needs privileged containers and WireGuard in the kernel. Setup's kernel settings reach the machine Docker runs on, and stay until it restarts. It runs Debian trixie, not Raspberry Pi hardware or Raspberry Pi OS.
 
 ## Contributing
 

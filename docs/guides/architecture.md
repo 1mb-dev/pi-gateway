@@ -9,7 +9,7 @@ layout: default
 
 ## Executive Summary
 
-> **Not working yet.** `setup.sh` stops at its first phase, before it changes anything, so Pi Gateway cannot complete an install. Reproduced on bash 5.2; not yet run on a Pi. CI does not run a real install.
+> **Not yet run on a Raspberry Pi.** CI runs the whole setup on Debian trixie, in containers. v1.4.0 cannot complete an install: use the `main` branch.
 
 Pi Gateway is a modular homelab automation project. This page reviews its design, not whether it runs.
 - Architecture: Excellent modular design with clear separation of concerns
@@ -164,27 +164,17 @@ containers/
 
 #### **Sophisticated Testing Framework**
 ```bash
-# Multi-layer testing approach
 tests/
-├── unit/               # BATS unit tests
-├── integration/        # End-to-end workflow testing
-├── docker/            # Container integration tests
-├── qemu/              # Hardware emulation testing
-└── mocks/             # Safe testing with hardware simulation
+├── unit/               # BATS unit tests of input rules and file edits
+└── docker/             # The real setup in systemd containers, checked from other machines
 ```
-
-**Testing Capabilities:**
-- ✅ **Dry-run Mode**: Safe testing without system changes
-- ✅ **Cross-platform**: macOS, Linux, ARM64, x86_64 compatibility
-- ✅ **Hardware Emulation**: QEMU-based Pi simulation
-- ✅ **Container Testing**: Docker-based integration validation
 
 #### **Mature CI/CD Foundation**
 ```bash
 # Makefile-driven automation
 make check          # Requirements validation
 make test-unit      # Unit test execution
-make test-docker    # Container integration tests
+make test-docker    # The real setup, in containers
 make lint          # Code quality checks
 make format        # Automated formatting
 ```

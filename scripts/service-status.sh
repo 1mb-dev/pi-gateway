@@ -6,19 +6,11 @@
 
 set -euo pipefail
 
-# Colors for output
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/common.sh"
 
-
-
-
-
-readonly CYAN='\033[0;36m'
-readonly WHITE='\033[1;37m'
-
-
-# Configuration
-readonly SCRIPT_NAME="$(basename "$0")"
-readonly LOG_FILE="/tmp/pi-gateway-service-status.log"
+SCRIPT_NAME="$(basename "$0")"
+readonly SCRIPT_NAME
 
 # Service definitions
 declare -A SERVICES=(
@@ -36,7 +28,7 @@ declare -A SERVICE_PORTS=(
 declare -A SERVICE_CONFIGS=(
     ["ssh"]="/etc/ssh/sshd_config"
     ["ufw"]="/etc/ufw/user.rules"
-    ["fail2ban"]="/etc/fail2ban/jail.local"
+    ["fail2ban"]="/etc/fail2ban/jail.d/pi-gateway.local"
     ["wireguard"]="/etc/wireguard/wg0.conf"
 )
 
@@ -46,50 +38,22 @@ RUNNING_SERVICES=0
 FAILED_SERVICES=0
 WARNING_SERVICES=0
 
-# Logging functions
-log() {
-    local level="$1"
-    shift
-    echo -e "$(date '+%Y-%m-%d %H:%M:%S') - $level: $*" | tee -a "$LOG_FILE"
-}
-
-success() {
-    echo -e "  $1"
-    log "SUCCESS" "$1"
-}
-
-error() {
-    echo -e "  $1"
-    log "ERROR" "$1"
-}
-
-warning() {
-    echo -e "  $1"
-    log "WARN" "$1"
-}
-
-info() {
-    echo -e "  $1"
-    log "INFO" "$1"
-}
-
 print_header() {
-    clear
     echo
     echo "════════════════════════════════════════════════════════════"
-    echo "                    ${WHITE}Pi Gateway Service Status                   "
+    echo "                    Pi Gateway Service Status                   "
     echo "════════════════════════════════════════════════════════════"
     echo
-    echo -e "${CYAN}📊 Comprehensive Health Check for Pi Gateway Services"
+    echo "📊 Comprehensive Health Check for Pi Gateway Services"
     echo
 }
 
 print_summary() {
     echo
-    echo -e "${CYAN}📈 Service Status Summary:"
-    echo -e "  Running: $RUNNING_SERVICES/$TOTAL_SERVICES"
-    echo -e "  Failed: $FAILED_SERVICES/$TOTAL_SERVICES"
-    echo -e "  Warnings: $WARNING_SERVICES/$TOTAL_SERVICES"
+    echo "📈 Service Status Summary:"
+    echo "  Running: $RUNNING_SERVICES/$TOTAL_SERVICES"
+    echo "  Failed: $FAILED_SERVICES/$TOTAL_SERVICES"
+    echo "  Warnings: $WARNING_SERVICES/$TOTAL_SERVICES"
     echo
 
     if [[ $FAILED_SERVICES -eq 0 && $WARNING_SERVICES -eq 0 ]]; then
@@ -106,30 +70,30 @@ check_systemd_service() {
     local service="$1"
     local description="$2"
 
-    echo -e "${CYAN}Checking: $description"
+    echo "Checking: $description"
 
-    ((TOTAL_SERVICES++))
+    TOTAL_SERVICES=$((TOTAL_SERVICES + 1))
 
-    if ! systemctl list-unit-files | grep -q "^$service"; then
+    if ! systemctl cat "$service" >/dev/null 2>&1; then
         warning "$description: Service not installed"
-        ((WARNING_SERVICES++))
+        WARNING_SERVICES=$((WARNING_SERVICES + 1))
         return 1
     fi
 
     local status
-    status=$(systemctl is-active "$service" 2>/dev/null || echo "inactive")
+    status=$(systemctl is-active "$service" 2>/dev/null || true)
 
     case $status in
         "active")
             success "$description: Active and running"
-            ((RUNNING_SERVICES++))
+            RUNNING_SERVICES=$((RUNNING_SERVICES + 1))
 
             # Check if service is enabled
             if systemctl is-enabled "$service" >/dev/null 2>&1; then
                 info "  └─ Service is enabled for automatic startup"
             else
                 warning "  └─ Service is not enabled for automatic startup"
-                ((WARNING_SERVICES++))
+                WARNING_SERVICES=$((WARNING_SERVICES + 1))
             fi
 
             # Show uptime
@@ -142,12 +106,12 @@ check_systemd_service() {
             ;;
         "inactive")
             error "$description: Inactive (stopped)"
-            ((FAILED_SERVICES++))
+            FAILED_SERVICES=$((FAILED_SERVICES + 1))
             return 1
             ;;
         "failed")
             error "$description: Failed to start"
-            ((FAILED_SERVICES++))
+            FAILED_SERVICES=$((FAILED_SERVICES + 1))
 
             # Show failure reason
             local failure_reason
@@ -159,7 +123,7 @@ check_systemd_service() {
             ;;
         *)
             warning "$description: Unknown status ($status)"
-            ((WARNING_SERVICES++))
+            WARNING_SERVICES=$((WARNING_SERVICES + 1))
             return 1
             ;;
     esac
@@ -170,7 +134,7 @@ check_port_availability() {
     local service_name="$2"
 
     if command -v netstat >/dev/null 2>&1; then
-        if netstat -ln | grep -q ":$port "; then
+        if netstat -ln | grep ":$port " >/dev/null; then
             success "Port $port ($service_name): Listening"
             return 0
         else
@@ -178,7 +142,7 @@ check_port_availability() {
             return 1
         fi
     elif command -v ss >/dev/null 2>&1; then
-        if ss -ln | grep -q ":$port "; then
+        if ss -ln | grep ":$port " >/dev/null; then
             success "Port $port ($service_name): Listening"
             return 0
         else
@@ -191,9 +155,21 @@ check_port_availability() {
     fi
 }
 
+check_ssh_finalized() {
+    local user
+    # From a timer or a root shell there is no login account to ask for.
+    user="$(sed -n 's/^AllowUsers \([^ ]*\).*/\1/p' "$SSH_DROPIN" 2>/dev/null || true)"
+    if [[ -n "$user" ]] && is_ssh_final "$user"; then
+        success "SSH: finalized, keys only"
+    else
+        warning "SSH is not finalized: password login can be on. Run: sudo ./scripts/ssh-setup.sh --finalize"
+        WARNING_SERVICES=$((WARNING_SERVICES + 1))
+    fi
+}
+
 check_configuration_files() {
     echo
-    echo -e "${CYAN}📁 Configuration File Status:"
+    echo "📁 Configuration File Status:"
 
     for service in "${!SERVICE_CONFIGS[@]}"; do
         local config_file="${SERVICE_CONFIGS[$service]}"
@@ -209,8 +185,8 @@ check_configuration_files() {
                 info "  └─ Permissions: $perms"
 
                 # Check for secure permissions
-                if [[ "$service_name" == "ssh" && "$perms" != "644" ]]; then
-                    warning "  └─ SSH config should have 644 permissions"
+                if [[ "$service_name" == "ssh" && "$perms" != "600" ]]; then
+                    warning "  └─ SSH config should have 600 permissions"
                 elif [[ "$service_name" == "wireguard" && "$perms" != "600" ]]; then
                     warning "  └─ WireGuard config should have 600 permissions"
                 fi
@@ -232,7 +208,7 @@ check_configuration_files() {
 
 check_network_connectivity() {
     echo
-    echo -e "${CYAN}🌐 Network Connectivity:"
+    echo "🌐 Network Connectivity:"
 
     # Check internet connectivity
     if ping -c 1 -W 5 8.8.8.8 >/dev/null 2>&1; then
@@ -268,11 +244,11 @@ check_network_connectivity() {
 
 check_firewall_status() {
     echo
-    echo -e "${CYAN}🔥 Firewall Status:"
+    echo "🔥 Firewall Status:"
 
     if command -v ufw >/dev/null 2>&1; then
         local ufw_status
-        ufw_status=$(ufw status 2>/dev/null | head -1 | awk '{print $2}' || echo "unknown")
+        ufw_status=$(LC_ALL=C ufw status 2>/dev/null | head -1 | awk '{print $2}' || echo "unknown")
 
         case $ufw_status in
             "active")
@@ -284,10 +260,12 @@ check_firewall_status() {
                 info "  └─ Active rules: $rule_count"
                 ;;
             "inactive")
-                warning "UFW Firewall: Inactive"
+                error "UFW Firewall: Inactive. Run: sudo ./scripts/firewall-setup.sh"
+                FAILED_SERVICES=$((FAILED_SERVICES + 1))
                 ;;
             *)
                 warning "UFW Firewall: Status unknown"
+                WARNING_SERVICES=$((WARNING_SERVICES + 1))
                 ;;
         esac
     else
@@ -304,7 +282,7 @@ check_firewall_status() {
 
 check_vpn_status() {
     echo
-    echo -e "${CYAN}VPN Status:"
+    echo "VPN Status:"
 
     # Check WireGuard interface
     if command -v wg >/dev/null 2>&1; then
@@ -332,7 +310,7 @@ check_vpn_status() {
 
 check_system_resources() {
     echo
-    echo -e "${CYAN}💻 System Resources:"
+    echo "💻 System Resources:"
 
     # Check CPU usage
     if command -v top >/dev/null 2>&1; then
@@ -382,57 +360,33 @@ check_system_resources() {
     fi
 }
 
-check_log_files() {
-    echo
-    echo -e "${CYAN}📄 Log File Status:"
-
-    local log_files=(
-        "/var/log/auth.log:Authentication"
-        "/var/log/syslog:System"
-        "/var/log/ufw.log:Firewall"
-        "/var/log/fail2ban.log:Fail2ban"
-    )
-
-    for log_entry in "${log_files[@]}"; do
-        local log_file="${log_entry%%:*}"
-        local log_name="${log_entry#*:}"
-
-        if [[ -f "$log_file" ]]; then
-            local size
-            size=$(stat -c "%s" "$log_file" 2>/dev/null || echo "0")
-            local size_human
-            size_human=$(du -h "$log_file" 2>/dev/null | cut -f1 || echo "0")
-
-            success "$log_name log: $size_human"
-
-            # Check for recent activity
-            local recent_lines
-            recent_lines=$(tail -100 "$log_file" 2>/dev/null | grep "$(date '+%Y-%m-%d')" | wc -l || echo "0")
-            info "  └─ Today's entries: $recent_lines"
-        else
-            warning "$log_name log: Not found ($log_file)"
-        fi
-    done
-}
-
 # Main execution
 main() {
     print_header
 
-    log "INFO" "Starting Pi Gateway service status check"
-
     # Check core services
-    echo -e "${CYAN}🔧 Core Services:"
+    echo "🔧 Core Services:"
     for service in "${!SERVICES[@]}"; do
-        check_systemd_service "$service" "${SERVICES[$service]}"
+        # The package brings the unit, setup brings the file: without it the VPN was not chosen.
+        if [[ "$service" == "wg-quick@wg0" && ! -e "$WG_CONFIG" ]]; then
+            if systemctl is-enabled --quiet "$service" 2>/dev/null || systemctl is-active --quiet "$service"; then
+                error "WireGuard VPN: $WG_CONFIG is missing, so it cannot start again"
+                FAILED_SERVICES=$((FAILED_SERVICES + 1))
+            else
+                info "WireGuard VPN: not set up"
+            fi
+            continue
+        fi
+        check_systemd_service "$service" "${SERVICES[$service]}" || true
         echo
     done
 
     # Check network ports
-    echo -e "${CYAN}🔌 Network Ports:"
+    echo "🔌 Network Ports:"
     for service in "${!SERVICE_PORTS[@]}"; do
-        check_port_availability "${SERVICE_PORTS[$service]}" "$service"
+        check_port_availability "${SERVICE_PORTS[$service]}" "$service" || true
     done
+    check_ssh_finalized
 
     # Additional checks
     check_configuration_files
@@ -440,20 +394,17 @@ main() {
     check_firewall_status
     check_vpn_status
     check_system_resources
-    check_log_files
 
     # Display summary
     print_summary
 
     echo
-    echo -e "${CYAN}🔗 Quick Commands:"
-    echo -e "  Service logs: journalctl -u <service-name>"
-    echo -e "  System logs: tail -f /var/log/syslog"
-    echo -e "  Restart service: sudo systemctl restart <service-name>"
-    echo -e "  Full status: $0"
+    echo "🔗 Quick Commands:"
+    echo "  Service logs: journalctl -u <service-name>"
+    echo "  System logs: journalctl -f"
+    echo "  Restart service: sudo systemctl restart <service-name>"
+    echo "  Full status: $0"
     echo
-
-    log "INFO" "Pi Gateway service status check completed"
 
     # Exit with appropriate code
     if [[ $FAILED_SERVICES -gt 0 ]]; then
@@ -473,8 +424,6 @@ show_help() {
     echo
     echo "Options:"
     echo "  -h, --help     Show this help message"
-    echo "  -q, --quiet    Quiet mode (less output)"
-    echo "  -j, --json     Output status in JSON format"
     echo
     echo "Exit codes:"
     echo "  0  All services running normally"
@@ -483,13 +432,14 @@ show_help() {
     echo
 }
 
-# Parse arguments
 case "${1:-}" in
     -h|--help)
         show_help
         exit 0
         ;;
-    *)
-        main "$@"
+    "")
+        check_root || exit 1
+        main
         ;;
+    *) die "Unknown option: $1" ;;
 esac
