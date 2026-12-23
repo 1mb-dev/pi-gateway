@@ -40,6 +40,23 @@ setup() {
     [[ "$output" == *"go together"* ]]
 }
 
+@test "only the timers phase gets the DuckDNS token" {
+    [ "$(bash -c 'echo "${BASH_VERSINFO[0]}"')" -ge 5 ] || skip "needs bash 5"
+    cd "$BATS_TEST_TMPDIR"
+    mkdir scripts
+    cp "$ROOT/setup.sh" .
+    cp "$ROOT/scripts/common.sh" scripts/
+    for script in check-requirements install-dependencies system-hardening ssh-setup vpn-setup firewall-setup timers-setup; do
+        printf '#!/bin/bash\necho "%s read: $(cat)"\n' "$script" >"scripts/$script.sh"
+        chmod +x "scripts/$script.sh"
+    done
+    echo 0f6f3c1e-0000-4000-8000-000000000000 >token
+    SUDO_USER=nobody run bash setup.sh --dry-run --non-interactive --duckdns home --duckdns-token-file token <<<"the terminal"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"timers-setup read: 0f6f3c1e-0000-4000-8000-000000000000"* ]]
+    [ "$(grep -c 0f6f3c1e <<<"$output")" -eq 1 ]
+}
+
 @test "the timers phase asks for no token where nobody can answer" {
     run bash "$ROOT/scripts/timers-setup.sh" --dry-run --duckdns home </dev/null
     [ "$status" -eq 1 ]

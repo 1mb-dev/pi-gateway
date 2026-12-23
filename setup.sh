@@ -170,7 +170,12 @@ run_phases() {
             [[ -z "$DUCKDNS_NAME" ]] || arguments+=(--duckdns "$DUCKDNS_NAME" --duckdns-token-file /dev/stdin)
         fi
         # Later phases rely on this one, so there is no way to go on without it.
-        "$SCRIPT_DIR/scripts/${PHASE_SCRIPTS[$phase]}" ${arguments[@]+"${arguments[@]}"} <<<"$DUCKDNS_TOKEN" ||
+        # The token goes to the timers phase only: package scripts run in others.
+        if [[ "$phase" == "timers" ]]; then
+            "$SCRIPT_DIR/scripts/${PHASE_SCRIPTS[$phase]}" ${arguments[@]+"${arguments[@]}"} <<<"$DUCKDNS_TOKEN"
+        else
+            "$SCRIPT_DIR/scripts/${PHASE_SCRIPTS[$phase]}" ${arguments[@]+"${arguments[@]}"}
+        fi ||
             die "Setup stopped: ${PHASE_NAMES[$phase]} failed. Fix the error above and run setup again"
     done
 }
