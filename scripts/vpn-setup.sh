@@ -93,6 +93,14 @@ main() {
         die "$WG_CONFIG has no usable PrivateKey line. Repair it or move it away, then run this again"
     fi
 
+    # Without this Docker can start first, and a container published on 10.13.13.1 then stays down.
+    run mkdir -p /etc/systemd/system/wg-quick@wg0.service.d
+    write_file /etc/systemd/system/wg-quick@wg0.service.d/wayhome.conf 644 <<'CONF'
+# Written by Wayhome
+[Unit]
+Before=docker.service
+CONF
+    run systemctl daemon-reload
     run systemctl enable --quiet wg-quick@wg0
     run systemctl reset-failed wg-quick@wg0
     # The unit stays active when wg0 was taken down by hand, and a start then does nothing.
