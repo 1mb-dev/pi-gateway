@@ -22,6 +22,10 @@ readonly PI_GATEWAY_SETUP_CONF="$PI_GATEWAY_CONFIG_DIR/setup.conf"
 readonly PI_GATEWAY_BACKUP_DIR="/var/backups/pi-gateway"
 readonly SSH_DROPIN="/etc/ssh/sshd_config.d/10-pi-gateway.conf"
 readonly WG_CONFIG="/etc/wireguard/wg0.conf"
+# Both hold a secret in a URL, as curl configuration: curl reads it with -K, so it is in no
+# process list.
+readonly DUCKDNS_CONF="$PI_GATEWAY_CONFIG_DIR/duckdns.curl"
+readonly HEALTH_CONF="$PI_GATEWAY_CONFIG_DIR/health.curl"
 
 readonly DEFAULT_SSH_PORT=2222
 readonly DEFAULT_VPN_PORT=51820
@@ -184,6 +188,39 @@ set_endpoint() {
     run mkdir -p "$PI_GATEWAY_CONFIG_DIR" || return 1
     { [[ ! -f "$PI_GATEWAY_SETUP_CONF" ]] || sed '/^ENDPOINT=/d' "$PI_GATEWAY_SETUP_CONF"; echo "ENDPOINT=$endpoint"; } |
         write_file "$PI_GATEWAY_SETUP_CONF" 600
+}
+
+# --- DuckDNS and the health ping --------------------------------------------------------------
+
+# Accepts home and home.duckdns.org, prints home.
+read_duckdns_name() {
+    local name="${1%.duckdns.org}"
+    if [[ ! "$name" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]]; then
+        error "The DuckDNS name is the part before .duckdns.org: letters, digits and '-'"
+        return 1
+    fi
+    echo "$name"
+}
+
+# On stdin. What it refuses is not printed.
+read_duckdns_token() {
+    local token=""
+    read -r token || true
+    token="${token%$'\r'}"
+    if [[ ! "$token" =~ ^[A-Za-z0-9-]{8,64}$ ]]; then
+        error "Not a DuckDNS token. It is on the DuckDNS page once you are logged in: letters, digits and '-'"
+        return 1
+    fi
+    echo "$token"
+}
+
+# It goes between quotes in a curl configuration file.
+check_health_url() {
+    local LC_ALL=C pattern='^https?://[][A-Za-z0-9._~:/?#@!$&()*+,;=%-]+$'
+    if [[ ! "$1" =~ $pattern ]]; then
+        error "The health URL starts with https:// or http:// and holds no spaces or quotes"
+        return 1
+    fi
 }
 
 # --- SSH keys ---------------------------------------------------------------------------------

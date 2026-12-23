@@ -93,3 +93,37 @@ setup() {
     bash -c 'source "$1"; DRY_RUN=true; run touch plain' _ "$PI_GATEWAY_ROOT/scripts/common.sh"
     [ -z "$(find . -type f)" ]
 }
+
+@test "a DuckDNS name is one label, with or without the domain" {
+    run read_duckdns_name my-home.duckdns.org
+    [ "$status" -eq 0 ]
+    [ "$output" = my-home ]
+    for name in "" -home home- a.b "a b" 'a&token=x' 'a"b' $'a\nb' home.duckdns.org.; do
+        run read_duckdns_name "$name"
+        [ "$status" -eq 1 ]
+    done
+}
+
+@test "a DuckDNS token is read from one line, and a bad one is not repeated" {
+    for end in '' '\n' '\r\n'; do
+        run read_duckdns_token < <(printf "0f6f3c1e-0000-4000-8000-000000000000$end")
+        [ "$status" -eq 0 ]
+        [ "$output" = 0f6f3c1e-0000-4000-8000-000000000000 ]
+    done
+    for token in "" short 'secret-secret"' 'secret-secret&ip=1' 'secret secret'; do
+        run read_duckdns_token <<<"$token"
+        [ "$status" -eq 1 ]
+        [[ "$output" != *secret* ]]
+    done
+}
+
+@test "a health URL cannot leave its quotes" {
+    for url in https://hc.example.test/ping/0f6f-3c1e http://192.0.2.7:8000/x?a=b http://[2001:db8::7]/x; do
+        run check_health_url "$url"
+        [ "$status" -eq 0 ]
+    done
+    for url in "" hc.example.test file:///etc/shadow 'https://x/"' $'https://x/\noutput=/etc/passwd' 'https://x/\' 'https://x/ y'; do
+        run check_health_url "$url"
+        [ "$status" -eq 1 ]
+    done
+}
