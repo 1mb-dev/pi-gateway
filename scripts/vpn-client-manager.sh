@@ -72,7 +72,7 @@ apply_config() {
 
 add_client() {
     local name="$1" file="$CLIENT_DIR/$1.conf"
-    local endpoint ip private_key server_key client_key
+    local endpoint dns ip private_key server_key client_key
 
     if [[ -e "$file" ]]; then
         error "Client '$name' already exists"
@@ -83,6 +83,7 @@ add_client() {
         error "No endpoint is stored. Set the name or address clients connect to: sudo $0 endpoint <host>"
         return 1
     fi
+    dns="$(get_dns || read_dns cloudflare)"
     if ! ip="$(next_ip)"; then
         error "No free address in $VPN_PREFIX.0/24"
         return 1
@@ -95,7 +96,7 @@ add_client() {
 [Interface]
 PrivateKey = $private_key
 Address = $ip/32
-DNS = 1.1.1.1, 1.0.0.1
+DNS = $dns
 
 [Peer]
 PublicKey = $server_key
@@ -247,6 +248,8 @@ Usage: sudo $(basename "$0") <command>
   list              List clients and connections
   show <name>       Print a client's configuration and QR code
   endpoint [host]   Print or set the name or address clients connect to
+  dns [server]      Print or set the DNS server for new clients: cloudflare,
+                    google or IPv4 addresses with commas between them
 HELP
 }
 
@@ -274,6 +277,15 @@ main() {
                 success "Clients added from now on connect to $(get_endpoint)"
             else
                 get_endpoint || info "No endpoint is stored"
+            fi
+            ;;
+        dns)
+            check_root || exit 1
+            if [[ $# -gt 1 ]]; then
+                set_dns "$name" || exit 1
+                success "Clients added from now on use the DNS server $(get_dns)"
+            else
+                get_dns || read_dns cloudflare
             fi
             ;;
         help | --help | -h)

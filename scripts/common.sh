@@ -185,9 +185,49 @@ set_endpoint() {
     if [[ "$endpoint" =~ $IPV6_PATTERN ]]; then
         endpoint="[$endpoint]"
     fi
+    store_setting ENDPOINT "$endpoint"
+}
+
+store_setting() { # name, value
     run mkdir -p "$PI_GATEWAY_CONFIG_DIR" || return 1
-    { [[ ! -f "$PI_GATEWAY_SETUP_CONF" ]] || sed '/^ENDPOINT=/d' "$PI_GATEWAY_SETUP_CONF"; echo "ENDPOINT=$endpoint"; } |
+    { [[ ! -f "$PI_GATEWAY_SETUP_CONF" ]] || sed "/^$1=/d" "$PI_GATEWAY_SETUP_CONF"; echo "$1=$2"; } |
         write_file "$PI_GATEWAY_SETUP_CONF" 600
+}
+
+# --- DNS servers of the VPN clients -----------------------------------------------------------
+
+# Prints the addresses for cloudflare, google or a list with commas. IPv4 only: the tunnel carries
+# nothing else, so a client would get no answer from an IPv6 server.
+read_dns() {
+    local octet='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])' address list=""
+    local -a addresses
+    case "$1" in
+        cloudflare) echo "1.1.1.1, 1.0.0.1"; return 0 ;;
+        google) echo "8.8.8.8, 8.8.4.4"; return 0 ;;
+    esac
+    if [[ "$1" =~ ^[0-9.]+(,\ ?[0-9.]+)*$ ]]; then
+        IFS=', ' read -ra addresses <<<"$1"
+        for address in "${addresses[@]}"; do
+            # 0 and 127 are the client itself.
+            [[ "$address" =~ ^$octet(\.$octet){3}$ && ! "$address" =~ ^(0|127)\. ]] || { list=""; break; }
+            list+="${list:+, }$address"
+        done
+    fi
+    if [[ -z "$list" ]]; then
+        error "The DNS server must be cloudflare, google or IPv4 addresses with commas between them"
+        return 1
+    fi
+    echo "$list"
+}
+
+get_dns() {
+    [[ -f "$PI_GATEWAY_SETUP_CONF" ]] && sed -n 's/^DNS=//p' "$PI_GATEWAY_SETUP_CONF" | grep .
+}
+
+set_dns() {
+    local servers
+    servers="$(read_dns "$1")" || return 1
+    store_setting DNS "$servers"
 }
 
 # --- DuckDNS and the health ping --------------------------------------------------------------

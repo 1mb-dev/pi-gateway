@@ -367,10 +367,16 @@ scenario_nokey() {
     ok "a dry run changes nothing" same "$before" "$(snapshot)"
     ok "a dry run goes through every phase" owner './setup.sh --dry-run --non-interactive </dev/null | grep "\[6/6\]"'
 
-    ok "the questions lead to every phase" owner 'printf "y\ngw.example.test\n\ny\n" | ./setup.sh --dry-run | grep "\[6/6\] Firewall"'
+    ok "the questions lead to every phase" owner 'printf "y\ngw.example.test\n\n\ny\n" | ./setup.sh --dry-run | grep "\[6/6\] Firewall"'
+    ok "an empty answer about DNS means Cloudflare" owner 'printf "y\ngw.example.test\n\n\ny\n" | ./setup.sh --dry-run | grep "DNS server 1.1.1.1, 1.0.0.1"'
+    ok "the answer about DNS is used" owner 'printf "y\ngw.example.test\ngoogle\n\ny\n" | ./setup.sh --dry-run | grep "DNS server 8.8.8.8, 8.8.4.4"'
+    refuses "a wrong answer about DNS stops setup" "DNS server must be" owner 'printf "y\ngw.example.test\nquad9\n\ny\n" | ./setup.sh --dry-run'
+    before="$(owner 'printf "y\ngw.example.test\n\ny\n" | ./setup.sh --dry-run --dns 192.168.1.53' 2>&1)"
+    ok "--dns is used" grep "DNS server 192.168.1.53" <<<"$before"
+    fails "with --dns there is no question about it" grep "sees the name of every site" <<<"$before"
 
     owner 'echo 0f6f3c1e-1111-4222-8333-444455556666 > /tmp/token'
-    before="$(owner 'printf "y\n\ny\n" | ./setup.sh --dry-run --duckdns home --duckdns-token-file /tmp/token --health-url https://hc.example.test/x' 2>&1)"
+    before="$(owner 'printf "y\n\n\ny\n" | ./setup.sh --dry-run --duckdns home --duckdns-token-file /tmp/token --health-url https://hc.example.test/x' 2>&1)"
     ok "with a DuckDNS name they skip the endpoint and add the timers" grep "\[7/7\] Timers" <<<"$before"
     fails "a dry run does not print the token" grep -F 0f6f3c1e <<<"$before"
 
@@ -508,6 +514,13 @@ scenario_clients() {
     done
     ok "both are live and in wg0.conf" gw '[[ "$(wg show wg0 peers | wc -l)" == 3 && "$(grep -c "^\[Peer\]" /etc/wireguard/wg0.conf)" == 3 ]]'
     ok "client files are 0600 and carry the endpoint" gw "[[ \"\$(stat -c %a /etc/wireguard/clients/first.conf /etc/wireguard/clients/second.conf | xargs)\" == '600 600' ]] && grep -x 'Endpoint = $ENDPOINT:51820' /etc/wireguard/clients/first.conf"
+    ok "with no DNS server stored, clients use Cloudflare" gw 'grep -x "DNS = 1.1.1.1, 1.0.0.1" /etc/wireguard/clients/first.conf'
+    refuses "a DNS server that is not one is refused" "DNS server must be" owner "$manage dns 'x; id'"
+    ok "a DNS server of the owner's can be stored" owner "$manage dns 192.168.1.53"
+    ok "the endpoint stays stored next to it" same "$(owner "$manage endpoint")" "$ENDPOINT"
+    ok "add dnstest" owner "$manage add dnstest"
+    ok "the new client uses it, an earlier one keeps its own" gw 'grep -x "DNS = 192.168.1.53" /etc/wireguard/clients/dnstest.conf && grep -x "DNS = 1.1.1.1, 1.0.0.1" /etc/wireguard/clients/first.conf'
+    ok "remove dnstest" owner "$manage remove dnstest"
     ok "client files send IPv6 into the tunnel" gw 'grep "^AllowedIPs = .*::/0" /etc/wireguard/clients/first.conf'
     for name in ../x 'a b' 'a/b' -x .hidden '*'; do
         refuses "the name '$name' is refused" "name" owner "$manage add '$name'"
@@ -620,11 +633,12 @@ scenario_day2() {
     # Set to what Raspberry Pi OS and the kernel leave there.
     gw 'cd /proc/sys/net; echo 1 | tee ipv4/conf/eth0/{send_redirects,secure_redirects,accept_redirects} ipv6/conf/eth0/accept_redirects' >/dev/null
     setup "setup finishes with a DuckDNS name and a health URL" \
-        "--non-interactive --duckdns home.duckdns.org --duckdns-token-file /home/owner/token --health-url http://health.example.test/ping/abc"
+        "--non-interactive --duckdns home.duckdns.org --duckdns-token-file /home/owner/token --health-url http://health.example.test/ping/abc --dns google"
     ok "setup raised no warning but the one about ssh" same "$(grep -c WARNING "$LOG_DIR/$NET-setup.log") $(grep -c 'WARNING. SSH is not finalized' "$LOG_DIR/$NET-setup.log")" "2 1"
     ok "DuckDNS got the name and the token" more_hits "$update" 0 1
     ok "the health URL got a request, before the first automatic update" more_hits "$ping" 0 1
     ok "VPN clients connect to the DuckDNS name" same "$(owner 'sudo ./scripts/vpn-client-manager.sh endpoint')" "$ENDPOINT"
+    ok "VPN clients use the DNS server given to setup" same "$(owner 'sudo ./scripts/vpn-client-manager.sh dns')" "8.8.8.8, 8.8.4.4"
     ok "the token and the URL are readable by root only" gw '[[ "$(stat -c "%a %U" /etc/pi-gateway/*.curl | sort -u)" == "600 root" && "$(ls /etc/pi-gateway/*.curl | wc -l)" == 2 ]]'
     ok "the token is in no log" gw "test -s /var/log/pi-gateway/setup.log && ! grep -rF $token /var/log/pi-gateway && ! journalctl | grep -F $token"
     fails "nor in what setup printed" grep -F "$token" "$LOG_DIR/$NET-setup.log"
