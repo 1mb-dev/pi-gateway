@@ -9,7 +9,7 @@ layout: default
 
 ## Executive Summary
 
-> **Not yet run on a Raspberry Pi.** CI runs the whole setup on Debian trixie, in containers. v1.4.0 cannot complete an install: use the `main` branch.
+> v1.4.0 cannot complete an install: use the `main` branch.
 
 Wayhome is a modular homelab automation project. This page reviews its design, not whether it runs.
 - Architecture: Excellent modular design with clear separation of concerns

@@ -7,7 +7,7 @@ layout: default
 
 # Manual Setup Guide
 
-> **Not yet run on a Raspberry Pi.** CI runs the whole setup on Debian trixie, in containers. v1.4.0 cannot complete an install: use the `main` branch.
+> v1.4.0 cannot complete an install: use the `main` branch.
 
 Detailed step-by-step installation of Wayhome for users who prefer manual control.
 

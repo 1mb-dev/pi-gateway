@@ -7,11 +7,11 @@ has_children: false
 
 # Wayhome Documentation
 
-> **Not yet run on a Raspberry Pi.** CI runs the whole setup on Debian trixie, in containers. v1.4.0 cannot complete an install: use the `main` branch.
+> v1.4.0 cannot complete an install: use the `main` branch.
 
 **Your network, your gateway, your control.**
 
-Wayhome by 1mb is a gateway for reaching a self-hosted network from outside, on a machine you own. Remote connections come in over WireGuard or SSH, each with a key, and the firewall refuses the rest. They end at your machine, not at a company's.
+Wayhome by 1mb is a gateway for reaching a self-hosted network from outside, on a machine you own. WireGuard reaches the network, SSH the gateway itself, each with a key, and the firewall refuses the rest. Remote connections end at your machine, not at a company's.
 
 ## Quick Links
 

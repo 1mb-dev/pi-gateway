@@ -3,13 +3,13 @@
 [![Release](https://img.shields.io/github/v/release/1mb-dev/wayhome)](https://github.com/1mb-dev/wayhome/releases)
 [![License](https://img.shields.io/github/license/1mb-dev/wayhome)](LICENSE)
 
-> **Not yet run on a Raspberry Pi.** CI runs the whole setup on Debian trixie, in containers. v1.4.0 cannot complete an install: use the `main` branch.
+> v1.4.0 cannot complete an install: use the `main` branch.
 
 **Your network, your gateway, your control.**
 
 ## Overview
 
-Wayhome by 1mb is a gateway for reaching a self-hosted network from outside, on a machine you own. Remote connections come in over WireGuard or SSH, each with a key, and the firewall refuses the rest. They end at your machine, not at a company's.
+Wayhome by 1mb is a gateway for reaching a self-hosted network from outside, on a machine you own. WireGuard reaches the network, SSH the gateway itself, each with a key, and the firewall refuses the rest. Remote connections end at your machine, not at a company's.
 
 It is a set of scripts for Debian 13, to read first and then run. A Raspberry Pi is the recommended device, not a requirement.
 
@@ -109,7 +109,7 @@ make test-docker            # The real setup, in Docker containers
 make lint                   # Code quality checks
 ```
 
-`make test-docker` needs privileged containers and WireGuard in the kernel. Setup's kernel settings reach the machine Docker runs on, and stay until it restarts. It runs Debian trixie, not Raspberry Pi hardware or Raspberry Pi OS.
+`make test-docker` needs privileged containers and WireGuard in the kernel. Setup's kernel settings reach the machine Docker runs on, and stay until it restarts.
 
 ## Contributing
 
