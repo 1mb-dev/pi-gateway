@@ -495,9 +495,6 @@ ps aux | grep -E "(nc|netcat|socat)"
 
 # Review UFW logs for blocked attempts
 sudo tail -f /var/log/ufw.log
-
-# Check for rootkits. Programs updated since setup are reported as changed
-sudo rkhunter --check
 ```
 
 ## Hardware Problems

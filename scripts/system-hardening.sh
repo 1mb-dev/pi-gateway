@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Pi Gateway - System Hardening
-# Updates, kernel settings, accounts, services, limits, fail2ban and rkhunter
+# Updates, kernel settings, accounts, services, limits and fail2ban
 #
 
 set -euo pipefail
@@ -174,16 +174,6 @@ CONF
     success "fail2ban bans addresses that keep failing to log in"
 }
 
-# Once: a rerun would record a changed program as the right one.
-initialize_rkhunter() {
-    print_section "rkhunter"
-
-    if [[ ! -s /var/lib/rkhunter/db/rkhunter.dat ]]; then
-        run_logged rkhunter --propupd --nocolors || warning "rkhunter has no database. Run: sudo rkhunter --propupd"
-    fi
-    success "rkhunter knows the installed programs"
-}
-
 main() {
     parse_phase_arguments "$@"
     check_root || exit 1
@@ -196,7 +186,6 @@ main() {
     set_permissions
     configure_limits
     configure_fail2ban
-    initialize_rkhunter
     success "System hardening finished"
 }
 

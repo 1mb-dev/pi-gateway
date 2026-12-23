@@ -58,6 +58,13 @@ sudo sysctl kernel.dmesg_restrict
 systemctl list-units --type=service --state=running
 ```
 
+**After an upgrade from v1.4.0 or older:** setup no longer installs aide, rkhunter, chkrootkit and logwatch, and removes nothing. They stay, with the exim4 mail server that came with them, and so do the private keys of removed VPN clients. If nothing else on the Pi sends mail:
+
+```bash
+sudo apt purge aide aide-common rkhunter chkrootkit logwatch 'exim4*'
+sudo rm -r /etc/wireguard/clients/archived
+```
+
 ## Firewall Configuration
 
 **Default rules (UFW):**
