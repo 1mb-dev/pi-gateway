@@ -5,6 +5,30 @@ All notable changes to Wayhome, called Pi Gateway up to v1.4.0, will be document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-24
+
+The project is now Wayhome. There is no upgrade from earlier versions: start from a fresh system.
+
+### Changed
+- Setup accepts Debian 13 (trixie) and Raspberry Pi OS based on it, and refuses other systems.
+- Setup always installs the firewall.
+- Setup takes your SSH public key (`--ssh-key-file`) and the address VPN devices connect to (`--endpoint`).
+- Setup leaves password login as it is, for the home network and VPN devices, until `sudo ./scripts/ssh-setup.sh --finalize` ends it.
+- Dynamic DNS is DuckDNS only: `setup.sh --duckdns`, with `--duckdns-token-file`.
+- The gateway restarts at 04:00 when an update asks for it.
+
+### Added
+- `scripts/backup.sh` writes the gateway's keys and settings to one file.
+- `setup.sh --dns` sets the DNS server for new VPN devices: cloudflare, google or your own.
+- `setup.sh --health-url` requests a URL every 15 minutes while the gateway is well.
+
+### Removed
+- Extensions, remote desktop, the interactive command line tool and the quick installer.
+
+### Fixed
+- Setup finishes on a fresh Debian 13.
+- Removing a VPN device ends its access.
+
 ## [1.3.0] - 2025-10-31
 
 ### BREAKING CHANGES
