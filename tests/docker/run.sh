@@ -2,7 +2,7 @@
 #
 # Runs the real setup in systemd containers and checks the result from a second and third machine.
 #
-# Usage: tests/docker/run.sh [-r REF] [flow|nokey|clients|day2 ...]
+# Usage: tests/docker/run.sh [-r REF] [flow|stopped|nokey|clients|day2 ...]
 #   -r REF       test a commit instead of the working tree
 #   SETUP_ARGS   replaces the arguments given to setup.sh
 #   LOG_DIR      keeps the logs there
@@ -152,7 +152,7 @@ rules() { gw 'ufw show added'; }
 
 snapshot() {
     gw 'find /etc /usr/local /home/owner -xdev \( -type f -o -type l \) -printf "%p %m %u:%g %l " \
-            \( -type l -printf "\n" -o -exec sha256sum {} \; \) | awk "{\$NF=\"\"; print}" | sort'
+            \( -type l -printf "link\n" -o -exec sha256sum {} \; \) | awk "{\$NF=\"\"; print}" | sort'
 }
 
 setup() { # description, arguments
@@ -166,7 +166,7 @@ setup() { # description, arguments
 }
 
 sshd_has() { gw "sshd -T -C user=owner,host=x,addr=192.0.2.1" | grep -x "$1"; }
-sshd_ports() { same "$(gw "sshd -T" | awk '/^port /{print $2}' | sort -n | xargs)" "$1"; }
+sshd_ports() { same "$(gw "sshd -T" | awk '/^port /{print $2}' | sort -nu | xargs)" "$1"; }
 
 # Every rule for a port names a LAN network or the VPN interface as its source.
 only_from_lan() {
@@ -323,13 +323,17 @@ while True: s.sendto(b"answer", s.recvfrom(99)[1])'
     gw 'rm /etc/ssh/sshd_config.d/00-first.conf'
     owner 'ssh-keygen -q -t ed25519 -N "" -C made-here -f ~/.ssh/id_ed25519 && { echo; cat ~/.ssh/id_ed25519.pub; } >> ~/.ssh/authorized_keys'
     refuses "finalize refuses while a key made on the gateway can log in" "private half .* is on this machine" owner "$finalize"
-    owner 'sed -i "/made-here/d" ~/.ssh/authorized_keys; rm ~/.ssh/id_ed25519 ~/.ssh/id_ed25519.pub'
+    owner 'mv ~/.ssh/id_ed25519 ~/id_ed25519; rm ~/.ssh/id_ed25519.pub'
+    refuses "the same with the key in the home directory" "private half .* is on this machine" owner "$finalize"
+    owner 'sed -i "/made-here/d" ~/.ssh/authorized_keys; rm ~/id_ed25519'
     ok_after_setup "refusing changed nothing, again" sshd_ports '22 2222'
     gw 'useradd -m bob; sed -i "s/^AllowUsers .*/AllowUsers bob owner/" /etc/ssh/sshd_config.d/10-wayhome.conf
         runuser -u bob -- bash -c "mkdir -m 700 ~/.ssh; ssh-keygen -q -t ed25519 -N \"\" -C made-here -f ~/.ssh/id_ed25519; cp ~/.ssh/id_ed25519.pub ~/.ssh/authorized_keys"'
     refuses "finalize refuses while such a key can log in to another account" "/home/bob/.ssh/authorized_keys" owner "$finalize"
     gw 'userdel -r bob; sed -i "s/^AllowUsers .*/AllowUsers owner/" /etc/ssh/sshd_config.d/10-wayhome.conf' >/dev/null 2>&1
-    ok "finalize accepts a key login on 2222" owner "$finalize"
+    owner 'ssh-keygen -q -t ed25519 -N "" -C late -f /tmp/late'
+    ok "finalize accepts a key login on 2222" owner "$finalize --ssh-key-file /tmp/late.pub"
+    ok "a key given to finalize is added" owner 'grep "late$" ~/.ssh/authorized_keys'
     client 'pkill ssh; pkill nc' >/dev/null 2>&1
     check_final
 
@@ -413,6 +417,31 @@ while True: s.sendto(b"answer", s.recvfrom(99)[1])'
     ok "and nobody else" only_from_lan 2222
 }
 
+# Setup stops halfway and is run again.
+scenario_stopped() {
+    start stopped || return 1
+    local ifindex keys="--ssh-key-file /home/owner/second.pub --ssh-key-file /home/owner/second.pub"
+    owner "ssh-keygen -q -t ed25519 -N '' -f /tmp/second && mv /tmp/second.pub ~/second.pub"
+    gw 'echo "Port 2222" >> /etc/ssh/sshd_config; mkdir -p -m 700 /etc/wireguard; echo "[Interface]" > /etc/wireguard/wg0.conf'
+    refuses "setup stops at a wg0.conf without a key" "VPN Setup failed" owner "sudo ./setup.sh $SETUP_ARGS $keys </dev/null"
+    ok "ssh is closed to the internet by then" outside "nc -z -w 3 $GW 2222 && ! nc -z -w 3 -s $INTERNET $GW 2222"
+    ok "a port that the owner's sshd file names too is no obstacle" sshd_ports '22 2222'
+    ok "every key given to setup is there once" owner 'for key in ~/key.pub ~/second.pub; do [[ "$(grep -cF "$(cut -d" " -f2 $key)" ~/.ssh/authorized_keys)" == 1 ]] || exit 1; done'
+
+    gw 'rm /etc/wireguard/wg0.conf'
+    setup "setup finishes on the next run" "$SETUP_ARGS"
+    check_open
+    gw 'wg-quick down wg0' >/dev/null 2>&1
+    fails "wg0 is down" gw 'wg show wg0'
+    ok "vpn setup brings it back" owner 'sudo ./scripts/vpn-setup.sh && sudo wg show wg0'
+    ifindex="$(gw 'cat /sys/class/net/wg0/ifindex')"
+    ok "vpn setup runs beside a wg0 that is up" owner 'sudo ./scripts/vpn-setup.sh'
+    ok "it leaves that one alone" same "$ifindex" "$(gw 'cat /sys/class/net/wg0/ifindex')"
+    gw 'systemctl stop wg-quick@wg0; wg-quick up wg0' >/dev/null 2>&1
+    ok "a wg0 brought up by hand is there" gw 'wg show wg0 && ! systemctl is-active wg-quick@wg0'
+    refuses "vpn setup does not take it for the service" "WireGuard does not start" owner 'sudo ./scripts/vpn-setup.sh'
+}
+
 scenario_nokey() {
     start nokey || return 1
     local before
@@ -422,7 +451,7 @@ scenario_nokey() {
     ok "a dry run changes nothing" same "$before" "$(snapshot)"
     ok "a dry run goes through every phase" owner './setup.sh --dry-run --non-interactive </dev/null | grep "\[6/6\]"'
 
-    ok "the questions lead to every phase" owner 'printf "y\ngw.example.test\n\n\ny\n" | ./setup.sh --dry-run | grep "\[6/6\] Firewall"'
+    ok "the questions lead to every phase" owner 'printf "y\ngw.example.test\n\n\ny\n" | ./setup.sh --dry-run | grep "\[6/6\] VPN Setup"'
     ok "an empty answer about DNS means Cloudflare" owner 'printf "y\ngw.example.test\n\n\ny\n" | ./setup.sh --dry-run | grep "DNS server 1.1.1.1, 1.0.0.1"'
     ok "the answer about DNS is used" owner 'printf "y\ngw.example.test\ngoogle\n\ny\n" | ./setup.sh --dry-run | grep "DNS server 8.8.8.8, 8.8.4.4"'
     before="$(owner 'printf "n\n\ny\n" | ./setup.sh --dry-run' 2>&1)"
@@ -619,6 +648,9 @@ scenario_clients() {
     second_key="$(gw 'grep PrivateKey /etc/wireguard/clients/second.conf | cut -d" " -f3 | wg pubkey')"
     ok "the second client connects" tunnel_up /etc/wireguard/clients/second.conf
     before="$(gw "wg show wg0 latest-handshakes | grep -F '$second_key'")"
+    gw 'cp /etc/wireguard/wg0.conf /root/wg; printf "%s\n" "#!/bin/bash" "case \"\$*\" in *marker=*) echo \"[Interface]\"; exit 1 ;; esac" "exec /usr/bin/awk \"\$@\"" > /usr/local/bin/awk; chmod 755 /usr/local/bin/awk'
+    refuses "a removal that fails halfway says so" "was not removed" owner "$manage remove first"
+    ok "wg0.conf is as it was" gw 'cmp /root/wg /etc/wireguard/wg0.conf; code=$?; rm /usr/local/bin/awk; exit $code'
     ok "remove first" owner "$manage remove first"
     fails "the first peer is gone from wg0.conf and from the interface" gw "{ cat /etc/wireguard/wg0.conf; wg show wg0 peers; } | grep -F '$first_key'"
     ok "the second keeps its handshake" same "$before" "$(gw "wg show wg0 latest-handshakes | grep -F '$second_key'")"
@@ -858,6 +890,7 @@ scenario_day2() {
     owner 'mv ~/.ssh/authorized_keys ~/keys'
     refuses "setup refuses the finalized settings for an account without a key" "owner has none" owner 'sudo ./setup.sh --non-interactive </dev/null 2>&1 | tee /tmp/refused; exit "${PIPESTATUS[0]}"'
     ok "it refuses before the first phase" gw 'test -s /tmp/refused && ! grep "\[1/" /tmp/refused'
+    refuses "finalize refuses them too" "owner has none" owner 'sudo ./scripts/ssh-setup.sh --finalize'
     ok "password login still works after that" client "$PASS_SSH -p 22 owner@$GW true"
     refuses "it refuses with a key given as an option too, which it would add too late" "owner has none" owner 'sudo ./setup.sh --non-interactive --ssh-key "$(cat ~/keys)" </dev/null'
     owner 'mv ~/keys ~/.ssh/authorized_keys'
@@ -899,8 +932,8 @@ docker run --rm --label "$RUN" wayhome-peer test -d /sys/module/wireguard ||
 
 run_all() { for scenario in "$@"; do ("scenario_$scenario" && echo "# $scenario done") >"$LOG_DIR/$scenario.log" 2>&1; done; }
 if [[ $# -eq 0 ]]; then
-    set -- clients nokey flow day2
-    run_all clients nokey &
+    set -- clients nokey stopped flow day2
+    run_all clients nokey stopped &
     run_all flow &
     run_all day2 &
 else

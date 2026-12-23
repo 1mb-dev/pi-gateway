@@ -17,7 +17,7 @@ setup() {
 }
 
 @test "an endpoint is nothing else" {
-    for endpoint in "" "gw:51820" "a b" "-gw" "gw." 'x;id' $'gw\nPostUp = id' "http://gw" "[2001:db8::7]" "*"; do
+    for endpoint in "" "gw:51820" "cafe:51820" ":" "a b" "-gw" "gw." 'x;id' $'gw\nPostUp = id' "http://gw" "[2001:db8::7]" "*"; do
         run check_endpoint "$endpoint"
         [ "$status" -eq 1 ]
     done

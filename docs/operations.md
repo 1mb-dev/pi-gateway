@@ -77,7 +77,7 @@ scp -o UserKnownHostsFile=/dev/null wayhome-backup-<date>.tgz you@192.168.1.100:
 ssh -o UserKnownHostsFile=/dev/null you@192.168.1.100
 ```
 
-On the gateway:
+On the gateway. If it had no VPN, leave `--non-interactive` out of the last line and answer no to the VPN:
 
 ```bash
 sudo apt-get update

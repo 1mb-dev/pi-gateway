@@ -66,13 +66,13 @@ apply_config() {
     if ip link show wg0 >/dev/null 2>&1; then
         wg syncconf wg0 <(wg-quick strip wg0)
     else
-        warning "wg0 is not up. The change applies when it starts: sudo systemctl start wg-quick@wg0"
+        warning "wg0 is not up. The change applies when it starts: sudo systemctl restart wg-quick@wg0"
     fi
 }
 
 add_client() {
     local name="$1" file="$CLIENT_DIR/$1.conf"
-    local endpoint dns ip private_key server_key client_key
+    local endpoint dns ip private_key server_key client_key config
 
     if [[ -e "$file" ]]; then
         error "Client '$name' already exists"
@@ -105,7 +105,9 @@ Endpoint = $endpoint:$DEFAULT_VPN_PORT
 AllowedIPs = 0.0.0.0/0, ::/0, ${dns//,//32,}/32
 PersistentKeepalive = 25
 CLIENT
-    if ! { cat "$SERVER_CONFIG"; printf '\n# Client: %s\n[Peer]\nPublicKey = %s\nAllowedIPs = %s/32\n' "$name" "$client_key" "$ip"; } |
+    # Read first: a read that fails halfway must not become the new file.
+    if ! config="$(cat "$SERVER_CONFIG")" ||
+        ! printf '%s\n\n# Client: %s\n[Peer]\nPublicKey = %s\nAllowedIPs = %s/32\n' "$config" "$name" "$client_key" "$ip" |
         write_file "$SERVER_CONFIG" 600; then
         rm -f "$file"
         error "Cannot write $SERVER_CONFIG. Client '$name' was not added"
@@ -165,7 +167,7 @@ peer_addresses() {
 }
 
 remove_client() {
-    local name="$1" file="$CLIENT_DIR/$1.conf" key result="Its access has ended"
+    local name="$1" file="$CLIENT_DIR/$1.conf" key config result="Its access has ended"
 
     if [[ ! -f "$file" ]]; then
         error "Client '$name' not found"
@@ -185,7 +187,10 @@ remove_client() {
         result="It had no peer in $SERVER_CONFIG"
     fi
 
-    without_peer "$key" "$name" | write_file "$SERVER_CONFIG" 600
+    if ! config="$(without_peer "$key" "$name")" || ! write_file "$SERVER_CONFIG" 600 <<<"$config"; then
+        error "Cannot write $SERVER_CONFIG. Client '$name' was not removed"
+        return 1
+    fi
     apply_config
     if { cat "$SERVER_CONFIG"; wg show wg0 peers 2>/dev/null || true; } | grep -F "$key" >/dev/null; then
         error "Client '$name' still has access"

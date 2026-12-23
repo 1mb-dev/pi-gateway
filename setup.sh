@@ -15,7 +15,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/scripts/common.sh"
 
-readonly PHASES=(requirements dependencies hardening ssh vpn firewall)
+readonly PHASES=(requirements dependencies hardening ssh firewall vpn)
 
 declare -A PHASE_SCRIPTS=(
     [requirements]="check-requirements.sh"
@@ -71,11 +71,11 @@ parse_arguments() {
         case "$1" in
             --ssh-key-file)
                 [[ -r "${2:-}" ]] || die "Cannot read the key file '${2:-}'"
-                SSH_KEYS="$(read_public_keys <"$2")" || exit 1
+                SSH_KEYS+="$(read_public_keys <"$2")"$'\n' || exit 1
                 shift
                 ;;
             --ssh-key)
-                SSH_KEYS="$(read_public_keys <<<"${2:-}")" || exit 1
+                SSH_KEYS+="$(read_public_keys <<<"${2:-}")"$'\n' || exit 1
                 shift
                 ;;
             --endpoint)
@@ -128,7 +128,7 @@ ask() { # question; true unless the answer is no
 ask_everything() {
     local answer
 
-    SELECTED=(requirements dependencies hardening ssh)
+    SELECTED=(requirements dependencies hardening ssh firewall)
     if ask "Install the WireGuard VPN?"; then
         SELECTED+=(vpn)
         if [[ -z "$ENDPOINT$DUCKDNS_NAME" ]] && ! get_endpoint >/dev/null; then
@@ -141,7 +141,6 @@ ask_everything() {
             DNS="$(read_dns "${answer:-cloudflare}")" || exit 1
         fi
     fi
-    SELECTED+=(firewall)
     if [[ -z "$SSH_KEYS" ]]; then
         read -r -p "SSH public key of the computer you log in from (empty to skip): " answer || no_answer
         if [[ -n "$answer" ]]; then

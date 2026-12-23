@@ -95,12 +95,17 @@ main() {
 
     run systemctl enable --quiet wg-quick@wg0
     run systemctl reset-failed wg-quick@wg0
-    run systemctl start wg-quick@wg0 || die "WireGuard does not start. See: journalctl -u wg-quick@wg0"
+    # The unit stays active when wg0 was taken down by hand, and a start then does nothing.
+    if is_dry_run || ! systemctl is-active --quiet wg-quick@wg0 || ! wg show wg0 >/dev/null 2>&1; then
+        run systemctl restart wg-quick@wg0 || die "WireGuard does not start. See: journalctl -u wg-quick@wg0"
+    fi
     if ! is_dry_run && ! wg show wg0 >/dev/null; then
         die "wg0 is not up"
     fi
     success "WireGuard listens on port $DEFAULT_VPN_PORT"
-    info "Clients reach other networks once the firewall phase has run: it turns on forwarding"
+    if ! is_dry_run && [[ ! -e /etc/sysctl.d/99-wayhome-vpn.conf ]]; then
+        info "The firewall does not let VPN clients in yet. Run: sudo ./scripts/firewall-setup.sh"
+    fi
 }
 
 main "$@"
