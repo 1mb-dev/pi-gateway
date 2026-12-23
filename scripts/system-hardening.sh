@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Pi Gateway - System Hardening
-# Updates, kernel settings, accounts, services, limits, fail2ban and integrity databases
+# Updates, kernel settings, accounts, services, limits, fail2ban and rkhunter
 #
 
 set -euo pipefail
@@ -172,16 +172,14 @@ CONF
     success "fail2ban bans addresses that keep failing to log in"
 }
 
-# Last: both record the files as they are now.
-initialize_integrity_checks() {
-    print_section "Integrity databases"
+# Once: a rerun would record a changed program as the right one.
+initialize_rkhunter() {
+    print_section "rkhunter"
 
-    if [[ ! -s /var/lib/aide/aide.db ]]; then
-        info "Building the aide database. This can take several minutes"
-        run_logged aideinit --yes --force || warning "aide has no database. Run: sudo aideinit"
+    if [[ ! -s /var/lib/rkhunter/db/rkhunter.dat ]]; then
+        run_logged rkhunter --propupd --nocolors || warning "rkhunter has no database. Run: sudo rkhunter --propupd"
     fi
-    run_logged rkhunter --propupd --nocolors || warning "rkhunter has no database. Run: sudo rkhunter --propupd"
-    success "Integrity checks prepared"
+    success "rkhunter knows the installed programs"
 }
 
 main() {
@@ -196,7 +194,7 @@ main() {
     set_permissions
     configure_limits
     configure_fail2ban
-    initialize_integrity_checks
+    initialize_rkhunter
     success "System hardening finished"
 }
 
