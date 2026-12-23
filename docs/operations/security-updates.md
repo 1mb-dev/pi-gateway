@@ -58,7 +58,7 @@ sudo sysctl kernel.dmesg_restrict
 systemctl list-units --type=service --state=running
 ```
 
-**Installed as Pi Gateway, the earlier name:** setup refuses such an install or its backup. Start from a fresh system.
+**Installed with v1.4.0 or earlier:** setup refuses such an install or its backup. Start from a fresh system.
 
 ## Firewall Configuration
 
