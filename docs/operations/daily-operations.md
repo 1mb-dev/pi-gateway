@@ -435,8 +435,6 @@ Make a new one after adding or removing a VPN client or an SSH key. An older one
 
 ### Restore
 
-A backup made by v1.4.0 or earlier cannot be restored. Do not unpack it on the new card: setup refuses the card afterwards.
-
 On a new card, with Raspberry Pi OS and **the same account names** as before:
 
 ```bash

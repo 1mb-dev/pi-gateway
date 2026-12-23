@@ -27,6 +27,4 @@ This installs from `main`. The v1.4.0 release cannot complete an install.
 
 Setup asks before it changes anything, and `./setup.sh --dry-run` prints the changes without making them. Password login stays on until you end it. The [quick start](https://1mb-dev.github.io/wayhome/getting-started/quick-start/) covers that, the router and the first phone or laptop. The VPN needs UDP 51820 forwarded. For SSH from outside without the VPN, forward TCP 2222 too, once password login has ended.
 
-Setup refuses an install or a backup of v1.4.0 or earlier: start from a fresh system.
-
 The rest is in the [docs](https://1mb-dev.github.io/wayhome/). Bugs go in [issues](https://github.com/1mb-dev/wayhome/issues), and [CONTRIBUTING](CONTRIBUTING.md) has the test commands. [MIT](LICENSE) licensed.

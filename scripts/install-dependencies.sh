@@ -31,7 +31,7 @@ main() {
     local command
 
     parse_phase_arguments "$@"
-    check_start || exit 1
+    check_root || exit 1
     init_logging
 
     print_section "Packages"

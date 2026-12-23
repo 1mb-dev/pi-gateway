@@ -154,7 +154,7 @@ configure_fail2ban() {
     print_section "fail2ban"
 
     # The only jail this project writes. trixie has no auth.log, so it reads the journal.
-    # ignoreip: v1.4.0 left a jail.local that exempts every private address.
+    # ignoreip is here so that a jail.local cannot exempt more addresses.
     write_file /etc/fail2ban/jail.d/wayhome.local 644 <<CONF
 [sshd]
 enabled = true
@@ -176,7 +176,7 @@ CONF
 
 main() {
     parse_phase_arguments "$@"
-    check_start || exit 1
+    check_root || exit 1
     init_logging
 
     configure_automatic_updates

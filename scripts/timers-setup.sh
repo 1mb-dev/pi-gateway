@@ -149,7 +149,7 @@ setup_health() {
 
 main() {
     parse_arguments "$@"
-    check_start || exit 1
+    check_root || exit 1
     init_logging
 
     print_section "Timers"

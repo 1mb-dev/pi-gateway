@@ -55,7 +55,7 @@ main() {
     local user home file
 
     parse_phase_arguments "$@"
-    check_start || exit 1
+    check_root || exit 1
     user="$(get_login_user)" || exit 1
     home="$(getent passwd "$user" | cut -d: -f6)"
     file="$home/wayhome-backup-$(date +%Y%m%d-%H%M%S).tgz"
@@ -81,8 +81,7 @@ main() {
 
     # Written by the account itself: root would follow a link the account put there.
     # shellcheck disable=SC2016  # expanded by the inner shell
-    if ! tar -cz --anchored --exclude=etc/wireguard/clients/archived --exclude=etc/wireguard/keys \
-        --recursion "${FILES[@]}" ${KEYS[@]+--no-recursion -C "$WORK_DIR" "${KEYS[@]}"} |
+    if ! tar -cz --recursion "${FILES[@]}" ${KEYS[@]+--no-recursion -C "$WORK_DIR" "${KEYS[@]}"} |
         runuser -u "$user" -- bash -c 'umask 077; set -C; cat >"$1" && sync "$1"' _ "$file"; then
         runuser -u "$user" -- rm -f "$file"
         die "The backup was not written"

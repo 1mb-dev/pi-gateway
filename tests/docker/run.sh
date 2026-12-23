@@ -294,12 +294,12 @@ while True: s.sendto(b"answer", s.recvfrom(99)[1])'
     gw 'rm /etc/ssh/sshd_config.d/60-match.conf; echo "AuthenticationMethods publickey,password" > /etc/ssh/sshd_config.d/00-first.conf'
     refuses "finalize refuses when an earlier file decides" "authenticationmethods" owner "$finalize"
     gw 'rm /etc/ssh/sshd_config.d/00-first.conf'
-    owner 'ssh-keygen -q -t ed25519 -N "" -C pi@pi-gateway -f ~/.ssh/id_ed25519 && { echo; cat ~/.ssh/id_ed25519.pub; } >> ~/.ssh/authorized_keys'
-    refuses "finalize refuses while a key made on the gateway can log in" "made on this machine" owner "$finalize"
-    owner 'sed -i "/pi@pi-gateway/d" ~/.ssh/authorized_keys; rm ~/.ssh/id_ed25519 ~/.ssh/id_ed25519.pub'
+    owner 'ssh-keygen -q -t ed25519 -N "" -C made-here -f ~/.ssh/id_ed25519 && { echo; cat ~/.ssh/id_ed25519.pub; } >> ~/.ssh/authorized_keys'
+    refuses "finalize refuses while a key made on the gateway can log in" "private half .* is on this machine" owner "$finalize"
+    owner 'sed -i "/made-here/d" ~/.ssh/authorized_keys; rm ~/.ssh/id_ed25519 ~/.ssh/id_ed25519.pub'
     ok_after_setup "refusing changed nothing, again" sshd_ports '22 2222'
     gw 'useradd -m bob; sed -i "s/^AllowUsers .*/AllowUsers bob owner/" /etc/ssh/sshd_config.d/10-wayhome.conf
-        runuser -u bob -- bash -c "mkdir -m 700 ~/.ssh; ssh-keygen -q -t ed25519 -N \"\" -C pi@pi-gateway -f ~/.ssh/id_ed25519; cp ~/.ssh/id_ed25519.pub ~/.ssh/authorized_keys"'
+        runuser -u bob -- bash -c "mkdir -m 700 ~/.ssh; ssh-keygen -q -t ed25519 -N \"\" -C made-here -f ~/.ssh/id_ed25519; cp ~/.ssh/id_ed25519.pub ~/.ssh/authorized_keys"'
     refuses "finalize refuses while such a key can log in to another account" "/home/bob/.ssh/authorized_keys" owner "$finalize"
     gw 'userdel -r bob; sed -i "s/^AllowUsers .*/AllowUsers owner/" /etc/ssh/sshd_config.d/10-wayhome.conf' >/dev/null 2>&1
     ok "finalize accepts a key login on 2222" owner "$finalize"
@@ -366,42 +366,9 @@ while True: s.sendto(b"answer", s.recvfrom(99)[1])'
     ok "port 2222 is allowed from the LAN only again" only_from_lan 2222
 }
 
-# Every script but the ones without a machine to change: the functions, the two that the timers run
-# as copies, and the one for a new clone of the repository.
-refuses_old_install() { # file an earlier install left
-    local before script command
-    gw "mkdir -p $(dirname "$1") && touch $1"
-    before="$(snapshot)"
-    for script in setup.sh $(cd "$ROOT" && printf '%s\n' scripts/*.sh | grep -vE '/(common|duckdns-update|health-ping|setup)\.sh$'); do
-        case "$script" in
-            setup.sh) set -- "$1" "$script --non-interactive" "$script --dry-run --non-interactive" ;;
-            *vpn-client-manager.sh) set -- "$1" "$script add x" "$script remove x" "$script show x" "$script list" "$script endpoint x" "$script dns google" ;;
-            *ssh-setup.sh) set -- "$1" "$script" "$script --finalize" ;;
-            *vpn-setup.sh) set -- "$1" "$script --endpoint x --dns google" ;;
-            *timers-setup.sh) set -- "$1" "$script --health-url http://health.example.test/" ;;
-            *) set -- "$1" "$script" ;;
-        esac
-        for command in "${@:2}"; do
-            refuses "beside $1, $command refuses" "start from a fresh system" owner "sudo ./$command </dev/null"
-        done
-    done
-    ok "it changed no file" same "$before" "$(snapshot)"
-    ok "and left none" gw '! find / /run /tmp -xdev -name "*wayhome*" ! -path "/home/*" | grep .'
-}
-
 scenario_nokey() {
     start nokey || return 1
     local before
-    refuses_old_install /etc/ssh/sshd_config.d/10-pi-gateway.conf
-    gw 'rm /etc/ssh/sshd_config.d/10-pi-gateway.conf'
-    refuses_old_install /etc/pi-gateway/backups # all v1.4.0 left there
-    gw 'rm -r /etc/pi-gateway'
-    refuses_old_install /etc/sysctl.d/99-pi-gateway-hardening.conf # v1.4.0 wrote this one too
-    gw 'rm /etc/sysctl.d/99-pi-gateway-hardening.conf'
-    gw 'mkdir /etc/wireguard; echo "# Pi Gateway WireGuard Server Configuration" > /etc/wireguard/wg0.conf'
-    refuses "setup refuses the VPN file of an earlier install" "wg0.conf is from .*start from a fresh system" owner 'sudo ./setup.sh --non-interactive'
-    refuses "so does vpn setup" "wg0.conf is from .*start from a fresh system" owner 'sudo ./scripts/vpn-setup.sh'
-    gw 'rm -r /etc/wireguard'
     before="$(snapshot)"
     ok "a dry run finishes" owner 'sudo ./setup.sh --dry-run --non-interactive </dev/null'
     ok "a dry run without sudo finishes" owner './setup.sh --dry-run --non-interactive </dev/null'
@@ -472,11 +439,6 @@ scenario_nokey() {
     ok "ssh setup repairs a stopped sshd" owner 'sudo ./scripts/ssh-setup.sh'
     gw 'mkdir -p /run/sshd; systemctl start ssh' >/dev/null 2>&1
 
-    gw 'ufw limit 2222/tcp comment "Pi Gateway SSH"' >/dev/null 2>&1
-    ok "the rule that opens ssh to everyone is there first" gw 'ufw show added | grep "^ufw limit 2222/tcp comment"'
-    refuses "ssh setup refuses beside a firewall rule of an earlier install" "start from a fresh system" owner 'sudo ./scripts/ssh-setup.sh'
-    gw 'ufw delete limit 2222/tcp' >/dev/null 2>&1
-
     gw 'rm /etc/sysctl.d/99-wayhome-vpn.conf; sysctl -qw net.ipv4.ip_forward=0
         systemctl stop wg-quick@wg0; grep PrivateKey /etc/wireguard/wg0.conf > /root/old-key' >/dev/null 2>&1
     ok "ssh and vpn setup finish again" owner 'sudo ./scripts/ssh-setup.sh && sudo ./scripts/vpn-setup.sh'
@@ -504,7 +466,7 @@ scenario_nokey() {
     gw 'ufw route allow in on eth0 out on wg0' >/dev/null 2>&1
     ok "a rule added by hand stays" owner 'sudo ./scripts/firewall-setup.sh && sudo ufw show added | grep "out on wg0"'
     local rule
-    for rule in 'allow 22/tcp' 'allow OpenSSH' 'limit 20:30/tcp' 'allow in on eth0' 'allow proto tcp from any to any port 80,2222' 'allow from 0.0.0.0/1 to any port 22 proto tcp' 'allow 2222/tcp comment "SSH access on custom port"'; do
+    for rule in 'allow 22/tcp' 'allow OpenSSH' 'limit 20:30/tcp' 'allow in on eth0' 'allow proto tcp from any to any port 80,2222' 'allow from 0.0.0.0/1 to any port 22 proto tcp' 'allow 2222/tcp comment "Mine"'; do
         gw "ufw $rule" >/dev/null 2>&1
         refuses "the firewall refuses beside '$rule'" "open it to every address" owner 'sudo ./scripts/firewall-setup.sh'
         gw "ufw delete $rule" >/dev/null 2>&1
@@ -809,12 +771,10 @@ scenario_day2() {
     ok "the timer sends the ping by itself" more_hits "$ping" 0 60
     ok "redirects are still off on the interface" interface_settings eth0
 
-    gw 'mkdir -p /etc/wireguard/clients/archived /etc/wireguard/keys && echo key | tee /etc/wireguard/keys/old > /etc/wireguard/clients/archived/old' # as v1.4.0 left them
     owner 'mkdir ~/dotfiles && mv ~/.ssh/authorized_keys ~/dotfiles/ && ln -s ../dotfiles/authorized_keys ~/.ssh/authorized_keys'
     gw 'useradd -m bob; ln -s /root/.ssh /home/bob/.ssh; mkdir -p /root/.ssh; echo "ssh-ed25519 root" > /root/.ssh/authorized_keys; cp /etc/ssh/sshd_config.d/10-wayhome.conf /root/; sed -i "s/^AllowUsers .*/& bob/" /etc/ssh/sshd_config.d/10-wayhome.conf'
     ok "a backup is written" owner 'sudo ./scripts/backup.sh'
     archive="$(owner 'ls ~/wayhome-backup-*.tgz')"
-    ok "it leaves out the copies an older version made" gw "tar -tzf $archive | grep -x etc/wireguard/wg0.conf && ! tar -tzf $archive | grep -E '(archived|keys)/'"
     ok "a linked key file is in it as a file" gw "tar -xzOf $archive home/owner/.ssh/authorized_keys | cmp - /home/owner/dotfiles/authorized_keys"
     fails "it holds nothing that another account linked to and cannot read" gw "tar -tzf $archive | grep home/bob"
     gw 'userdel -r bob; mv /root/10-wayhome.conf /etc/ssh/sshd_config.d/' >/dev/null 2>&1

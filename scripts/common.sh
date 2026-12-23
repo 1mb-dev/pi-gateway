@@ -138,33 +138,6 @@ check_root() {
     fi
 }
 
-# What v1.4.0 and earlier wrote has other names and is not read here, so a run beside it would add a
-# second set of settings, and leave SSH open to everyone by a rule it does not know.
-check_no_old_install() {
-    local found="" path
-    for path in /etc/ssh/sshd_config.d/10-pi-gateway.conf /etc/pi-gateway /etc/sysctl.d/99-pi-gateway-hardening.conf; do
-        if [[ -e "$path" ]]; then
-            found="$path"
-            break
-        fi
-    done
-    # ufw keeps comments in hexadecimal. Each comment of those versions starts with this.
-    if [[ -z "$found" ]] && grep -qs 'comment=50692047617465776179' /etc/ufw/user.rules /etc/ufw/user6.rules; then
-        found="A rule in the firewall"
-    fi
-    # The first line of their file. Its rules let the local network reach the VPN clients.
-    if [[ -z "$found" ]] && grep -qs '^# Pi Gateway WireGuard' "$WG_CONFIG"; then
-        found="$WG_CONFIG"
-    fi
-    if [[ -n "$found" ]]; then
-        error "$found is from v1.4.0 or earlier. Such installs and backups are not taken over: start from a fresh system"
-        return 1
-    fi
-}
-
-# Every script that changes or reads a gateway calls this first, before it writes even a log.
-check_start() { check_root && check_no_old_install; }
-
 # --- facts about the machine ------------------------------------------------------------------
 
 # The login account setup was started from. Root is not one: SSH refuses it after setup.

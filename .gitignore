@@ -73,5 +73,6 @@ downloads/
 temp/
 tmp/
 
-# Copies v1.4.0 made here: they hold private keys
+# Backups hold private keys
 backups/
+wayhome-backup-*.tgz

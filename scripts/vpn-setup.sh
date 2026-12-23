@@ -59,7 +59,7 @@ create_server() {
     fi
 }
 
-# v1.4.0 deleted a removed client's file and left its access.
+# Deleting a client's file by hand leaves its access.
 warn_about_unknown_peers() {
     if is_dry_run || ! grep -qi '^[[:space:]]*\[peer\]' "$WG_CONFIG"; then
         return 0
@@ -69,7 +69,7 @@ warn_about_unknown_peers() {
 
 main() {
     parse_arguments "$@"
-    check_start || exit 1
+    check_root || exit 1
     init_logging
 
     print_section "WireGuard"
