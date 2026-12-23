@@ -624,15 +624,12 @@ scenario_day2() {
     ok "the token and the URL are readable by root only" gw '[[ "$(stat -c "%a %U" /etc/pi-gateway/*.curl | sort -u)" == "600 root" && "$(ls /etc/pi-gateway/*.curl | wc -l)" == 2 ]]'
     ok "the token is in no log" gw "test -s /var/log/pi-gateway/setup.log && ! grep -rF $token /var/log/pi-gateway && ! journalctl | grep -F $token"
     fails "nor in what setup printed" grep -F "$token" "$LOG_DIR/$NET-setup.log"
-    gw 'systemctl start --no-block pi-gateway-duckdns'
-    sleep 1
-    before="$(gw 'ps -eo args')"
-    ok "an update is running" grep -F 'curl -q' <<<"$before"
+    before="$(gw 'systemctl start pi-gateway-duckdns & for i in {1..100}; do list="$(ps -eo args)"; grep "^curl -q" <<<"$list" >/dev/null && break; sleep 0.1; done; echo "$list"; wait')"
+    ok "an update is running" grep '^curl -q' <<<"$before"
     fails "its token is not in the process list" grep -F "$token" <<<"$before"
     ok_after_setup "the timers run copies that only root can change" gw '[[ "$(stat -c "%a %U" /usr/local/sbin/pi-gateway-* | sort -u)" == "755 root" ]]'
     ok "redirects are off on the interface itself" interface_settings eth0
 
-    gw 'systemctl start pi-gateway-duckdns' # waits for the one that runs
     outside 'echo -n KO > /root/reply'
     refuses "the update fails when DuckDNS answers KO" "refused the update" gw 'systemctl start pi-gateway-duckdns || { journalctl -u pi-gateway-duckdns -n 5; exit 1; }'
     refuses "status sees it" "DuckDNS: the last run failed" owner 'sudo ./scripts/service-status.sh'
