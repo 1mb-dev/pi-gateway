@@ -62,7 +62,7 @@ main() {
         check_sessions_stay_allowed || exit 1
     fi
 
-    run_logged ufw default deny incoming || die "ufw refused a default"
+    run_logged ufw default allow incoming || die "ufw refused a default"
     run_logged ufw default allow outgoing || die "ufw refused a default"
     run_logged ufw default deny routed || die "ufw refused a default"
 
