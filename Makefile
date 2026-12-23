@@ -52,9 +52,7 @@ backup: ## Write the keys and settings a new card needs into your home directory
 	@sudo ./scripts/backup.sh
 
 status: ## Check status of Pi Gateway services
-	@echo "$(BLUE)Checking service status...$(RESET)"
-	@systemctl status ssh || true
-	@systemctl status wg-quick@wg0 || true
+	@sudo ./scripts/service-status.sh
 
 logs: ## Show recent logs from Pi Gateway services
 	@echo "$(BLUE)Recent service logs:$(RESET)"
