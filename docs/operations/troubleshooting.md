@@ -250,7 +250,7 @@ sudo ./scripts/firewall-setup.sh
 **Solution:**
 ```bash
 # 1. Check Pi CPU usage during VPN use
-htop
+top
 
 # 2. Optimize WireGuard MTU
 sudo nano /etc/wireguard/wg0.conf
@@ -373,7 +373,6 @@ sudo ufw allow from 192.168.1.0/24 to any port 443 proto tcp
 **Solution:**
 ```bash
 # Check running processes
-htop
 top
 
 # Identify CPU-heavy processes
@@ -666,9 +665,7 @@ sudo grep "Failed" /var/log/auth.log  # Failed logins
 sudo journalctl -p err --since today  # Today's errors
 
 # Performance check
-htop                                  # Resource usage
-sudo iotop                           # Disk I/O
-sudo nethogs                         # Network usage per process
+top                                   # Resource usage
 ```
 
 ---

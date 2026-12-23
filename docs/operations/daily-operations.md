@@ -53,8 +53,6 @@ To end it, delete `/etc/wayhome/health.curl` and run `sudo ./scripts/timers-setu
 
 ```bash
 # Check system resources
-htop
-# or
 top
 
 # Disk usage
@@ -284,13 +282,7 @@ sudo systemctl start my-service
 
 ```bash
 # CPU and memory
-htop
-
-# Disk I/O
-iotop
-
-# Network usage
-iftop
+top
 
 # System temperature
 vcgencmd measure_temp
@@ -520,7 +512,6 @@ ping 10.13.13.1
 
 ```bash
 # Identify resource-heavy processes
-htop
 top
 
 # Check for runaway processes
