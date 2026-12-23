@@ -10,7 +10,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/common.sh"
 
 DUCKDNS_NAME=""
-DUCKDNS_TOKEN=""
+export -n DUCKDNS_TOKEN=""
 HEALTH_URL=""
 
 show_help() {
@@ -107,7 +107,6 @@ setup_duckdns() {
     if [[ -n "$DUCKDNS_NAME" ]]; then
         previous="$(sed -n 's/.*domains=\([^&]*\)&.*/\1/p' "$DUCKDNS_CONF" 2>/dev/null || true)"
         endpoint="$(get_endpoint || true)"
-        write_file "$DUCKDNS_CONF" 600 <<<"url = \"https://www.duckdns.org/update?domains=$DUCKDNS_NAME&token=$DUCKDNS_TOKEN&ip=\""
         # The previous name is not updated any more.
         if [[ -z "$endpoint" || "$endpoint" == "$previous.duckdns.org" ]]; then
             set_endpoint "$DUCKDNS_NAME.duckdns.org" || exit 1
@@ -115,6 +114,8 @@ setup_duckdns() {
         elif [[ "$endpoint" != "$DUCKDNS_NAME.duckdns.org" ]]; then
             info "New VPN clients still connect to $endpoint. To change that: sudo ./scripts/vpn-client-manager.sh endpoint $DUCKDNS_NAME.duckdns.org"
         fi
+        # After the endpoint: it holds the previous name, which a run that was cut off needs again.
+        write_file "$DUCKDNS_CONF" 600 <<<"url = \"https://www.duckdns.org/update?domains=$DUCKDNS_NAME&token=$DUCKDNS_TOKEN&ip=\""
     elif [[ ! -s "$DUCKDNS_CONF" ]]; then
         remove_timer duckdns
         info "DuckDNS: not configured"
@@ -125,7 +126,7 @@ setup_duckdns() {
         run systemctl reset-failed pi-gateway-duckdns.service 2>/dev/null || true
         success "DuckDNS is updated every 5 minutes"
     else
-        warning "DuckDNS did not take the update. It is tried again every 5 minutes. A wrong name or token stays wrong: run this again with --duckdns"
+        warning "DuckDNS did not take the update. It is tried again every 5 minutes. A wrong name or token stays wrong: run this again with --duckdns before you add VPN clients"
     fi
 }
 
