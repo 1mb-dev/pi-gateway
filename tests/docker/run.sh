@@ -294,12 +294,12 @@ while True: s.sendto(b"answer", s.recvfrom(99)[1])'
     gw 'rm /etc/ssh/sshd_config.d/60-match.conf; echo "AuthenticationMethods publickey,password" > /etc/ssh/sshd_config.d/00-first.conf'
     refuses "finalize refuses when an earlier file decides" "authenticationmethods" owner "$finalize"
     gw 'rm /etc/ssh/sshd_config.d/00-first.conf'
-    owner 'ssh-keygen -q -t ed25519 -N "" -C pi@pi-gateway -f ~/.ssh/id_ed25519 && { echo; cat ~/.ssh/id_ed25519.pub; } >> ~/.ssh/authorized_keys'
-    refuses "finalize refuses while a key made on the gateway can log in" "made on this machine" owner "$finalize"
-    owner 'sed -i "/pi@pi-gateway/d" ~/.ssh/authorized_keys; rm ~/.ssh/id_ed25519 ~/.ssh/id_ed25519.pub'
+    owner 'ssh-keygen -q -t ed25519 -N "" -C made-here -f ~/.ssh/id_ed25519 && { echo; cat ~/.ssh/id_ed25519.pub; } >> ~/.ssh/authorized_keys'
+    refuses "finalize refuses while a key made on the gateway can log in" "private half .* is on this machine" owner "$finalize"
+    owner 'sed -i "/made-here/d" ~/.ssh/authorized_keys; rm ~/.ssh/id_ed25519 ~/.ssh/id_ed25519.pub'
     ok_after_setup "refusing changed nothing, again" sshd_ports '22 2222'
     gw 'useradd -m bob; sed -i "s/^AllowUsers .*/AllowUsers bob owner/" /etc/ssh/sshd_config.d/10-wayhome.conf
-        runuser -u bob -- bash -c "mkdir -m 700 ~/.ssh; ssh-keygen -q -t ed25519 -N \"\" -C pi@pi-gateway -f ~/.ssh/id_ed25519; cp ~/.ssh/id_ed25519.pub ~/.ssh/authorized_keys"'
+        runuser -u bob -- bash -c "mkdir -m 700 ~/.ssh; ssh-keygen -q -t ed25519 -N \"\" -C made-here -f ~/.ssh/id_ed25519; cp ~/.ssh/id_ed25519.pub ~/.ssh/authorized_keys"'
     refuses "finalize refuses while such a key can log in to another account" "/home/bob/.ssh/authorized_keys" owner "$finalize"
     gw 'userdel -r bob; sed -i "s/^AllowUsers .*/AllowUsers owner/" /etc/ssh/sshd_config.d/10-wayhome.conf' >/dev/null 2>&1
     ok "finalize accepts a key login on 2222" owner "$finalize"
@@ -354,7 +354,11 @@ while True: s.sendto(b"answer", s.recvfrom(99)[1])'
     rules_before="$(rules)"
     refuses "taking finalize back refuses beside a rule that opens ssh" "open it to every address" owner 'sudo ./scripts/ssh-setup.sh'
     ok "refusing changed no firewall rule" same "$rules_before" "$(rules)"
-    gw 'ufw delete allow in on eth0 to any port 2222 proto tcp' >/dev/null 2>&1
+    gw 'ufw delete allow in on eth0 to any port 2222 proto tcp; ufw allow 2222/tcp' >/dev/null 2>&1
+    ok "a rule for the same port takes the place of the one finalize added" gw 'ufw show added | grep -x "ufw allow 2222/tcp" && ! ufw show added | grep "^ufw limit 2222/tcp"'
+    refuses "it refuses beside that rule too" "open it to every address" owner 'sudo ./scripts/ssh-setup.sh'
+    ok "ssh does not listen on 2222" sshd_ports '22'
+    gw 'ufw limit 2222/tcp comment "Wayhome SSH"' >/dev/null 2>&1
     rules_before="$(rules)"
     refuses "it refuses to shut out a session from the internet" "outside the local network" owner 'sudo ./scripts/ssh-setup.sh'
     ok "refusing changed no firewall rule, again" same "$rules_before" "$(rules)"
@@ -364,40 +368,17 @@ while True: s.sendto(b"answer", s.recvfrom(99)[1])'
     ok "port 2222 is allowed from the LAN only, before the firewall phase runs" only_from_lan 2222
     ok "the firewall phase finishes after it" owner 'sudo ./scripts/firewall-setup.sh'
     ok "port 2222 is allowed from the LAN only again" only_from_lan 2222
-}
 
-# Every script but the ones without a machine to change: the functions, the two that the timers run
-# as copies, and the one for a new clone of the repository.
-refuses_old_install() { # file an earlier install left
-    local before script command
-    gw "mkdir -p $(dirname "$1") && touch $1"
-    before="$(snapshot)"
-    for script in setup.sh $(cd "$ROOT" && printf '%s\n' scripts/*.sh | grep -vE '/(common|duckdns-update|health-ping|setup)\.sh$'); do
-        case "$script" in
-            setup.sh) set -- "$1" "$script --non-interactive" "$script --dry-run --non-interactive" ;;
-            *vpn-client-manager.sh) set -- "$1" "$script add x" "$script remove x" "$script show x" "$script list" "$script endpoint x" "$script dns google" ;;
-            *ssh-setup.sh) set -- "$1" "$script" "$script --finalize" ;;
-            *vpn-setup.sh) set -- "$1" "$script --endpoint x --dns google" ;;
-            *timers-setup.sh) set -- "$1" "$script --health-url http://health.example.test/" ;;
-            *) set -- "$1" "$script" ;;
-        esac
-        for command in "${@:2}"; do
-            refuses "beside $1, $command refuses" "start from a fresh system" owner "sudo ./$command </dev/null"
-        done
-    done
-    ok "it changed no file" same "$before" "$(snapshot)"
-    ok "and left none" gw '! find / /run /tmp -xdev -name "*wayhome*" ! -path "/home/*" | grep .'
+    gw 'ufw --force reset && ufw --force enable' >/dev/null 2>&1
+    fails "with the firewall on and no rule for ssh, nobody can log in" client "$KEY_SSH -p 2222 owner@$GW true"
+    ok "ssh setup finishes then" owner 'sudo ./scripts/ssh-setup.sh'
+    ok "the local network can log in again" client "$KEY_SSH -p 2222 owner@$GW true"
+    ok "and nobody else" only_from_lan 2222
 }
 
 scenario_nokey() {
     start nokey || return 1
     local before
-    refuses_old_install /etc/ssh/sshd_config.d/10-pi-gateway.conf
-    gw 'rm /etc/ssh/sshd_config.d/10-pi-gateway.conf'
-    refuses_old_install /etc/pi-gateway/backups # all v1.4.0 left there
-    gw 'rm -r /etc/pi-gateway'
-    refuses_old_install /etc/sysctl.d/99-pi-gateway-hardening.conf # v1.4.0 wrote this one too
-    gw 'rm /etc/sysctl.d/99-pi-gateway-hardening.conf'
     before="$(snapshot)"
     ok "a dry run finishes" owner 'sudo ./setup.sh --dry-run --non-interactive </dev/null'
     ok "a dry run without sudo finishes" owner './setup.sh --dry-run --non-interactive </dev/null'
@@ -407,6 +388,13 @@ scenario_nokey() {
     ok "the questions lead to every phase" owner 'printf "y\ngw.example.test\n\n\ny\n" | ./setup.sh --dry-run | grep "\[6/6\] Firewall"'
     ok "an empty answer about DNS means Cloudflare" owner 'printf "y\ngw.example.test\n\n\ny\n" | ./setup.sh --dry-run | grep "DNS server 1.1.1.1, 1.0.0.1"'
     ok "the answer about DNS is used" owner 'printf "y\ngw.example.test\ngoogle\n\ny\n" | ./setup.sh --dry-run | grep "DNS server 8.8.8.8, 8.8.4.4"'
+    before="$(owner 'printf "n\n\ny\n" | ./setup.sh --dry-run' 2>&1)"
+    ok "without the VPN the firewall is still installed" grep "\[5/5\] Firewall" <<<"$before"
+    fails "and no VPN phase runs" grep "VPN Setup" <<<"$before"
+    fails "nor does the dry run name a VPN rule" grep -E "51820|wg0 out on|99-wayhome-vpn" <<<"$before"
+    before="$(owner 'printf "y\ngw.example.test\n\n\ny\n" | ./setup.sh --dry-run' 2>&1)"
+    ok "with the VPN it names the port" grep "ufw allow 51820/udp" <<<"$before"
+    ok "and the forwarding" grep "write /etc/sysctl.d/99-wayhome-vpn.conf" <<<"$before"
     refuses "a wrong answer about DNS stops setup" "DNS server must be" owner 'printf "y\ngw.example.test\nquad9\n\ny\n" | ./setup.sh --dry-run'
     before="$(owner 'printf "y\ngw.example.test\n\ny\n" | ./setup.sh --dry-run --dns 192.168.1.53' 2>&1)"
     ok "--dns is used" grep "DNS server 192.168.1.53" <<<"$before"
@@ -423,8 +411,11 @@ scenario_nokey() {
     gw 'mount -t tmpfs none /proc/sys/kernel/yama'
     ok "this kernel has no kernel.yama setting" gw '! sysctl kernel.yama.ptrace_scope'
     setup "setup finishes without a key" "--non-interactive"
+    ok "a dry run of the firewall names the rules of a VPN that is there" owner 'sudo ./scripts/firewall-setup.sh --dry-run | grep "ufw allow 51820/udp"'
+    ok "without sudo it says that it cannot tell" owner './scripts/firewall-setup.sh --dry-run 2>&1 | grep "Only a run with sudo"'
     ok "ssh listens on 22 and 2222" sshd_ports '22 2222'
     ok "it says passwords stay on" grep -qi 'password login stays on' "$LOG_DIR/$NET-setup.log"
+    ok "without an endpoint it names both ways to set one" grep 'endpoint <host>.*timers-setup.sh --duckdns <name>' "$LOG_DIR/$NET-setup.log"
     ok_after_setup "password login works" client "$PASS_SSH -p 22 owner@$GW true"
     ok "a backup is written for an account without a key" owner 'sudo ./scripts/backup.sh && tar -tzf ~/wayhome-backup-*.tgz | grep -x etc/wireguard/wg0.conf && rm ~/wayhome-backup-*.tgz'
     docker exec -d "$NET-client" bash -c "$PASS_SSH -p 2222 owner@$GW sleep 60"
@@ -433,8 +424,8 @@ scenario_nokey() {
     refuses "adding a client refuses without an endpoint" "endpoint" owner 'sudo ./scripts/vpn-client-manager.sh add phone'
 
     # The codename in the first pattern is Debian's own; main's file matched no security update.
-    ok "security updates come from Debian and the Raspberry Pi archive" gw \
-        'unattended-upgrade --dry-run --debug 2>&1 | grep "^Allowed origins are:" | grep "codename=trixie-security,label=Debian-Security" | grep "origin=Raspberry Pi Foundation,codename=trixie"'
+    ok "updates come from Debian security and the archives of Raspberry Pi OS" gw \
+        'unattended-upgrade --dry-run --debug 2>&1 | grep "^Allowed origins are:" | grep "codename=trixie-security,label=Debian-Security" | grep "origin=Raspberry Pi Foundation,codename=trixie" | grep "origin=Raspbian,codename=trixie"'
 
     ok "an update that asks for a restart gets one at 04:00" gw \
         'apt-config dump | grep -x "Unattended-Upgrade::Automatic-Reboot \"true\";" && apt-config dump | grep -x "Unattended-Upgrade::Automatic-Reboot-Time \"04:00\";"'
@@ -458,44 +449,39 @@ scenario_nokey() {
     ok "ssh setup repairs a stopped sshd" owner 'sudo ./scripts/ssh-setup.sh'
     gw 'mkdir -p /run/sshd; systemctl start ssh' >/dev/null 2>&1
 
-    gw 'ufw limit 2222/tcp comment "Pi Gateway SSH"' >/dev/null 2>&1
-    ok "the rule that opens ssh to everyone is there first" gw 'ufw show added | grep "^ufw limit 2222/tcp comment"'
-    refuses "ssh setup refuses beside a firewall rule of an earlier install" "start from a fresh system" owner 'sudo ./scripts/ssh-setup.sh'
-    gw 'ufw delete limit 2222/tcp' >/dev/null 2>&1
+    gw 'rm /etc/ssh/sshd_config.d/10-wayhome.conf; systemctl reload ssh; ufw allow 2222/tcp comment "Mine"' >/dev/null 2>&1
+    refuses "ssh setup refuses beside a rule that opens 2222" "open it to every address" owner 'sudo ./scripts/ssh-setup.sh'
+    ok "ssh does not listen on 2222 then" sshd_ports '22'
+    gw 'ufw delete allow 2222/tcp' >/dev/null 2>&1
 
-    # What v1.4.0 leaves: SSH open to everyone, the LAN forwarded into the VPN.
-    gw 'ufw allow 2222/tcp comment "SSH access on custom port"; ufw limit 2222/tcp comment "SSH rate limiting"
-        ufw allow 51820/udp comment "WireGuard VPN"; ufw route allow in on eth0 out on wg0
-        ufw allow from 192.168.0.0/16 to any port 80 comment "HTTP for local network"
-        rm /etc/sysctl.d/99-wayhome-vpn.conf; sysctl -qw net.ipv4.ip_forward=0
-        systemctl stop wg-quick@wg0
-        sed -i -e "/^Post/d" -e "/^ListenPort/a DNS = 1.1.1.1,1.0.0.1\nPostUp = iptables -A FORWARD -i %i -j ACCEPT; iptables -A FORWARD -o %i -j ACCEPT; iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE\nPostUp = ip6tables -A FORWARD -i %i -j ACCEPT; ip6tables -A FORWARD -o %i -j ACCEPT; ip6tables -t nat -A POSTROUTING -o eth0 -j MASQUERADE\nPostDown = iptables -D FORWARD -i %i -j ACCEPT; iptables -D FORWARD -o %i -j ACCEPT; iptables -t nat -D POSTROUTING -o eth0 -j MASQUERADE\nPostDown = ip6tables -D FORWARD -i %i -j ACCEPT; ip6tables -D FORWARD -o %i -j ACCEPT; ip6tables -t nat -D POSTROUTING -o eth0 -j MASQUERADE" /etc/wireguard/wg0.conf
-        grep PrivateKey /etc/wireguard/wg0.conf > /root/old-key' >/dev/null 2>&1
-    ok "the old rules are there first" gw 'ufw show added | grep -x "ufw route allow in on eth0 out on wg0" && grep -c "FORWARD" /etc/wireguard/wg0.conf'
-    ok "ssh and vpn setup over an older version finish" owner 'sudo ./scripts/ssh-setup.sh && sudo ./scripts/vpn-setup.sh'
+    gw 'rm /etc/sysctl.d/99-wayhome-vpn.conf; sysctl -qw net.ipv4.ip_forward=0
+        systemctl stop wg-quick@wg0; grep PrivateKey /etc/wireguard/wg0.conf > /root/old-key' >/dev/null 2>&1
+    ok "ssh and vpn setup finish again" owner 'sudo ./scripts/ssh-setup.sh && sudo ./scripts/vpn-setup.sh'
+    ok "the server keeps its key" gw 'grep -xF "$(cat /root/old-key)" /etc/wireguard/wg0.conf'
     ok "the vpn alone does not turn on forwarding" gw '[[ "$(< /proc/sys/net/ipv4/ip_forward)" == 0 ]]'
+    # SSH open to everyone, by a rule that firewall setup takes for its own.
+    gw 'ufw limit 2222/tcp comment "Wayhome SSH"' >/dev/null 2>&1
     docker exec -d "$NET-outside" bash -c "$PASS_SSH -b $INTERNET -p 2222 owner@$GW sleep 40"
     sleep 3
+    ok "a connection from the internet is there" gw "ss -Htn state established '( sport = :2222 )' | grep -F $INTERNET"
     gw 'ufw deny from 203.0.113.0/24 to any port 22 proto tcp; ufw route allow in on wg0 out on wlan9 comment "Wayhome VPN clients"' >/dev/null 2>&1
     before="$(rules)"
-    refuses "the firewall refuses to shut out a session the older rules let in" "outside the local network" owner 'sudo ./scripts/firewall-setup.sh'
+    refuses "the firewall refuses to shut out a session that rule lets in" "outside the local network" owner 'sudo ./scripts/firewall-setup.sh'
     ok "refusing changed no rule" same "$before" "$(rules)"
     outside 'pkill ssh' >/dev/null 2>&1
     gw 'ufw delete deny from 203.0.113.0/24 to any port 22 proto tcp' >/dev/null 2>&1
     gw 'ip -6 route add 2000::/3 dev eth0' >/dev/null 2>&1 # as a neighbour's router advertisement does
     ok "a wide network and an old forwarding rule are there first" gw 'ip -6 route show dev eth0 | grep "^2000::/3" && ufw show added | grep wlan9'
-    ok "firewall setup over an older version finishes" owner 'sudo ./scripts/firewall-setup.sh'
+    ok "firewall setup finishes over them" owner 'sudo ./scripts/firewall-setup.sh'
     fails "a network wider than a LAN is not taken for one" gw 'ufw show added | grep "2000::/3"'
     gw 'ip -6 route del 2000::/3 dev eth0' >/dev/null 2>&1
     fails "the forwarding rule for an interface no longer used is gone" gw 'ufw show added | grep wlan9'
     ok "forwarding is on behind the firewall" gw '[[ "$(< /proc/sys/net/ipv4/ip_forward)" == 1 ]]'
     ok "it closes ssh to the internet" only_from_lan 2222
-    fails "it closes the way into the vpn and port 80" gw 'ufw show added | grep -E "out on wg0|port 80"'
     gw 'ufw route allow in on eth0 out on wg0' >/dev/null 2>&1
-    ok "the same rule added by hand later stays" owner 'sudo ./scripts/firewall-setup.sh && sudo ufw show added | grep "out on wg0"'
-    ok "it keeps the server key and drops the old rules" gw 'grep -xF "$(cat /root/old-key)" /etc/wireguard/wg0.conf && ! grep -E "FORWARD|^DNS|ip6tables" /etc/wireguard/wg0.conf && [[ "$(grep -c MASQUERADE /etc/wireguard/wg0.conf)" == 2 ]]'
+    ok "a rule added by hand stays" owner 'sudo ./scripts/firewall-setup.sh && sudo ufw show added | grep "out on wg0"'
     local rule
-    for rule in 'allow 22/tcp' 'allow OpenSSH' 'limit 20:30/tcp' 'allow in on eth0' 'allow proto tcp from any to any port 80,2222' 'allow from 0.0.0.0/1 to any port 22 proto tcp'; do
+    for rule in 'allow 22/tcp' 'allow OpenSSH' 'limit 20:30/tcp' 'allow in on eth0' 'allow proto tcp from any to any port 80,2222' 'allow from 0.0.0.0/1 to any port 22 proto tcp' 'allow 2222/tcp comment "Mine"'; do
         gw "ufw $rule" >/dev/null 2>&1
         refuses "the firewall refuses beside '$rule'" "open it to every address" owner 'sudo ./scripts/firewall-setup.sh'
         gw "ufw delete $rule" >/dev/null 2>&1
@@ -800,12 +786,10 @@ scenario_day2() {
     ok "the timer sends the ping by itself" more_hits "$ping" 0 60
     ok "redirects are still off on the interface" interface_settings eth0
 
-    gw 'mkdir -p /etc/wireguard/clients/archived /etc/wireguard/keys && echo key | tee /etc/wireguard/keys/old > /etc/wireguard/clients/archived/old' # as v1.4.0 left them
     owner 'mkdir ~/dotfiles && mv ~/.ssh/authorized_keys ~/dotfiles/ && ln -s ../dotfiles/authorized_keys ~/.ssh/authorized_keys'
     gw 'useradd -m bob; ln -s /root/.ssh /home/bob/.ssh; mkdir -p /root/.ssh; echo "ssh-ed25519 root" > /root/.ssh/authorized_keys; cp /etc/ssh/sshd_config.d/10-wayhome.conf /root/; sed -i "s/^AllowUsers .*/& bob/" /etc/ssh/sshd_config.d/10-wayhome.conf'
     ok "a backup is written" owner 'sudo ./scripts/backup.sh'
     archive="$(owner 'ls ~/wayhome-backup-*.tgz')"
-    ok "it leaves out the copies an older version made" gw "tar -tzf $archive | grep -x etc/wireguard/wg0.conf && ! tar -tzf $archive | grep -E '(archived|keys)/'"
     ok "a linked key file is in it as a file" gw "tar -xzOf $archive home/owner/.ssh/authorized_keys | cmp - /home/owner/dotfiles/authorized_keys"
     fails "it holds nothing that another account linked to and cannot read" gw "tar -tzf $archive | grep home/bob"
     gw 'userdel -r bob; mv /root/10-wayhome.conf /etc/ssh/sshd_config.d/' >/dev/null 2>&1

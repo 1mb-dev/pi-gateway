@@ -46,7 +46,7 @@ sudo ./scripts/ssh-setup.sh --ssh-key-file laptop.pub
 Finalize refuses, and changes nothing, when:
 
 - no key login from another machine is open on port 2222
-- a key that was made on the Pi can still log in. v1.4.0 made one and printed its private half. Remove its line from `~/.ssh/authorized_keys`
+- a key whose private half is in `~/.ssh` on the Pi can still log in. Remove its line from `~/.ssh/authorized_keys`
 - another file in the sshd configuration overrides these settings, or has a `Match` block
 
 ## Remove a Key

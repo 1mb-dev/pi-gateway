@@ -133,7 +133,7 @@ print_keys() {
     while IFS= read -r line; do ssh-keygen -l -f - <<<"$line" 2>/dev/null || true; done <<<"$keys"
 }
 
-# Earlier versions made a login key on the gateway and printed its private half.
+# The private half of a login key belongs on the computer you log in from, not here.
 check_no_local_keys() {
     local file line print private="" found=false
     for file in "$LOGIN_HOME"/.ssh/*; do
@@ -144,8 +144,8 @@ check_no_local_keys() {
     while IFS= read -r line; do
         print="$(fingerprint "$line")"
         [[ -n "$print" ]] || continue
-        if [[ " $private" == *" $print "* || "$line" == *" pi@pi-gateway" ]]; then
-            error "The key $print was made on this machine and can log in. Remove its line from $LOGIN_HOME/.ssh/authorized_keys"
+        if [[ " $private" == *" $print "* ]]; then
+            error "The private half of the key $print is on this machine, and the key can log in. Remove its line from $LOGIN_HOME/.ssh/authorized_keys"
             found=true
         fi
     done < <(read_authorized_keys)
@@ -364,12 +364,12 @@ setup_ssh() {
         install_dropin final || die "SSH setup failed"
         success "SSH stays finalized: port $DEFAULT_SSH_PORT, keys only"
     else
-        # The way back from finalize: 2222 must not take passwords while it is open to everyone.
-        if ! is_dry_run && command -v ufw >/dev/null &&
-            ufw show added | grep -xF "ufw limit $DEFAULT_SSH_PORT/tcp comment '$SSH_RULE'" >/dev/null; then
+        # SSH can take passwords from here on, so no rule may open it to everyone, whoever added it.
+        # Ours go in now: a rule deleted for that can be the only one that let the owner in.
+        if ! is_dry_run && command -v ufw >/dev/null; then
             check_no_open_ssh || exit 1
             check_sessions_stay_allowed || exit 1
-            set_ssh_rules open || die "SSH is open to every address in the firewall, so password login stays off"
+            set_ssh_rules open || die "Cannot set the SSH rules"
         fi
         install_dropin open || die "SSH setup failed"
         success "SSH listens on ports 22 and $DEFAULT_SSH_PORT"
@@ -378,7 +378,7 @@ setup_ssh() {
 
 main() {
     parse_arguments "$@"
-    check_start || exit 1
+    check_root || exit 1
     LOGIN_USER="$(get_login_user)" || exit 1
     LOGIN_HOME="$(getent passwd "$LOGIN_USER" | cut -d: -f6)"
     init_logging

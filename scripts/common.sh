@@ -138,29 +138,6 @@ check_root() {
     fi
 }
 
-# This project was called Pi Gateway. What it wrote under that name is not read here, so a run beside
-# it would add a second set of settings, and leave SSH open to everyone by a rule it does not know.
-check_no_old_install() {
-    local found="" path
-    for path in /etc/ssh/sshd_config.d/10-pi-gateway.conf /etc/pi-gateway /etc/sysctl.d/99-pi-gateway-hardening.conf; do
-        if [[ -e "$path" ]]; then
-            found="$path"
-            break
-        fi
-    done
-    # ufw keeps comments in hexadecimal. This is the earlier name, which starts each of its comments.
-    if [[ -z "$found" ]] && grep -qs 'comment=50692047617465776179' /etc/ufw/user.rules /etc/ufw/user6.rules; then
-        found="A rule in the firewall"
-    fi
-    if [[ -n "$found" ]]; then
-        error "$found is from Pi Gateway, the earlier name of Wayhome. Its installs and backups are not taken over: start from a fresh system"
-        return 1
-    fi
-}
-
-# Every script that changes or reads a gateway calls this first, before it writes even a log.
-check_start() { check_root && check_no_old_install; }
-
 # --- facts about the machine ------------------------------------------------------------------
 
 # The login account setup was started from. Root is not one: SSH refuses it after setup.
@@ -422,8 +399,7 @@ set_ssh_rules() { # open|final
         return 0
     fi
 
-    # The other comments are those of v1.4.0, which opened 2222 to everyone.
-    present="$(ufw show added | grep -E "comment '($SSH_RULE|SSH access on custom port|SSH rate limiting)'")" || {
+    present="$(ufw show added | grep "comment '$SSH_RULE'")" || {
         error "Cannot read the firewall rules back"
         return 1
     }
@@ -451,15 +427,12 @@ get_ssh_ports() {
 other_ssh_rules() {
     local ports ours
     ports="$(get_ssh_ports)" || return 1
-    # Comments are in hexadecimal there. The last two are those of v1.4.0.
-    ours="$(for rule in "$SSH_RULE" "SSH access on custom port" "SSH rate limiting"; do
-        printf '%s' "$rule" | od -An -v -tx1 | tr -d ' \n'
-        echo
-    done | xargs)"
+    # Comments are in hexadecimal there.
+    ours="$(printf '%s' "$SSH_RULE" | od -An -v -tx1 | tr -d ' \n')"
     awk -v ports="$ports" -v ours="$ours" '
-        BEGIN { count = split(ports, ssh, " "); split(ours, list, " "); for (i in list) own[list[i]] = 1 }
+        BEGIN { count = split(ports, ssh, " ") }
         /^### tuple ###/ { comment = ""; if (match($0, /comment=[0-9a-f]+/)) comment = substr($0, RSTART + 8, RLENGTH - 8); next }
-        comment in own { next }
+        comment == ours { next }
         !/^-A ufw6?-user-input .*-j (ACCEPT|ufw6?-user-limit-accept)( |$)/ { next }
         / -p (udp|esp|ah|gre|igmp|ipv6) / { next }
         {

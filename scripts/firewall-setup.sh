@@ -9,27 +9,6 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/common.sh"
 
-# The comment on the WireGuard rule tells a v1.4.0 firewall. This version replaces it, so the
-# same rules added by hand later are kept.
-remove_old_rules() {
-    local rule
-    local -a words
-    if is_dry_run || ! ufw show added | grep "comment 'WireGuard VPN'" >/dev/null; then
-        return 0
-    fi
-    while read -r rule; do
-        rule="${rule#ufw }"
-        rule="${rule% comment *}"
-        if [[ "$rule" == "route "* ]]; then
-            read -ra words <<<"route delete ${rule#route }"
-        else
-            read -ra words <<<"delete $rule"
-        fi
-        run_logged ufw --force "${words[@]}" || die "Cannot delete the old rule: $rule"
-    done < <(ufw show added | grep -E "^ufw route allow in on eth0 out on wg0$|comment '(HTTP for VPN clients|HTTP for local network|DNS for VPN clients)'")
-    success "Removed the rules of an earlier version that let the network into the VPN"
-}
-
 # After a move from Wi-Fi to a cable, or back, the rule for the other interface is ours to drop.
 remove_old_route_rules() { # default interface
     local rule
@@ -44,15 +23,26 @@ remove_old_route_rules() { # default interface
 }
 
 main() {
-    local login_user interface state=open
+    local login_user interface state=open vpn=false
 
+    # From setup.sh: in a dry run the VPN phase leaves no wg0.conf behind.
+    if [[ "${1:-}" == "--vpn" ]]; then
+        vpn=true
+        shift
+    fi
     parse_phase_arguments "$@"
-    check_start || exit 1
+    check_root || exit 1
     init_logging
     login_user="$(get_login_user)" || exit 1
     interface="$(get_default_interface)" || exit 1
+    if [[ -f "$WG_CONFIG" ]]; then
+        vpn=true
+    fi
 
     print_section "Firewall"
+    if [[ "$vpn" == "false" && -d "${WG_CONFIG%/*}" && ! -x "${WG_CONFIG%/*}" ]]; then
+        warning "Only a run with sudo can tell whether the VPN is installed. If it is, its rules are missing below"
+    fi
     if is_ssh_final "$login_user"; then
         state=final
     fi
@@ -68,8 +58,7 @@ main() {
 
     set_ssh_rules "$state" || die "Cannot set the SSH rules"
 
-    remove_old_rules
-    if [[ -f "$WG_CONFIG" ]] || is_dry_run; then
+    if [[ "$vpn" == "true" ]]; then
         run_logged ufw allow "$DEFAULT_VPN_PORT/udp" comment "Wayhome WireGuard" || die "Cannot set the WireGuard rule"
         # Out only: what comes back belongs to a connection a VPN client opened.
         run_logged ufw route allow in on wg0 out on "$interface" comment "Wayhome VPN clients" || die "Cannot set the forwarding rule"
@@ -85,7 +74,7 @@ main() {
 
     # Only now: without ufw, forwarding would let every neighbour through to the VPN clients. The
     # file sorts after the hardening file, so its value is the one left after a boot.
-    if [[ -f "$WG_CONFIG" ]] || is_dry_run; then
+    if [[ "$vpn" == "true" ]]; then
         write_file /etc/sysctl.d/99-wayhome-vpn.conf 644 <<'CONF'
 # Written by Wayhome: VPN clients reach other networks through this machine
 net.ipv4.ip_forward = 1

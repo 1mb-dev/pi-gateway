@@ -59,7 +59,7 @@ create_server() {
     fi
 }
 
-# v1.4.0 deleted a removed client's file and left its access.
+# Deleting a client's file by hand leaves its access.
 warn_about_unknown_peers() {
     if is_dry_run || ! grep -qi '^[[:space:]]*\[peer\]' "$WG_CONFIG"; then
         return 0
@@ -67,28 +67,9 @@ warn_about_unknown_peers() {
     "$SCRIPT_DIR/vpn-client-manager.sh" list 2>&1 | grep 'has access but no file' || true
 }
 
-# v1.4.0 let any machine on the LAN into the VPN clients and set a DNS server on the gateway
-# itself. Only the lines it wrote are replaced.
-update_old_server() {
-    grep -q '^PostUp = iptables -A FORWARD -i %i -j ACCEPT; iptables -A FORWARD -o %i -j ACCEPT;' "$WG_CONFIG" || return 0
-
-    # Down first, so that the old rules leave with the lines that remove them.
-    run systemctl stop wg-quick@wg0
-    # shellcheck disable=SC2094  # write_file replaces the file after the last read
-    while IFS= read -r line; do
-        case "$line" in
-            "PostUp = iptables -A FORWARD -i %i"*) print_nat_rules ;;
-            "PostUp = ip6tables -A FORWARD -i %i"* | "PostDown = iptables -D FORWARD -i %i"* | \
-                "PostDown = ip6tables -D FORWARD -i %i"* | "DNS = 1.1.1.1,1.0.0.1") ;;
-            *) printf '%s\n' "$line" ;;
-        esac
-    done <"$WG_CONFIG" | write_file "$WG_CONFIG" 600
-    success "Replaced the forwarding rules of an earlier version"
-}
-
 main() {
     parse_arguments "$@"
-    check_start || exit 1
+    check_root || exit 1
     init_logging
 
     print_section "WireGuard"
@@ -106,7 +87,6 @@ main() {
     elif [[ ! -s "$WG_CONFIG" ]]; then
         create_server
     elif grep -qE '^PrivateKey = [A-Za-z0-9+/]{43}=$' "$WG_CONFIG"; then
-        update_old_server
         info "Kept the server and its clients in $WG_CONFIG"
         warn_about_unknown_peers
     else

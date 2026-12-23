@@ -13,10 +13,12 @@ configure_automatic_updates() {
     print_section "Automatic updates"
 
     # Debian's own 50unattended-upgrades covers Debian security. This adds the archive that Pi
-    # kernels and firmware come from.
+    # kernels and firmware come from, and Raspbian, which 32-bit Raspberry Pi OS has in place of
+    # Debian. Raspbian has no archive for security alone.
     write_file /etc/apt/apt.conf.d/52wayhome 644 <<'CONF'
 Unattended-Upgrade::Origins-Pattern {
     "origin=Raspberry Pi Foundation,codename=${distro_codename}";
+    "origin=Raspbian,codename=${distro_codename}";
 };
 Unattended-Upgrade::Automatic-Reboot "true";
 Unattended-Upgrade::Automatic-Reboot-Time "04:00";
@@ -152,7 +154,7 @@ configure_fail2ban() {
     print_section "fail2ban"
 
     # The only jail this project writes. trixie has no auth.log, so it reads the journal.
-    # ignoreip: v1.4.0 left a jail.local that exempts every private address.
+    # ignoreip is here so that a jail.local cannot exempt more addresses.
     write_file /etc/fail2ban/jail.d/wayhome.local 644 <<CONF
 [sshd]
 enabled = true
@@ -174,7 +176,7 @@ CONF
 
 main() {
     parse_phase_arguments "$@"
-    check_start || exit 1
+    check_root || exit 1
     init_logging
 
     configure_automatic_updates
