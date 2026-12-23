@@ -284,12 +284,13 @@ check_final_has_key() { # user
     fi
 }
 
-# The same for settings that name other accounts. Without a listener on their port sshd has not
-# read them yet. Once it has, a new administrator can be added.
+# The same for settings that name other accounts. While sshd does not listen on their port it has
+# not read them yet. Once it has, a new administrator can be added.
 check_restored_ssh_settings() { # user
     local users
-    users="$(sed -n 's/^AllowUsers //p' "$SSH_DROPIN" 2>/dev/null || true)"
-    if [[ -n "$users" && " $users " != *" $1 "* && -z "$(ss -Hltn "( sport = :$DEFAULT_SSH_PORT )")" ]]; then
+    users="$(sed -n 's/^AllowUsers //p' "$SSH_DROPIN" 2>/dev/null | xargs || true)"
+    if [[ -n "$users" && " $users " != *" $1 "* ]] &&
+        ! ss -Hltnp "( sport = :$DEFAULT_SSH_PORT )" | grep '"sshd"' >/dev/null; then
         error "The SSH settings here let in only: $users. Run setup from such an account, or delete $SSH_DROPIN first"
         return 1
     fi

@@ -235,7 +235,7 @@ scenario_flow() {
 
     ok "setup raised no warning but the one about ssh" same "$(grep -c WARNING "$LOG_DIR/$NET-setup.log") $(grep -c 'WARNING. SSH is not finalized' "$LOG_DIR/$NET-setup.log")" "2 1"
 
-    ok "setup installed no mail server" gw '! ss -Hltn | grep ":25 "'
+    ok_after_setup "setup installed no mail server" gw '! ss -Hltn | grep ":25 "'
     ok "status says ssh is not finalized" owner 'sudo ./scripts/service-status.sh | grep -i "not finalized"'
 
     outside "for i in 1 2 3 4 5 6; do sshpass -p wrong $SSH -o PubkeyAuthentication=no -p 22 owner@$GW true; done" >/dev/null 2>&1

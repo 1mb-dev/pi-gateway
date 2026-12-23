@@ -47,11 +47,11 @@ setup() {
     cp "$ROOT/setup.sh" .
     cp "$ROOT/scripts/common.sh" scripts/
     for script in check-requirements install-dependencies system-hardening ssh-setup vpn-setup firewall-setup timers-setup; do
-        printf '#!/bin/bash\necho "%s read: $(cat)"\n' "$script" >"scripts/$script.sh"
+        printf '#!/bin/bash\necho "%s read: $(cat) $(env)"\n' "$script" >"scripts/$script.sh"
         chmod +x "scripts/$script.sh"
     done
     echo 0f6f3c1e-0000-4000-8000-000000000000 >token
-    SUDO_USER=nobody run bash setup.sh --dry-run --non-interactive --duckdns home --duckdns-token-file token <<<"the terminal"
+    DUCKDNS_TOKEN=inherited SUDO_USER=nobody run bash setup.sh --dry-run --non-interactive --duckdns home --duckdns-token-file token <<<"the terminal"
     [ "$status" -eq 0 ]
     [[ "$output" == *"timers-setup read: 0f6f3c1e-0000-4000-8000-000000000000"* ]]
     [ "$(grep -c 0f6f3c1e <<<"$output")" -eq 1 ]

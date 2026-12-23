@@ -42,7 +42,7 @@ SELECTED=("${PHASES[@]}")
 SSH_KEYS=""
 ENDPOINT=""
 DUCKDNS_NAME=""
-DUCKDNS_TOKEN=""
+export -n DUCKDNS_TOKEN="" # a variable of that name can come with the environment
 HEALTH_URL=""
 
 show_help() {
@@ -170,11 +170,12 @@ run_phases() {
             [[ -z "$DUCKDNS_NAME" ]] || arguments+=(--duckdns "$DUCKDNS_NAME" --duckdns-token-file /dev/stdin)
         fi
         # Later phases rely on this one, so there is no way to go on without it.
-        # The token goes to the timers phase only: package scripts run in others.
+        # The token goes to the timers phase only: package scripts run in others. Their output is in
+        # the log, so nobody would see one ask.
         if [[ "$phase" == "timers" ]]; then
             "$SCRIPT_DIR/scripts/${PHASE_SCRIPTS[$phase]}" ${arguments[@]+"${arguments[@]}"} <<<"$DUCKDNS_TOKEN"
         else
-            "$SCRIPT_DIR/scripts/${PHASE_SCRIPTS[$phase]}" ${arguments[@]+"${arguments[@]}"}
+            "$SCRIPT_DIR/scripts/${PHASE_SCRIPTS[$phase]}" ${arguments[@]+"${arguments[@]}"} </dev/null
         fi ||
             die "Setup stopped: ${PHASE_NAMES[$phase]} failed. Fix the error above and run setup again"
     done
