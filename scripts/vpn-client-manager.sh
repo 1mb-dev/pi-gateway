@@ -92,6 +92,7 @@ add_client() {
     private_key="$(wg genkey)"
     client_key="$(wg pubkey <<<"$private_key")"
 
+    # The DNS servers are named on their own: the network a client is in can have the same addresses.
     write_file "$file" 600 <<CLIENT
 [Interface]
 PrivateKey = $private_key
@@ -101,7 +102,7 @@ DNS = $dns
 [Peer]
 PublicKey = $server_key
 Endpoint = $endpoint:$DEFAULT_VPN_PORT
-AllowedIPs = 0.0.0.0/0, ::/0
+AllowedIPs = 0.0.0.0/0, ::/0, ${dns//,//32,}/32
 PersistentKeepalive = 25
 CLIENT
     if ! { cat "$SERVER_CONFIG"; printf '\n# Client: %s\n[Peer]\nPublicKey = %s\nAllowedIPs = %s/32\n' "$name" "$client_key" "$ip"; } |

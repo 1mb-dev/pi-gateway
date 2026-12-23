@@ -523,6 +523,11 @@ scenario_clients() {
     ok "the endpoint stays stored next to it" same "$(owner "$manage endpoint")" "$ENDPOINT"
     ok "add dnstest" owner "$manage add dnstest"
     ok "the new client uses it, an earlier one keeps its own" gw 'grep -x "DNS = 192.168.1.53" /etc/wireguard/clients/dnstest.conf && grep -x "DNS = 1.1.1.1, 1.0.0.1" /etc/wireguard/clients/first.conf'
+    client 'ip link add lan type dummy && ip addr add 192.168.1.9/24 dev lan && ip link set lan up'
+    ok "the client connects from a network with the same addresses" tunnel_up /etc/wireguard/clients/dnstest.conf
+    ok "that network is attached directly" client 'ip route get 192.168.1.7 | grep "dev lan"'
+    ok "lookups still go through the tunnel" client 'ip route get 192.168.1.53 | grep "dev wg0"'
+    client 'wg-quick down wg0; ip link del lan' >/dev/null 2>&1
     ok "remove dnstest" owner "$manage remove dnstest"
     ok "client files send IPv6 into the tunnel" gw 'grep "^AllowedIPs = .*::/0" /etc/wireguard/clients/first.conf'
     for name in ../x 'a b' 'a/b' -x .hidden '*'; do
