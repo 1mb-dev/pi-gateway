@@ -16,8 +16,6 @@ readonly PACKAGES=(
     # Used by setup and the client manager
     openssh-server ufw iptables nftables fail2ban python3-systemd
     wireguard-tools qrencode unattended-upgrades ca-certificates curl
-    # Integrity and log checks
-    rkhunter chkrootkit logwatch aide aide-common
     # Tools for the administrator
     wget git unzip gnupg lsb-release htop iotop nethogs tcpdump nmap python3 tree vim nano
 )

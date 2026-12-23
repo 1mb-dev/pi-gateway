@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Pi Gateway - System Hardening
-# Updates, kernel settings, accounts, services, limits, fail2ban and integrity databases
+# Updates, kernel settings, accounts, services, limits and fail2ban
 #
 
 set -euo pipefail
@@ -39,25 +39,18 @@ apply_kernel_settings() {
     write_file "$file" 644 <<'CONF'
 # Written by Pi Gateway
 
+# For every interface, the ones already there included: "all" and "default" do not reach those.
 # No source routing, no redirects
-net.ipv4.conf.all.accept_source_route = 0
-net.ipv4.conf.default.accept_source_route = 0
-net.ipv6.conf.all.accept_source_route = 0
-net.ipv6.conf.default.accept_source_route = 0
-net.ipv4.conf.all.accept_redirects = 0
-net.ipv4.conf.default.accept_redirects = 0
-net.ipv6.conf.all.accept_redirects = 0
-net.ipv6.conf.default.accept_redirects = 0
-net.ipv4.conf.all.secure_redirects = 0
-net.ipv4.conf.default.secure_redirects = 0
-net.ipv4.conf.all.send_redirects = 0
-net.ipv4.conf.default.send_redirects = 0
+net.ipv4.conf.*.accept_source_route = 0
+net.ipv6.conf.*.accept_source_route = 0
+net.ipv4.conf.*.accept_redirects = 0
+net.ipv6.conf.*.accept_redirects = 0
+net.ipv4.conf.*.secure_redirects = 0
+net.ipv4.conf.*.send_redirects = 0
 
-# Spoofed and malformed packets
-net.ipv4.conf.all.rp_filter = 1
-net.ipv4.conf.default.rp_filter = 1
-net.ipv4.conf.all.log_martians = 1
-net.ipv4.conf.default.log_martians = 1
+# Spoofed and malformed packets. 2, not 1: strict checking drops what comes in on Wi-Fi while a
+# cable is in the same network.
+net.ipv4.conf.*.rp_filter = 2
 net.ipv4.icmp_echo_ignore_broadcasts = 1
 net.ipv4.icmp_ignore_bogus_error_responses = 1
 
@@ -179,18 +172,6 @@ CONF
     success "fail2ban bans addresses that keep failing to log in"
 }
 
-# Last: both record the files as they are now.
-initialize_integrity_checks() {
-    print_section "Integrity databases"
-
-    if [[ ! -s /var/lib/aide/aide.db ]]; then
-        info "Building the aide database. This can take several minutes"
-        run_logged aideinit --yes --force || warning "aide has no database. Run: sudo aideinit"
-    fi
-    run_logged rkhunter --propupd --nocolors || warning "rkhunter has no database. Run: sudo rkhunter --propupd"
-    success "Integrity checks prepared"
-}
-
 main() {
     parse_phase_arguments "$@"
     check_root || exit 1
@@ -203,7 +184,6 @@ main() {
     set_permissions
     configure_limits
     configure_fail2ban
-    initialize_integrity_checks
     success "System hardening finished"
 }
 

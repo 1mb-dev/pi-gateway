@@ -14,7 +14,7 @@ Problem-oriented examples for common Pi Gateway scenarios.
 1. **[Quick Install]({{ site.baseurl }}/getting-started/example-quick-install/)** — What setup does and how to check it
 2. **[Add VPN Clients]({{ site.baseurl }}/getting-started/example-add-vpn-clients/)** — Configure VPN for macOS, Windows, Linux, iOS, Android
 3. **[Configure SSH Access]({{ site.baseurl }}/getting-started/example-configure-ssh/)** — Set up SSH keys and remote access
-4. **[Set Up Dynamic DNS]({{ site.baseurl }}/getting-started/example-setup-dynamic-dns/)** — Keep your hostname in sync (DuckDNS, No-IP)
+4. **[Set Up Dynamic DNS]({{ site.baseurl }}/getting-started/example-setup-dynamic-dns/)** — Keep a name pointed at your network
 5. **[Troubleshooting Guide]({{ site.baseurl }}/getting-started/example-troubleshooting/)** — Solve common issues
 
 ## Use Case Scenarios

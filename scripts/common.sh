@@ -22,6 +22,10 @@ readonly PI_GATEWAY_SETUP_CONF="$PI_GATEWAY_CONFIG_DIR/setup.conf"
 readonly PI_GATEWAY_BACKUP_DIR="/var/backups/pi-gateway"
 readonly SSH_DROPIN="/etc/ssh/sshd_config.d/10-pi-gateway.conf"
 readonly WG_CONFIG="/etc/wireguard/wg0.conf"
+# Both hold a secret in a URL, as curl configuration: with -K the timers' curl has it in no
+# process list.
+readonly DUCKDNS_CONF="$PI_GATEWAY_CONFIG_DIR/duckdns.curl"
+readonly HEALTH_CONF="$PI_GATEWAY_CONFIG_DIR/health.curl"
 
 readonly DEFAULT_SSH_PORT=2222
 readonly DEFAULT_VPN_PORT=51820
@@ -186,6 +190,39 @@ set_endpoint() {
         write_file "$PI_GATEWAY_SETUP_CONF" 600
 }
 
+# --- DuckDNS and the health ping --------------------------------------------------------------
+
+# Accepts home and home.duckdns.org, prints home.
+read_duckdns_name() {
+    local name="${1%.duckdns.org}"
+    if [[ ! "$name" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]]; then
+        error "The DuckDNS name is the part before .duckdns.org: letters, digits and '-'"
+        return 1
+    fi
+    echo "$name"
+}
+
+# On stdin. What it refuses is not printed.
+read_duckdns_token() {
+    local token=""
+    read -r token || true
+    token="${token%$'\r'}"
+    if [[ ! "$token" =~ ^[A-Za-z0-9-]{8,64}$ ]]; then
+        error "Not a DuckDNS token. It is on the DuckDNS page once you are logged in: letters, digits and '-'"
+        return 1
+    fi
+    echo "$token"
+}
+
+# It goes between quotes in a curl configuration file.
+check_health_url() {
+    local LC_ALL=C pattern='^https?://[][A-Za-z0-9._~:/?#@!$&()*+,;=%-]+$'
+    if [[ ! "$1" =~ $pattern ]]; then
+        error "The health URL starts with https:// or http:// and holds no spaces or quotes"
+        return 1
+    fi
+}
+
 # --- SSH keys ---------------------------------------------------------------------------------
 
 # Reads public keys on stdin and prints them one per line, or fails. What it refuses is not
@@ -231,6 +268,33 @@ count_match_blocks() {
 
 has_final_dropin() {
     [[ -f "$SSH_DROPIN" ]] && grep -qx 'PasswordAuthentication no' "$SSH_DROPIN" && ! grep -qx 'Port 22' "$SSH_DROPIN"
+}
+
+# A restored backup can bring finalized settings to a machine whose account has no key yet. The next
+# start of sshd would shut that account out.
+check_final_has_key() { # user
+    local home
+    if ! has_final_dropin || is_ssh_final "$1"; then
+        return 0
+    fi
+    home="$(getent passwd "$1" | cut -d: -f6)"
+    if ! grep -qsE '^[[:space:]]*(ssh-|ecdsa-|sk-)' "$home/.ssh/authorized_keys" "$home/.ssh/authorized_keys2"; then
+        error "The SSH settings here take keys only, and $1 has none. Put a public key into $home/.ssh/authorized_keys first"
+        return 1
+    fi
+}
+
+# The same for settings that name other accounts. While sshd does not listen on their port it has
+# not read them yet. Once it has, a new administrator can be added.
+check_restored_ssh_settings() { # user
+    local users
+    users="$(sed -n 's/^AllowUsers //p' "$SSH_DROPIN" 2>/dev/null | xargs || true)"
+    if [[ -n "$users" && " $users " != *" $1 "* ]] &&
+        ! ss -Hltnp "( sport = :$DEFAULT_SSH_PORT )" | grep '"sshd"' >/dev/null; then
+        error "The SSH settings here let in only: $users. Run setup from such an account, or delete $SSH_DROPIN first"
+        return 1
+    fi
+    check_final_has_key "$1"
 }
 
 # True when the running daemon has the finalized settings. The file alone does not show that:

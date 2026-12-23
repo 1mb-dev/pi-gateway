@@ -558,7 +558,7 @@ No system changes. Every `run` checks `$status`.
 
 ```bash
 make test-docker
-./tests/docker/run.sh flow     # one scenario: flow, nokey or clients
+./tests/docker/run.sh flow     # one scenario: flow, nokey, clients or day2
 ```
 
 Three machines on one Docker network: the gateway, a client, and one outside the local network. The real `setup.sh` runs on the gateway, and the other two check it: logins, bans, the firewall, the tunnel, a second run, finalize, a restart. It needs privileged containers and WireGuard in the kernel. It shows nothing about Raspberry Pi hardware or Raspberry Pi OS.

@@ -14,7 +14,7 @@ layout: default
 - Raspberry Pi 4 or newer with Raspberry Pi OS based on Debian 13 (trixie)
 - An account on it that can use `sudo`
 - An SSH key on your own computer. `ssh-keygen -t ed25519` makes one
-- A name or address your router is reached at, for the VPN. A dynamic DNS name works
+- A name or address your router is reached at, for the VPN. A [dynamic DNS name]({{ site.baseurl }}/getting-started/example-setup-dynamic-dns/) works
 
 ## 1. Run Setup
 

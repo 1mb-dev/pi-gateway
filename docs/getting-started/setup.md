@@ -32,7 +32,7 @@ Detailed step-by-step installation of Pi Gateway for users who prefer manual con
 
 - **Static/Reserved IP**: Configure your router to assign a consistent IP to your Pi
 - **Port Forwarding**: Access to router settings for VPN and remote access setup
-- **Dynamic DNS**: Account with DuckDNS, No-IP, or Cloudflare (optional but recommended)
+- **Dynamic DNS**: Needed when your public address changes. Setup can keep a [DuckDNS name]({{ site.baseurl }}/getting-started/example-setup-dynamic-dns/) current
 
 ## Hardware Setup
 
@@ -126,6 +126,9 @@ sudo ./setup.sh --ssh-key-file ~/id_ed25519.pub --endpoint home.example.org
 | `--ssh-key-file FILE` | Let the public keys in FILE log in |
 | `--ssh-key 'KEY'` | The same, for one key given as text |
 | `--endpoint HOST` | Name or address VPN clients connect to |
+| `--duckdns NAME` | Keep `NAME.duckdns.org` pointed at this network. Needs the next option |
+| `--duckdns-token-file FILE` | File with the DuckDNS token |
+| `--health-url URL` | Request URL every 15 minutes while the gateway is well |
 | `--non-interactive` | Install everything, ask nothing |
 | `--dry-run` | Print the changes, make none |
 
@@ -193,8 +196,8 @@ After successful installation:
 
 1. **Test Services**: Verify all components work correctly
 2. **Configure Devices**: Set up VPN clients on your devices
-3. **Monitor System**: Use `make status` regularly
-4. **Backup Configuration**: Use `make backup-config`
+3. **Watch It**: Use `make status`, or let a [health ping]({{ site.baseurl }}/operations/daily-operations/#health-ping) tell you
+4. **Back It Up**: Use `make backup`, and copy the file off the Pi
 5. **Read Usage Guide**: See [Daily Operations]({{ site.baseurl }}/operations/daily-operations/) for daily operations
 
 ## Getting Help

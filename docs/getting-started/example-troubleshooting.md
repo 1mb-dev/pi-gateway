@@ -358,92 +358,15 @@ sudo systemctl disable [conflicting-service]
 
 ## Dynamic DNS Issues
 
-### Domain Not Resolving
-
-**Symptom:** `nslookup your-domain.duckdns.org` shows old IP or fails
-
-**Diagnosis:**
-```bash
-# Check IP update service is running
-sudo systemctl status duckdns
-# or
-sudo systemctl status noip2
-
-# Check if it's running and healthy
-sudo journalctl -u duckdns -n 20
-# Look for: "IP updated" or errors
-```
-
-**Solution:**
-```bash
-# Restart the service
-sudo systemctl restart duckdns
-# or
-sudo systemctl restart noip2
-
-# Wait 5 minutes and check again
-nslookup your-domain.duckdns.org
-
-# Clear local DNS cache (macOS)
-sudo dscacheutil -flushcache
-
-# Clear local DNS cache (Linux)
-sudo systemctl restart systemd-resolved
-
-# Check again
-nslookup your-domain.duckdns.org
-```
-
-### "Authentication failed" or Token/Credentials Invalid
-
-**Symptom:** Dynamic DNS logs show authentication error
+**Symptom:** `nslookup home.duckdns.org` shows an old address or fails
 
 ```bash
-# DuckDNS: Verify your token
-# 1. Go to https://www.duckdns.org/
-# 2. Check your token (it's displayed on the home page)
-# 3. Update config:
-sudo nano /etc/pi-gateway/duckdns.conf
-# Find: TOKEN=
-# Update with correct token
-
-# No-IP: Verify your credentials
-# 1. Go to https://www.noip.com/
-# 2. Verify username and password
-# 3. Restart service:
-sudo systemctl restart noip2
-# 4. Check logs:
-sudo journalctl -u noip2 -n 20
+# On the Pi: update now, then read the reason if it fails
+sudo systemctl start pi-gateway-duckdns
+journalctl -u pi-gateway-duckdns -n 20
 ```
 
-### ISP Changes IP But Domain Doesn't Update
-
-**Symptom:** Domain is outdated (old IP), dynamic DNS should have updated it
-
-```bash
-# Check if Pi can reach the internet
-ping google.com
-
-# Check if service knows your actual public IP
-curl https://checkip.amazonaws.com
-
-# Restart the service
-sudo systemctl restart duckdns
-# or
-sudo systemctl restart noip2
-
-# Force manual update:
-# For DuckDNS:
-curl "https://www.duckdns.org/update?domains=YOUR_DOMAIN&token=YOUR_TOKEN"
-
-# Check status
-nslookup your-domain.duckdns.org
-
-# If still wrong, check:
-# - Dynamic DNS service is enabled
-# - Credentials are correct
-# - No firewall blocking outbound HTTPS (port 443)
-```
+The messages are explained in [Set Up Dynamic DNS]({{ site.baseurl }}/getting-started/example-setup-dynamic-dns/). For another provider, look in the router or in the provider's own client.
 
 ## Performance Issues
 

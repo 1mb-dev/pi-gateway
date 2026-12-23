@@ -248,6 +248,8 @@ check_candidate() { # open|final
 wait_for_sshd() {
     local wanted listening i
     wanted="$(sshd_settings "$LOGIN_USER" | awk '/^listenaddress / { print $2 }' | sort)"
+    # sshd names them all the same when the kernel runs without IPv6.
+    [[ -e /proc/net/if_inet6 ]] || wanted="$(grep -v '^\[' <<<"$wanted" || true)"
     for ((i = 0; i < 20; i++)); do
         listening="$(ss -Hltnp | awk '/"sshd"/ { print $4 }' | sort)"
         if [[ -n "$wanted" && "$listening" == "$wanted" ]]; then
@@ -356,6 +358,7 @@ setup_ssh() {
 
     run ssh-keygen -A
     add_keys
+    is_dry_run || check_final_has_key "$LOGIN_USER" || exit 1
     run systemctl enable --quiet ssh
     if has_final_dropin; then
         install_dropin final || die "SSH setup failed"

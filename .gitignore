@@ -73,5 +73,5 @@ downloads/
 temp/
 tmp/
 
-# make backup-config: holds private keys
+# Copies v1.4.0 made here: they hold private keys
 backups/

@@ -49,6 +49,11 @@ Port 2222 is then open to every address that reaches the machine, keys only.
 - Firewall configuration (UFW) with secure defaults
 - System security hardening
 
+**Upkeep:**
+- One file with the keys and settings a new card needs
+- DuckDNS updates, optional
+- A health ping that stops when the gateway is not well, optional
+
 ## Requirements
 
 ### Hardware
@@ -59,10 +64,10 @@ Port 2222 is then open to every address that reaches the machine, keys only.
 
 ### Software
 - Administrator access to home router
-- Dynamic DNS provider account (DuckDNS, No-IP, etc.)
+- A name that follows your public address, if it changes: a DuckDNS account, or a router that updates one
 - SSH client for initial access
 
-Extensions, remote desktop and dynamic DNS setup are not in this tree. v1.4.0 is the last release that carries them; they are unmaintained, and some open unauthenticated ports. An upgrade does not uninstall them. Remove the ones you no longer use by hand.
+Extensions and remote desktop are not in this tree. v1.4.0 is the last release that carries them; they are unmaintained, and some open unauthenticated ports. An upgrade does not uninstall them. Remove the ones you no longer use by hand.
 
 ## Documentation
 

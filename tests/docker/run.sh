@@ -2,7 +2,7 @@
 #
 # Runs the real setup in systemd containers and checks the result from a second and third machine.
 #
-# Usage: tests/docker/run.sh [-r REF] [flow|nokey|clients ...]
+# Usage: tests/docker/run.sh [-r REF] [flow|nokey|clients|day2 ...]
 #   -r REF       test a commit instead of the working tree
 #   SETUP_ARGS   replaces the arguments given to setup.sh
 #   LOG_DIR      keeps the logs there
@@ -51,8 +51,9 @@ wait_boot() {
     report "not ok" "$1 boots" "state after 60s: $state"
 }
 
-machine() {
-    docker run -d --name "$NET-$1" --hostname "$1" --label "$RUN" --network "$NET" --privileged \
+machine() { # name, image, interface name
+    docker run -d --name "$NET-$1" --hostname "$1" --label "$RUN" --privileged \
+        --network "name=$NET,driver-opt=com.docker.network.endpoint.ifname=${3:-eth0}" \
         --cgroupns=private --tmpfs /run --tmpfs /tmp "$2" >/dev/null
 }
 
@@ -66,17 +67,21 @@ tree() {
     fi
 }
 
-start() {
-    echo "# $1 starts (${SECONDS}s)"
-    NET="$RUN-$1"
-    docker network create --ipv6 --label "$RUN" "$NET" >/dev/null || return 1
-    machine gw pgw-gateway
-    machine client pgw-peer
-    machine outside pgw-peer
+start_gateway() { # interface name
+    machine gw pgw-gateway "${1:-eth0}"
     wait_boot gw
     docker exec -u owner "$NET-gw" mkdir -p /home/owner/pi-gateway
     tree | docker exec -i -u owner "$NET-gw" tar -C /home/owner/pi-gateway -xf - 2>/dev/null
     owner 'sudo true' # leaves a marker in the home directory, before any snapshot
+}
+
+start() {
+    echo "# $1 starts (${SECONDS}s)"
+    NET="$RUN-$1"
+    docker network create --ipv6 --label "$RUN" "$NET" >/dev/null || return 1
+    machine client pgw-peer
+    machine outside pgw-peer
+    start_gateway
     client 'ssh-keygen -q -t ed25519 -N "" -f /root/key; ssh-keygen -q -t ed25519 -N "" -f /root/old'
     client 'cat /root/key.pub' | docker exec -i -u owner "$NET-gw" bash -c 'cat > /home/owner/key.pub'
     outside "ip addr add $INTERNET/32 dev lo; ip addr add $FAR/32 dev lo; sysctl -qw net.ipv4.ip_forward=1"
@@ -230,6 +235,7 @@ scenario_flow() {
 
     ok "setup raised no warning but the one about ssh" same "$(grep -c WARNING "$LOG_DIR/$NET-setup.log") $(grep -c 'WARNING. SSH is not finalized' "$LOG_DIR/$NET-setup.log")" "2 1"
 
+    ok_after_setup "setup installed no mail server" gw '! ss -Hltn | grep ":25 "'
     ok "status says ssh is not finalized" owner 'sudo ./scripts/service-status.sh | grep -i "not finalized"'
 
     outside "for i in 1 2 3 4 5 6; do sshpass -p wrong $SSH -o PubkeyAuthentication=no -p 22 owner@$GW true; done" >/dev/null 2>&1
@@ -363,6 +369,11 @@ scenario_nokey() {
 
     ok "the questions lead to every phase" owner 'printf "y\ngw.example.test\n\ny\n" | ./setup.sh --dry-run | grep "\[6/6\] Firewall"'
 
+    owner 'echo 0f6f3c1e-1111-4222-8333-444455556666 > /tmp/token'
+    before="$(owner 'printf "y\n\ny\n" | ./setup.sh --dry-run --duckdns home --duckdns-token-file /tmp/token --health-url https://hc.example.test/x' 2>&1)"
+    ok "with a DuckDNS name they skip the endpoint and add the timers" grep "\[7/7\] Timers" <<<"$before"
+    fails "a dry run does not print the token" grep -F 0f6f3c1e <<<"$before"
+
     refuses "with nobody to answer, setup stops and says so" "non-interactive" owner './setup.sh --dry-run --ssh-key-file ~/key.pub --endpoint gw.example.test </dev/null'
 
     # Raspberry Pi kernels are built without Yama.
@@ -372,6 +383,7 @@ scenario_nokey() {
     ok "ssh listens on 22 and 2222" sshd_ports '22 2222'
     ok "it says passwords stay on" grep -qi 'password login stays on' "$LOG_DIR/$NET-setup.log"
     ok_after_setup "password login works" client "$PASS_SSH -p 22 owner@$GW true"
+    ok "a backup is written for an account without a key" owner 'sudo ./scripts/backup.sh && tar -tzf ~/pi-gateway-backup-*.tgz | grep -x etc/wireguard/wg0.conf && rm ~/pi-gateway-backup-*.tgz'
     docker exec -d "$NET-client" bash -c "$PASS_SSH -p 2222 owner@$GW sleep 60"
     sleep 2
     refuses "finalize refuses" "no key login" owner 'sudo ./scripts/ssh-setup.sh --finalize'
@@ -537,6 +549,236 @@ scenario_clients() {
     ok "wg0.conf is what it was before the clients" gw 'diff -B /root/before.conf /etc/wireguard/wg0.conf && [[ "$(stat -c %a /etc/wireguard/wg0.conf)" == 600 ]]'
 }
 
+# Stands in for www.duckdns.org and for whoever expects the health ping, so that no request leaves.
+# It answers late, which leaves time to look at the process list.
+# A request for /moved is sent on to /ping.
+start_stub() {
+    outside 'cd /root && openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 -subj /CN=www.duckdns.org \
+        -addext subjectAltName=DNS:www.duckdns.org -keyout stub.key -out stub.crt && cat stub.key stub.crt > stub.pem' >/dev/null 2>&1
+    docker exec -i "$NET-outside" bash -c 'cat > /root/stub; chmod +x /root/stub; echo -n OK > /root/reply; touch /root/hits' <<'STUB'
+#!/bin/bash
+read -r request
+while read -r header && [[ "$header" != $'\r' ]]; do :; done
+echo "$request" >>/root/hits
+[[ "$request" != *" /moved"* ]] || { printf 'HTTP/1.1 301 Moved\r\nLocation: /ping/moved\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'; exit; }
+sleep 2
+printf 'HTTP/1.1 200 OK\r\nContent-Length: %s\r\nConnection: close\r\n\r\n%s' "$(stat -c %s /root/reply)" "$(</root/reply)"
+STUB
+    docker exec -d "$NET-outside" socat OPENSSL-LISTEN:443,fork,reuseaddr,cert=/root/stub.pem,verify=0 EXEC:/root/stub
+    docker exec -d "$NET-outside" socat TCP-LISTEN:80,fork,reuseaddr EXEC:/root/stub
+}
+
+trust_stub() {
+    outside 'cat /root/stub.crt' | docker exec -i "$NET-gw" bash -c 'cat > /usr/local/share/ca-certificates/stub.crt; update-ca-certificates' >/dev/null 2>&1
+    stub_names
+}
+
+# Docker writes the file anew when the machine restarts.
+stub_names() { gw "echo '$(address outside) www.duckdns.org health.example.test' >> /etc/hosts"; }
+
+hits() { outside "grep -cF -- '$1' /root/hits || true"; }
+
+more_hits() { # text, hits before, seconds
+    local i
+    for ((i = 0; i < $3; i++)); do
+        [[ "$(hits "$1")" -le "$2" ]] || return 0
+        sleep 1
+    done
+    echo "no request with $1"
+    return 1
+}
+
+sends_no_ping() { # reason
+    local before output
+    before="$(hits /ping/)"
+    if output="$(gw '/usr/local/sbin/pi-gateway-health' 2>&1)"; then
+        echo "it succeeded"
+        return 1
+    fi
+    [[ "$output" == *"$1"* && "$(hits /ping/)" == "$before" ]] || { echo "$output"; return 1; }
+}
+
+interface_settings() { # interface
+    local values
+    values="$(gw 'cd /proc/sys/net && for key in ipv4/conf/IF/send_redirects ipv4/conf/IF/secure_redirects ipv4/conf/IF/accept_redirects \
+        ipv4/conf/IF/accept_source_route ipv4/conf/IF/rp_filter ipv6/conf/IF/accept_redirects; do cat "${key/IF/'"$1"'}"; done' | xargs)"
+    same "$values" "0 0 0 0 2 0"
+}
+
+identity() { gw 'wg show wg0 public-key; wg show wg0 allowed-ips; ssh-keygen -l -f /etc/ssh/ssh_host_ed25519_key.pub; cat /etc/pi-gateway/*'; }
+
+scenario_day2() {
+    local token=0f6f3c1e-1111-4222-8333-444455556666 update ping before archive identity_before
+    ENDPOINT=home.duckdns.org
+    update="GET /update?domains=home&token=$token&ip= HTTP" ping="GET /ping/abc HTTP"
+    start day2 || return 1
+    start_stub
+    trust_stub
+    owner "umask 077; echo $token > ~/token"
+    client 'cat /root/key.pub' | docker exec -i -u owner "$NET-gw" bash -c 'umask 077; mkdir -p ~/.ssh; cat > ~/.ssh/authorized_keys'
+
+    # Set to what Raspberry Pi OS and the kernel leave there.
+    gw 'cd /proc/sys/net; echo 1 | tee ipv4/conf/eth0/{send_redirects,secure_redirects,accept_redirects} ipv6/conf/eth0/accept_redirects' >/dev/null
+    setup "setup finishes with a DuckDNS name and a health URL" \
+        "--non-interactive --duckdns home.duckdns.org --duckdns-token-file /home/owner/token --health-url http://health.example.test/ping/abc"
+    ok "setup raised no warning but the one about ssh" same "$(grep -c WARNING "$LOG_DIR/$NET-setup.log") $(grep -c 'WARNING. SSH is not finalized' "$LOG_DIR/$NET-setup.log")" "2 1"
+    ok "DuckDNS got the name and the token" more_hits "$update" 0 1
+    ok "the health URL got a request, before the first automatic update" more_hits "$ping" 0 1
+    ok "VPN clients connect to the DuckDNS name" same "$(owner 'sudo ./scripts/vpn-client-manager.sh endpoint')" "$ENDPOINT"
+    ok "the token and the URL are readable by root only" gw '[[ "$(stat -c "%a %U" /etc/pi-gateway/*.curl | sort -u)" == "600 root" && "$(ls /etc/pi-gateway/*.curl | wc -l)" == 2 ]]'
+    ok "the token is in no log" gw "test -s /var/log/pi-gateway/setup.log && ! grep -rF $token /var/log/pi-gateway && ! journalctl | grep -F $token"
+    fails "nor in what setup printed" grep -F "$token" "$LOG_DIR/$NET-setup.log"
+    before="$(gw 'systemctl start pi-gateway-duckdns & for i in {1..100}; do list="$(ps -eo args)"; grep "^curl -q" <<<"$list" >/dev/null && break; sleep 0.1; done; echo "$list"; wait')"
+    ok "an update is running" grep '^curl -q' <<<"$before"
+    fails "its token is not in the process list" grep -F "$token" <<<"$before"
+    ok_after_setup "the timers run copies that only root can change" gw '[[ "$(stat -c "%a %U" /usr/local/sbin/pi-gateway-* | sort -u)" == "755 root" ]]'
+    ok "redirects are off on the interface itself" interface_settings eth0
+
+    outside 'echo -n KO > /root/reply'
+    refuses "the update fails when DuckDNS answers KO" "refused the update" gw 'systemctl start pi-gateway-duckdns || { journalctl -u pi-gateway-duckdns -n 5; exit 1; }'
+    refuses "status sees it" "DuckDNS: the last run failed" owner 'sudo ./scripts/service-status.sh'
+    outside 'echo -n OK > /root/reply'
+    ok "running the timers phase again repairs it" owner 'sudo ./scripts/timers-setup.sh && sudo ./scripts/service-status.sh | grep "DuckDNS: on"'
+    ok "the next update works" gw 'systemctl start pi-gateway-duckdns'
+
+    owner "printf '%s\n' $token | sudo ./scripts/timers-setup.sh --duckdns other --duckdns-token-file /dev/stdin" >/dev/null 2>&1
+    ok "new clients follow to another DuckDNS name" same "$(owner 'sudo ./scripts/vpn-client-manager.sh endpoint')" other.duckdns.org
+    owner 'sudo ./scripts/vpn-client-manager.sh endpoint own.example.test' >/dev/null
+    owner "printf '%s\n' $token | sudo ./scripts/timers-setup.sh --duckdns home --duckdns-token-file /dev/stdin" >/dev/null 2>&1
+    ok "an endpoint of one's own stays" same "$(owner 'sudo ./scripts/vpn-client-manager.sh endpoint')" own.example.test
+    owner "sudo ./scripts/vpn-client-manager.sh endpoint $ENDPOINT" >/dev/null
+
+    before="$(hits "$ping")"
+    ok "a well gateway sends the ping" gw 'systemctl start pi-gateway-health'
+    ok "it arrives" more_hits "$ping" "$before" 1
+    gw 'systemctl stop wg-quick@wg0'
+    ok "no ping without WireGuard" sends_no_ping "WireGuard is not running"
+    refuses "status sees it, too" "WireGuard is not running" owner 'sudo ./scripts/service-status.sh'
+    gw 'systemctl start wg-quick@wg0; wg-quick down wg0' >/dev/null 2>&1
+    ok "no ping when wg0 was taken down by hand" sends_no_ping "WireGuard is not running"
+    refuses "status sees that" "wg0 is not up" owner 'sudo ./scripts/service-status.sh'
+    gw 'systemctl restart wg-quick@wg0; sysctl -qw net.ipv4.ip_forward=0'
+    ok "no ping without forwarding" sends_no_ping "forwarding is off"
+    refuses "status sees the same" "Forwarding is off" owner 'sudo ./scripts/service-status.sh'
+    gw 'sysctl -qw net.ipv4.ip_forward=1; ufw disable' >/dev/null
+    ok "no ping without the firewall" sends_no_ping "the firewall is off"
+    gw 'ufw --force enable; systemctl stop fail2ban' >/dev/null
+    ok "no ping without fail2ban" sends_no_ping "fail2ban is not running"
+    gw 'systemctl start fail2ban; mkdir /root/lists; mv /var/lib/apt/lists/*-security_InRelease /root/lists/'
+    ok "no ping without a list of security updates" sends_no_ping "no current list"
+    gw 'cd /root/lists && for file in *; do sed "s/^Valid-Until: .*/Valid-Until: $(date -Ru -d "1 hour ago")/" "$file" > "/var/lib/apt/lists/$file"; done'
+    ok "nor with one that has expired" sends_no_ping "no current list"
+    refuses "status sees it as well" "security updates is out of date" owner 'sudo ./scripts/service-status.sh'
+    gw 'sed -i "s/^ID=.*/ID=raspbian/" /etc/os-release'
+    ok "a ping on Raspbian, which has none" gw '/usr/local/sbin/pi-gateway-health'
+    gw 'ln -sf ../usr/lib/os-release /etc/os-release; cp -p /root/lists/* /var/lib/apt/lists/'
+    refuses "apt cannot fetch it" "Failed to fetch" gw 'apt-get -o Acquire::Retries=0 -o Acquire::http::Proxy=http://127.0.0.1:9 update 2>&1; exit 1'
+    ok "apt keeps the old one" gw 'cmp /root/lists/*-security_InRelease /var/lib/apt/lists/*-security_InRelease'
+    ok "a ping again with a current list" gw '/usr/local/sbin/pi-gateway-health'
+    gw 'touch -d "4 days ago" /var/lib/apt/periodic/upgrade-stamp'
+    ok "no ping when the last upgrade is four days old" sends_no_ping "automatic updates"
+    refuses "status sees that upgrade" "Last automatic update: none in three days" owner 'sudo ./scripts/service-status.sh'
+    gw 'rm -f /var/lib/apt/periodic/{unattended-upgrades,upgrade}-stamp; /usr/lib/apt/apt.systemd.daily install' >/dev/null 2>&1
+    ok "the nightly upgrade renews the file" gw 'test -e /var/lib/apt/periodic/upgrade-stamp'
+    ok "a ping again once all is back" gw '/usr/local/sbin/pi-gateway-health'
+    gw 'cp /etc/pi-gateway/health.curl /root/; sed -i "s#/ping/abc#/moved#" /etc/pi-gateway/health.curl'
+    ok "a redirect is refused" sends_no_ping "answers with a redirect"
+    gw 'cp /root/health.curl /etc/pi-gateway/; systemctl disable ufw pi-gateway-health.timer; systemctl reset-failed pi-gateway-health.service' >/dev/null 2>&1 # it can have run meanwhile
+    before="$(owner 'sudo ./scripts/service-status.sh' 2>&1)"
+    ok "status sees a firewall that will not start again" grep "sudo systemctl enable ufw" <<<"$before"
+    ok "and such a timer" grep "Health ping: on, but" <<<"$before"
+    gw 'systemctl enable ufw pi-gateway-health.timer' >/dev/null 2>&1
+
+    before="$(snapshot)"
+    ok "the timers phase runs a second time" owner 'sudo ./scripts/timers-setup.sh'
+    ok "it changes nothing" same "$before" "$(snapshot)"
+    gw 'mv /etc/pi-gateway/health.curl /root/'
+    before="$(hits "$ping")"
+    ok "without a URL the ping does nothing" gw '/usr/local/sbin/pi-gateway-health'
+    ok "no request was made" same "$before" "$(hits "$ping")"
+    ok "the timers phase takes the health timer away" owner 'sudo ./scripts/timers-setup.sh && ! systemctl cat pi-gateway-health.timer && systemctl is-active pi-gateway-duckdns.timer'
+    gw 'mv /root/health.curl /etc/pi-gateway/'
+    ok "and brings it back" owner 'sudo ./scripts/timers-setup.sh && systemctl is-active pi-gateway-health.timer'
+
+    owner 'sudo ./scripts/vpn-client-manager.sh add phone' >/dev/null 2>&1
+    owner 'sudo ./scripts/vpn-client-manager.sh add tablet' >/dev/null 2>&1
+    ok "the client connects" tunnel_up /etc/wireguard/clients/phone.conf
+    before="$(owner 'sudo ./scripts/service-status.sh' 2>&1)"
+    ok "status names a connected client" grep -E 'phone: last handshake [0-9]+ seconds ago' <<<"$before"
+    ok "status names one that never connected" grep 'tablet: no handshake' <<<"$before"
+    ok "status counts bans" grep -E 'Banned now: [0-9]+$' <<<"$before"
+    owner 'sudo ./scripts/vpn-client-manager.sh remove tablet' >/dev/null 2>&1
+    ok "a removed client leaves no key behind" gw 'test -e /etc/wireguard/clients/phone.conf && ! find /etc/wireguard | grep tablet'
+
+    docker exec -d "$NET-client" bash -c "$KEY_SSH -p 2222 owner@$GW sleep 60"
+    sleep 2
+    ok "finalize succeeds" owner 'sudo ./scripts/ssh-setup.sh --finalize'
+    ok "status finds everything well" owner 'sudo ./scripts/service-status.sh'
+
+    docker restart -t 10 "$NET-gw" >/dev/null
+    outside ': > /root/hits'
+    wait_boot gw
+    route
+    stub_names
+    echo "# after a restart"
+    ok "the timer updates DuckDNS by itself" more_hits "$update" 0 150
+    ok "the timer sends the ping by itself" more_hits "$ping" 0 60
+    ok "redirects are still off on the interface" interface_settings eth0
+
+    gw 'mkdir -p /etc/pi-gateway/backups /etc/wireguard/clients/archived /etc/wireguard/keys && echo key | tee /etc/pi-gateway/backups/old /etc/wireguard/keys/old > /etc/wireguard/clients/archived/old' # as v1.4.0 left them
+    owner 'mkdir ~/dotfiles && mv ~/.ssh/authorized_keys ~/dotfiles/ && ln -s ../dotfiles/authorized_keys ~/.ssh/authorized_keys'
+    gw 'useradd -m bob; ln -s /root/.ssh /home/bob/.ssh; mkdir -p /root/.ssh; echo "ssh-ed25519 root" > /root/.ssh/authorized_keys; cp /etc/ssh/sshd_config.d/10-pi-gateway.conf /root/; sed -i "s/^AllowUsers .*/& bob/" /etc/ssh/sshd_config.d/10-pi-gateway.conf'
+    ok "a backup is written" owner 'sudo ./scripts/backup.sh'
+    archive="$(owner 'ls ~/pi-gateway-backup-*.tgz')"
+    ok "it leaves out the copies an older version made" gw "tar -tzf $archive | grep -x etc/wireguard/wg0.conf && ! tar -tzf $archive | grep -E '(backups|archived|keys)/'"
+    ok "a linked key file is in it as a file" gw "tar -xzOf $archive home/owner/.ssh/authorized_keys | cmp - /home/owner/dotfiles/authorized_keys"
+    fails "it holds nothing that another account linked to and cannot read" gw "tar -tzf $archive | grep home/bob"
+    gw 'userdel -r bob; mv /root/10-pi-gateway.conf /etc/ssh/sshd_config.d/' >/dev/null 2>&1
+    owner "rm $archive; sudo ./scripts/backup.sh" >/dev/null 2>&1
+    archive="$(owner 'ls ~/pi-gateway-backup-*.tgz')"
+    ok "only the login account can read it" same "$(gw "stat -c '%a %U' $archive")" "600 owner"
+    ok "it can be copied from another machine" client "${KEY_SSH/#ssh/scp} -P 2222 'owner@$GW:$archive' /root/"
+    identity_before="$(identity)"
+    client "ssh-keyscan -p 2222 $GW 2>/dev/null | sed 's/^[^ ]* /gateway /' > /root/known; test -s /root/known" || report "not ok" "the host keys are known" ""
+    client 'wg-quick down wg0' >/dev/null 2>&1
+
+    # A new card, in a machine that is on Wi-Fi.
+    docker rm -f "$NET-gw" >/dev/null
+    start_gateway wlan0
+    gw 'rm /etc/ssh/ssh_host_*; ssh-keygen -A; systemctl restart ssh' >/dev/null 2>&1
+    route
+    trust_stub
+    echo "# on a new machine (${SECONDS}s)"
+    ok "its interface has another name" gw 'ip route show default | grep "dev wlan0"'
+    fails "it has other host keys" client "ssh-keyscan $GW 2>/dev/null | grep -F \"\$(awk '/ed25519/ { print \$3 }' /root/known)\""
+    ok "the backup can be copied to it" client "${PASS_SSH/ssh /scp } -P 22 /root/$(basename "$archive") owner@$GW:"
+    ok "the backup unpacks" owner 'sudo tar -xzpf ~/pi-gateway-backup-*.tgz -C /'
+    owner 'mv ~/.ssh/authorized_keys ~/keys'
+    refuses "setup refuses the finalized settings for an account without a key" "owner has none" owner 'sudo ./setup.sh --non-interactive </dev/null 2>&1 | tee /tmp/refused; exit "${PIPESTATUS[0]}"'
+    ok "it refuses before the first phase" gw 'test -s /tmp/refused && ! grep "\[1/" /tmp/refused'
+    ok "password login still works after that" client "$PASS_SSH -p 22 owner@$GW true"
+    refuses "it refuses with a key given as an option too, which it would add too late" "owner has none" owner 'sudo ./setup.sh --non-interactive --ssh-key "$(cat ~/keys)" </dev/null'
+    owner 'mv ~/keys ~/.ssh/authorized_keys'
+    gw 'sed -i.saved "s/^AllowUsers .*/AllowUsers alice/" /etc/ssh/sshd_config.d/10-pi-gateway.conf'
+    refuses "setup refuses the settings of another account" "let in only: alice" owner 'sudo ./setup.sh --non-interactive </dev/null'
+    gw 'cd /etc/ssh/sshd_config.d && mv 10-pi-gateway.conf.saved 10-pi-gateway.conf'
+    setup "setup finishes on the restored files, without any option" "--non-interactive"
+    ok "it raised no warning" same "$(grep WARNING "$LOG_DIR/$NET-setup.log")" "[WARNING] Not a Raspberry Pi"
+    ok "server key, peers, host key and settings are those of the old machine" same "$identity_before" "$(identity)"
+    docker restart -t 10 "$NET-gw" >/dev/null
+    outside ': > /root/hits'
+    wait_boot gw
+    route
+    stub_names
+    echo "# after its restart"
+    ok "the owner's key logs in on 2222, to a host the computer knows" client "ssh -i /root/key -o BatchMode=yes -o UserKnownHostsFile=/root/known -o HostKeyAlias=gateway -o StrictHostKeyChecking=yes -p 2222 owner@$GW true"
+    refuses "a password login is refused" "denied" client "$PASS_SSH -p 2222 owner@$GW true"
+    ok "the client connects with the file it had" client 'wg-quick up wg0 >/dev/null 2>&1; ping -I wg0 -c 1 -W 5 10.13.13.1'
+    ok "the client reaches another network, from the gateway's address" same "$(client "nc -w 4 $FAR 8080")" "$GW"
+    ok "DuckDNS is updated from the new machine" more_hits "$update" 0 150
+    ok "status finds everything well there" owner 'sudo ./scripts/service-status.sh'
+}
+
 # --- run --------------------------------------------------------------------------------------
 
 command -v docker >/dev/null || { echo "docker is needed"; exit 1; }
@@ -555,9 +797,10 @@ docker run --rm --label "$RUN" pgw-peer test -d /sys/module/wireguard ||
 
 run_all() { for scenario in "$@"; do ("scenario_$scenario" && echo "# $scenario done") >"$LOG_DIR/$scenario.log" 2>&1; done; }
 if [[ $# -eq 0 ]]; then
-    set -- clients nokey flow
+    set -- clients nokey flow day2
     run_all clients nokey &
     run_all flow &
+    run_all day2 &
 else
     for scenario in "$@"; do run_all "$scenario" & done
 fi

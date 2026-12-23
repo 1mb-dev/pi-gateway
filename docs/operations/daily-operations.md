@@ -25,15 +25,29 @@ Daily operations and management guide for your Pi Gateway homelab system.
 ### Quick Status Check
 
 ```bash
-# Check all services status
+# SSH, firewall, VPN clients, updates, timers. The same as: sudo ./scripts/service-status.sh
 make status
-
-# Detailed service report
-sudo ./scripts/service-status.sh
 
 # View recent logs
 make logs
 ```
+
+`make status` itself always succeeds. The script exits 0 when all is well, 1 when something failed and 2 when something needs a look, such as SSH that is not finalized.
+
+### Health Ping
+
+The gateway can request a URL every 15 minutes while it is well. A service that expects the request tells you when it stays away. That covers a power cut and a dead card too, which the Pi cannot report itself.
+
+1. Make a check at a service such as [healthchecks.io](https://healthchecks.io/), or one you host outside your home. Set its period to 15 minutes and its grace time to an hour.
+2. On the Pi: `sudo ./scripts/timers-setup.sh --health-url https://hc-ping.com/your-check`
+
+The URL stays in sudo's log, and other accounts on the Pi can see it while the command runs. Whoever has it can keep the check green. If that happens, make a new check.
+
+No request is sent while SSH, fail2ban, the firewall, WireGuard or its forwarding is down, when the list of security updates is missing or has expired, which takes a week, or when automatic updates have not worked for three days. A URL that answers with a redirect is refused: use the address it leads to. `journalctl -u pi-gateway-health` has the reason. The ping needs the firewall, and leaves out WireGuard when it is not set up.
+
+It shows that the gateway can reach out, not that anyone can reach in: a missing port forward stays unseen.
+
+To end it, delete `/etc/pi-gateway/health.curl` and run `sudo ./scripts/timers-setup.sh`.
 
 ### System Health
 
@@ -407,14 +421,44 @@ sudo ufw delete [number]
 
 ## Backup & Recovery
 
-### Configuration Backup
-
-#### Create Backup
+### Keys and Settings
 
 ```bash
-# Full configuration backup
-make backup-config
+make backup
 ```
+
+This writes `pi-gateway-backup-<date>.tgz` to your home directory and prints the command that copies it to your computer. It holds the WireGuard server and its clients, the SSH host keys and settings, the keys that can log in, and the DuckDNS and health ping settings.
+
+The file is not encrypted. Whoever has it can connect to your home network as one of your VPN clients, pose as your gateway and, with DuckDNS set up, point your DuckDNS names elsewhere. A restore puts its files in place as root, so whoever can change it can take over the new gateway. Keep the copy where only you can read and change it, and delete the one on the Pi: a backup on the card is lost with the card.
+
+Make a new one after adding or removing a VPN client or an SSH key. An older one brings back access that was removed since.
+
+### Restore
+
+On a new card, with Raspberry Pi OS and **the same account names** as before:
+
+```bash
+# On the Pi, at its own screen and keyboard: the fingerprint of the new card
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+
+# On your computer. Answer yes only to that fingerprint
+scp -o UserKnownHostsFile=/dev/null pi-gateway-backup-<date>.tgz you@192.168.1.100:
+ssh -o UserKnownHostsFile=/dev/null you@192.168.1.100
+
+# On the Pi
+sudo tar -xzpf ~/pi-gateway-backup-<date>.tgz -C /
+git clone https://github.com/1mb-dev/pi-gateway.git
+cd pi-gateway
+sudo ./setup.sh --non-interactive
+rm ~/pi-gateway-backup-<date>.tgz
+sudo reboot
+```
+
+The new card has a host key of its own until the backup is unpacked, and whoever answers in its place gets every key. Without a screen, carry the file on a USB stick.
+
+`--non-interactive` installs the VPN and the firewall too. Without it, setup asks. Firewall rules you added yourself are not in the backup.
+
+VPN clients connect with the files they have, and SSH shows the host key your computer knows. If SSH was finalized, it is again: port 2222, keys only. Stay logged in until a key login on 2222 works. If the Pi has a new address, change the reservation and the port forwards in the router.
 
 ### System Backup
 
@@ -432,9 +476,8 @@ gzip pi-backup.img
 
 ```bash
 # Backup important directories
-rsync -av --exclude='.cache' /home/pi/ /mnt/backup/home/
-rsync -av /etc/ /mnt/backup/etc/
-rsync -av /opt/pi-gateway/ /mnt/backup/pi-gateway/
+sudo rsync -a --exclude='.cache' /home/ /mnt/backup/home/
+sudo rsync -a /etc/ /mnt/backup/etc/
 ```
 
 ## Troubleshooting
@@ -517,8 +560,7 @@ sudo sysctl -p
 
 ```bash
 # Service status
-make status                          # All services overview
-./scripts/service-status.sh         # Detailed status report
+make status                          # What runs, who is connected
 
 # VPN management
 sudo wg show                        # Show VPN status
@@ -536,7 +578,7 @@ sudo fail2ban-client status        # Intrusion detection
 sudo ss -tulpn                     # Listening ports
 
 # Backup
-make backup-config                  # Create configuration backup
+make backup                         # Keys and settings, in one file
 ```
 
 ---

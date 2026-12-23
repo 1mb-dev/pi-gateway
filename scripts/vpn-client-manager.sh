@@ -190,8 +190,7 @@ remove_client() {
         return 1
     fi
 
-    mkdir -p "$CLIENT_DIR/archived"
-    mv "$file" "$CLIENT_DIR/archived/$name-$(date +%Y%m%d-%H%M%S).conf"
+    rm -f "$file"
     success "Removed client '$name'. $result"
 }
 

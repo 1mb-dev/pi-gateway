@@ -24,6 +24,7 @@ declare -A PHASE_SCRIPTS=(
     [ssh]="ssh-setup.sh"
     [vpn]="vpn-setup.sh"
     [firewall]="firewall-setup.sh"
+    [timers]="timers-setup.sh"
 )
 
 declare -A PHASE_NAMES=(
@@ -33,12 +34,16 @@ declare -A PHASE_NAMES=(
     [ssh]="SSH Setup"
     [vpn]="VPN Setup"
     [firewall]="Firewall"
+    [timers]="Timers"
 )
 
 INTERACTIVE=true
 SELECTED=("${PHASES[@]}")
 SSH_KEYS=""
 ENDPOINT=""
+DUCKDNS_NAME=""
+export -n DUCKDNS_TOKEN="" # a variable of that name can come with the environment
+HEALTH_URL=""
 
 show_help() {
     cat <<HELP
@@ -46,12 +51,15 @@ Pi Gateway Setup - SSH, WireGuard and firewall for a gateway at home
 
 Usage: sudo $(basename "$0") [options]
 
-  --ssh-key-file FILE    Let the public keys in FILE log in
-  --ssh-key 'KEY'        The same, for one key given as text
-  --endpoint HOST        Name or address VPN clients connect to
-  -n, --non-interactive  Install everything, ask nothing
-  -d, --dry-run          Print the changes, make none
-  -h, --help             Show this help
+  --ssh-key-file FILE        Let the public keys in FILE log in
+  --ssh-key 'KEY'            The same, for one key given as text
+  --endpoint HOST            Name or address VPN clients connect to
+  --duckdns NAME             Keep NAME.duckdns.org pointed at this network
+  --duckdns-token-file FILE  The DuckDNS token
+  --health-url URL           Request URL every 15 minutes while the gateway is well
+  -n, --non-interactive      Install everything, ask nothing
+  -d, --dry-run              Print the changes, make none
+  -h, --help                 Show this help
 HELP
 }
 
@@ -72,6 +80,20 @@ parse_arguments() {
                 check_endpoint "$ENDPOINT" || exit 1
                 shift
                 ;;
+            --duckdns)
+                DUCKDNS_NAME="$(read_duckdns_name "${2:-}")" || exit 1
+                shift
+                ;;
+            --duckdns-token-file)
+                [[ -r "${2:-}" ]] || die "Cannot read the token file '${2:-}'"
+                DUCKDNS_TOKEN="$(read_duckdns_token <"$2")" || exit 1
+                shift
+                ;;
+            --health-url)
+                HEALTH_URL="${2:-}"
+                check_health_url "$HEALTH_URL" || exit 1
+                shift
+                ;;
             -n | --non-interactive) INTERACTIVE=false ;;
             -d | --dry-run) DRY_RUN=true ;;
             -h | --help) show_help; exit 0 ;;
@@ -83,6 +105,9 @@ parse_arguments() {
         esac
         shift
     done
+    if [[ -n "$DUCKDNS_NAME" && -z "$DUCKDNS_TOKEN" ]] || [[ -z "$DUCKDNS_NAME" && -n "$DUCKDNS_TOKEN" ]]; then
+        die "--duckdns and --duckdns-token-file go together"
+    fi
 }
 
 no_answer() { die "There is nobody to answer. Run setup in a terminal, or with --non-interactive"; }
@@ -99,7 +124,7 @@ ask_everything() {
     SELECTED=(requirements dependencies hardening ssh)
     if ask "Install the WireGuard VPN and the firewall it needs?"; then
         SELECTED+=(vpn firewall)
-        if [[ -z "$ENDPOINT" ]] && ! get_endpoint >/dev/null; then
+        if [[ -z "$ENDPOINT$DUCKDNS_NAME" ]] && ! get_endpoint >/dev/null; then
             read -r -p "Name or address VPN clients connect to (empty to set it later): " ENDPOINT || no_answer
             [[ -z "$ENDPOINT" ]] || check_endpoint "$ENDPOINT" || exit 1
         fi
@@ -124,6 +149,11 @@ run_phases() {
     local phase number=0
     local -a arguments
 
+    # Only for who asked for it, now or in an earlier run.
+    if [[ -n "$DUCKDNS_NAME$HEALTH_URL" || -e "$DUCKDNS_CONF" || -e "$HEALTH_CONF" ]]; then
+        SELECTED+=(timers)
+    fi
+
     for phase in "${SELECTED[@]}"; do
         number=$((number + 1))
         echo
@@ -134,9 +164,19 @@ run_phases() {
             arguments=(--ssh-key "$SSH_KEYS")
         elif [[ "$phase" == "vpn" && -n "$ENDPOINT" ]]; then
             arguments=(--endpoint "$ENDPOINT")
+        elif [[ "$phase" == "timers" ]]; then
+            [[ -z "$HEALTH_URL" ]] || arguments+=(--health-url "$HEALTH_URL")
+            # The token goes in on stdin: arguments are in the process list.
+            [[ -z "$DUCKDNS_NAME" ]] || arguments+=(--duckdns "$DUCKDNS_NAME" --duckdns-token-file /dev/stdin)
         fi
         # Later phases rely on this one, so there is no way to go on without it.
-        "$SCRIPT_DIR/scripts/${PHASE_SCRIPTS[$phase]}" ${arguments[@]+"${arguments[@]}"} ||
+        # The token goes to the timers phase only: package scripts run in others. Their output is in
+        # the log, so nobody would see one ask.
+        if [[ "$phase" == "timers" ]]; then
+            "$SCRIPT_DIR/scripts/${PHASE_SCRIPTS[$phase]}" ${arguments[@]+"${arguments[@]}"} <<<"$DUCKDNS_TOKEN"
+        else
+            "$SCRIPT_DIR/scripts/${PHASE_SCRIPTS[$phase]}" ${arguments[@]+"${arguments[@]}"} </dev/null
+        fi ||
             die "Setup stopped: ${PHASE_NAMES[$phase]} failed. Fix the error above and run setup again"
     done
 }
@@ -188,6 +228,11 @@ main() {
     fi
     if [[ "$INTERACTIVE" == "true" ]]; then
         ask_everything
+    fi
+    # The packages phase can restart sshd, so the SSH phase would find out too late, and add a key
+    # given as an option too late.
+    if ! is_dry_run; then
+        check_restored_ssh_settings "$(get_login_user)" || exit 1
     fi
 
     run_phases
