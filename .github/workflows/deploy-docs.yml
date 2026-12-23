@@ -46,8 +46,8 @@ jobs:
 
       - name: Validate build
         run: |
-          for page in site/index.html site/getting-started/index.html site/guides/index.html; do
-            if [ ! -f "$page" ]; then
+          for page in index quick-start/index vpn-devices/index ssh/index dynamic-dns/index operations/index troubleshooting/index; do
+            if [ ! -f "site/$page.html" ]; then
               echo "Missing required page: $page"
               exit 1
             fi

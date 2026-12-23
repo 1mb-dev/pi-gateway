@@ -2,91 +2,36 @@
 layout: home
 title: Wayhome by 1mb
 nav_order: 1
-has_children: false
 ---
 
-# Wayhome Documentation
+# Wayhome
 
-> v1.4.0 cannot complete an install: use the `main` branch.
+**Your home internet and home network, from anywhere**
 
-**Your network, your gateway, your control.**
+Wayhome by 1mb sets up a personal gateway: a Raspberry Pi on your home router that your phone and laptop connect back to. While you are away they use your home internet connection, and reach your home network and the gateway itself.
 
-Wayhome by 1mb is a gateway for reaching a self-hosted network from outside, on a machine you own. WireGuard reaches the network, SSH the gateway itself, each with a key, and the firewall refuses the rest. Remote connections end at your machine, not at a company's.
+WireGuard carries their traffic straight home. SSH gives a shell on the gateway. From outside both need a key, and setup opens nothing else.
 
-## Quick Links
+## Who it is for
 
-- **[Quick Start]({{ site.baseurl }}/getting-started/)**: Installation
-- **[Setup Guide]({{ site.baseurl }}/getting-started/setup/)**: Step-by-step installation
-- **[Guides]({{ site.baseurl }}/guides/)**: Task-focused documentation
-- **[Operations]({{ site.baseurl }}/operations/)**: Daily management and troubleshooting
-- **[Development]({{ site.baseurl }}/development/)**: Contributing and extending
+Someone who wants their home connection while away, has a [public address]({{ site.baseurl }}/dynamic-dns/#check-the-address), static or changing, can forward a port on the router and is at home in a terminal.
 
-## What is Wayhome?
+## Where it runs
 
-Wayhome is a set of scripts for Debian 13. A Raspberry Pi is the recommended device, not a requirement. The scripts set up:
+Raspberry Pi OS based on Debian 13, or Debian 13 on another machine. Start from a fresh system: setup changes its settings and closes its incoming ports, there is no uninstall, and updates can restart it at 04:00. Services of your own can run on it too, on [ports you open]({{ site.baseurl }}/vpn-devices/#open-a-port). Away from home, a device is as fast as the home connection's upload at most, and cannot connect from a network that blocks VPNs. [What setup changes]({{ site.baseurl }}/quick-start/#what-setup-changes) has the list.
 
-- **SSH hardening**: Keys only once finalized, fail2ban protection
-- **WireGuard VPN**: Encrypted remote access to home network
-- **Firewall protection**: UFW with secure defaults
-- **System hardening**: Security best practices applied
+## What it is not
 
-## Requirements
+- Not a mesh or a relay: where the provider shares one address between customers (CGNAT), it does not work.
+- Not anonymity: VPN traffic leaves from the home connection.
+- Not a way to publish services to the internet.
+- Not a wall inside your home: setup does not limit what a VPN device reaches on the home network.
 
-- A Raspberry Pi 4 or 5, recommended, or another machine
-- Debian 13 (trixie), or Raspberry Pi OS based on it
-- 32GB+ of storage
-- Administrator access to router
-- SSH client for initial access
+## Pages
 
-## Where to Start
-
-**New to Wayhome?**
-→ Start with [Quick Start Guide]({{ site.baseurl }}/getting-started/)
-
-**Ready to dive deep?**
-→ Read [System Architecture]({{ site.baseurl }}/guides/architecture/)
-
-**Need help?**
-→ Check [Troubleshooting]({{ site.baseurl }}/operations/troubleshooting/)
-
-**Want to contribute?**
-→ See [Development Guide]({{ site.baseurl }}/development/)
-
----
-
-## Navigation
-
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin: 20px 0;">
-
-<div style="border: 1px solid #e0e0e0; padding: 15px; border-radius: 5px;">
-  <h3><a href="{{ site.baseurl }}/getting-started/">Getting Started</a></h3>
-  <p>Installation, setup, and first steps</p>
-</div>
-
-<div style="border: 1px solid #e0e0e0; padding: 15px; border-radius: 5px;">
-  <h3><a href="{{ site.baseurl }}/guides/">Guides</a></h3>
-  <p>SSH, VPN, firewall, and architecture</p>
-</div>
-
-<div style="border: 1px solid #e0e0e0; padding: 15px; border-radius: 5px;">
-  <h3><a href="{{ site.baseurl }}/operations/">Operations</a></h3>
-  <p>Daily management, monitoring, troubleshooting</p>
-</div>
-
-<div style="border: 1px solid #e0e0e0; padding: 15px; border-radius: 5px;">
-  <h3><a href="{{ site.baseurl }}/development/">Development</a></h3>
-  <p>Contributing, testing, extending</p>
-</div>
-
-<div style="border: 1px solid #e0e0e0; padding: 15px; border-radius: 5px;">
-  <h3><a href="{{ site.baseurl }}/reference/">Reference</a></h3>
-  <p>Technical deep-dive, blog, FAQ</p>
-</div>
-
-</div>
-
----
-
-**Version:** v1.4.0
-**License:** MIT
-**GitHub:** [1mb-dev/wayhome](https://github.com/1mb-dev/wayhome)
+- [Quick start]({{ site.baseurl }}/quick-start/): prepare the machine, run setup, connect a phone or laptop
+- [VPN devices]({{ site.baseurl }}/vpn-devices/): add phones and laptops, open a port for a service on the gateway, choose the DNS server
+- [SSH]({{ site.baseurl }}/ssh/): end password login, add a phone's or laptop's key, get back in
+- [Dynamic DNS]({{ site.baseurl }}/dynamic-dns/): a name that follows your address
+- [Operations]({{ site.baseurl }}/operations/): status, updates, backup, restore, a lost device
+- [Troubleshooting]({{ site.baseurl }}/troubleshooting/): no connection, and what the messages mean
