@@ -720,10 +720,17 @@ scenario_day2() {
     ok "the timer sends the ping by itself" more_hits "$ping" 0 60
     ok "redirects are still off on the interface" interface_settings eth0
 
-    gw 'mkdir -p /etc/pi-gateway/backups && echo key > /etc/pi-gateway/backups/old' # as v1.4.0 left them
+    gw 'mkdir -p /etc/pi-gateway/backups /etc/wireguard/clients/archived && echo key | tee /etc/pi-gateway/backups/old > /etc/wireguard/clients/archived/old' # as v1.4.0 left them
+    owner 'mkdir ~/dotfiles && mv ~/.ssh/authorized_keys ~/dotfiles/ && ln -s ../dotfiles/authorized_keys ~/.ssh/authorized_keys'
+    gw 'useradd -m bob; ln -s /root/.ssh /home/bob/.ssh; mkdir -p /root/.ssh; echo "ssh-ed25519 root" > /root/.ssh/authorized_keys; cp /etc/ssh/sshd_config.d/10-pi-gateway.conf /root/; sed -i "s/^AllowUsers .*/& bob/" /etc/ssh/sshd_config.d/10-pi-gateway.conf'
     ok "a backup is written" owner 'sudo ./scripts/backup.sh'
     archive="$(owner 'ls ~/pi-gateway-backup-*.tgz')"
-    ok "it leaves out the copies an older version made" gw "tar -tzf $archive | grep -x etc/wireguard/wg0.conf && ! tar -tzf $archive | grep backups/"
+    ok "it leaves out the copies an older version made" gw "tar -tzf $archive | grep -x etc/wireguard/wg0.conf && ! tar -tzf $archive | grep -E '(backups|archived)/'"
+    ok "a linked key file is in it as a file" gw "tar -xzOf $archive home/owner/.ssh/authorized_keys | cmp - /home/owner/dotfiles/authorized_keys"
+    fails "it holds nothing that another account linked to and cannot read" gw "tar -tzf $archive | grep home/bob"
+    gw 'userdel -r bob; mv /root/10-pi-gateway.conf /etc/ssh/sshd_config.d/' >/dev/null 2>&1
+    owner "rm $archive; sudo ./scripts/backup.sh" >/dev/null 2>&1
+    archive="$(owner 'ls ~/pi-gateway-backup-*.tgz')"
     ok "only the login account can read it" same "$(gw "stat -c '%a %U' $archive")" "600 owner"
     ok "it can be copied from another machine" client "${KEY_SSH/#ssh/scp} -P 2222 'owner@$GW:$archive' /root/"
     identity_before="$(identity)"

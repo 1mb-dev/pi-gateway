@@ -429,25 +429,34 @@ make backup
 
 This writes `pi-gateway-backup-<date>.tgz` to your home directory and prints the command that copies it to your computer. It holds the WireGuard server and its clients, the SSH host keys and settings, the keys that can log in, and the DuckDNS and health ping settings.
 
-The file is not encrypted, and whoever has it can pose as your gateway. Keep the copy where only you can read it, and delete the one on the Pi: a backup on the card is lost with the card.
+The file is not encrypted. Whoever has it can connect to your home network as one of your VPN clients, pose as your gateway and, with DuckDNS set up, point your DuckDNS names elsewhere. A restore puts its files in place as root, so whoever can change it can take over the new gateway. Keep the copy where only you can read and change it, and delete the one on the Pi: a backup on the card is lost with the card.
 
-Make a new one after adding or removing a VPN client. An older one brings back access that was removed since.
+Make a new one after adding or removing a VPN client or an SSH key. An older one brings back access that was removed since.
 
 ### Restore
 
-On a new card, with Raspberry Pi OS and **the same account name** as before:
+On a new card, with Raspberry Pi OS and **the same account names** as before:
 
 ```bash
-# On your computer
-scp pi-gateway-backup-<date>.tgz you@192.168.1.100:
+# On the Pi, at its own screen and keyboard: the fingerprint of the new card
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+
+# On your computer. Answer yes only to that fingerprint
+scp -o UserKnownHostsFile=/dev/null pi-gateway-backup-<date>.tgz you@192.168.1.100:
+ssh -o UserKnownHostsFile=/dev/null you@192.168.1.100
 
 # On the Pi
 sudo tar -xzpf ~/pi-gateway-backup-<date>.tgz -C /
 git clone https://github.com/1mb-dev/pi-gateway.git
 cd pi-gateway
 sudo ./setup.sh --non-interactive
+rm ~/pi-gateway-backup-<date>.tgz
 sudo reboot
 ```
+
+The new card has a host key of its own until the backup is unpacked, and whoever answers in its place gets every key. Without a screen, carry the file on a USB stick.
+
+`--non-interactive` installs the VPN and the firewall too. Without it, setup asks. Firewall rules you added yourself are not in the backup.
 
 VPN clients connect with the files they have, and SSH shows the host key your computer knows. If SSH was finalized, it is again: port 2222, keys only. Stay logged in until a key login on 2222 works. If the Pi has a new address, change the reservation and the port forwards in the router.
 
