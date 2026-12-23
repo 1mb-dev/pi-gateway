@@ -279,9 +279,21 @@ check_final_has_key() { # user
     fi
     home="$(getent passwd "$1" | cut -d: -f6)"
     if ! grep -qsE '^[[:space:]]*(ssh-|ecdsa-|sk-)' "$home/.ssh/authorized_keys" "$home/.ssh/authorized_keys2"; then
-        error "The SSH settings here take keys only, and $1 has none. Pass one with --ssh-key-file"
+        error "The SSH settings here take keys only, and $1 has none. Put a public key into $home/.ssh/authorized_keys first"
         return 1
     fi
+}
+
+# The same for settings that name other accounts. Without a listener on their port sshd has not
+# read them yet. Once it has, a new administrator can be added.
+check_restored_ssh_settings() { # user
+    local users
+    users="$(sed -n 's/^AllowUsers //p' "$SSH_DROPIN" 2>/dev/null || true)"
+    if [[ -n "$users" && " $users " != *" $1 "* && -z "$(ss -Hltn "( sport = :$DEFAULT_SSH_PORT )")" ]]; then
+        error "The SSH settings here let in only: $users. Run setup from such an account, or delete $SSH_DROPIN first"
+        return 1
+    fi
+    check_final_has_key "$1"
 }
 
 # True when the running daemon has the finalized settings. The file alone does not show that:

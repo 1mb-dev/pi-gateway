@@ -228,9 +228,10 @@ main() {
     if [[ "$INTERACTIVE" == "true" ]]; then
         ask_everything
     fi
-    # The packages phase can restart sshd, so the SSH phase would find out too late.
-    if ! is_dry_run && [[ -z "$SSH_KEYS" ]]; then
-        check_final_has_key "$(get_login_user)" || exit 1
+    # The packages phase can restart sshd, so the SSH phase would find out too late, and add a key
+    # given as an option too late.
+    if ! is_dry_run; then
+        check_restored_ssh_settings "$(get_login_user)" || exit 1
     fi
 
     run_phases

@@ -719,7 +719,11 @@ scenario_day2() {
     refuses "setup refuses the finalized settings for an account without a key" "owner has none" owner 'sudo ./setup.sh --non-interactive </dev/null 2>&1 | tee /tmp/refused; exit "${PIPESTATUS[0]}"'
     ok "it refuses before the first phase" gw 'test -s /tmp/refused && ! grep "\[1/" /tmp/refused'
     ok "password login still works after that" client "$PASS_SSH -p 22 owner@$GW true"
+    refuses "it refuses with a key given as an option too, which it would add too late" "owner has none" owner 'sudo ./setup.sh --non-interactive --ssh-key "$(cat ~/keys)" </dev/null'
     owner 'mv ~/keys ~/.ssh/authorized_keys'
+    gw 'sed -i.saved "s/^AllowUsers .*/AllowUsers alice/" /etc/ssh/sshd_config.d/10-pi-gateway.conf'
+    refuses "setup refuses the settings of another account" "let in only: alice" owner 'sudo ./setup.sh --non-interactive </dev/null'
+    gw 'cd /etc/ssh/sshd_config.d && mv 10-pi-gateway.conf.saved 10-pi-gateway.conf'
     setup "setup finishes on the restored files, without any option" "--non-interactive"
     ok "it raised no warning" same "$(grep WARNING "$LOG_DIR/$NET-setup.log")" "[WARNING] Not a Raspberry Pi"
     ok "server key, peers, host key and settings are those of the old machine" same "$identity_before" "$(identity)"
