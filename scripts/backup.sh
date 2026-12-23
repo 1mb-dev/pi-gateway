@@ -55,7 +55,7 @@ main() {
     local user home file
 
     parse_phase_arguments "$@"
-    check_root || exit 1
+    check_start || exit 1
     user="$(get_login_user)" || exit 1
     home="$(getent passwd "$user" | cut -d: -f6)"
     file="$home/wayhome-backup-$(date +%Y%m%d-%H%M%S).tgz"

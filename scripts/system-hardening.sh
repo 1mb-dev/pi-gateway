@@ -174,7 +174,7 @@ CONF
 
 main() {
     parse_phase_arguments "$@"
-    check_root || exit 1
+    check_start || exit 1
     init_logging
 
     configure_automatic_updates

@@ -91,6 +91,7 @@ check_network() {
 
 main() {
     parse_phase_arguments "$@"
+    check_no_old_install || exit 1
     init_logging
 
     print_section "System requirements"

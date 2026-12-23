@@ -378,7 +378,7 @@ setup_ssh() {
 
 main() {
     parse_arguments "$@"
-    check_root || exit 1
+    check_start || exit 1
     LOGIN_USER="$(get_login_user)" || exit 1
     LOGIN_HOME="$(getent passwd "$LOGIN_USER" | cut -d: -f6)"
     init_logging

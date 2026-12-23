@@ -183,7 +183,7 @@ main() {
             ;;
         *) die "Unknown option: $1" ;;
     esac
-    check_root || exit 1
+    check_start || exit 1
 
     check_ssh
     check_firewall

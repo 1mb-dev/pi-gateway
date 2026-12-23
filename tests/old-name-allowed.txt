@@ -23,7 +23,14 @@ docs/reference/release-notes.md:cd pi-gateway
 docs/reference/release-notes.md:cd pi-gateway
 docs/reference/release-notes.md:git clone https://github.com/1mb-dev/pi-gateway.git
 docs/reference/release-notes.md:git clone https://github.com/1mb-dev/pi-gateway.git
+scripts/common.sh:            error "$path is from Pi Gateway, the earlier name of Wayhome. Its installs and backups are not taken over: start from a fresh system"
+scripts/common.sh:    for path in /etc/ssh/sshd_config.d/10-pi-gateway.conf /etc/pi-gateway/setup.conf; do
+scripts/common.sh:# This project was called Pi Gateway. What it wrote under that name is not read here, so a run beside
 scripts/ssh-setup.sh:        if [[ " $private" == *" $print "* || "$line" == *" pi@pi-gateway" ]]; then
 tests/docker/run.sh:        runuser -u bob -- bash -c "mkdir -m 700 ~/.ssh; ssh-keygen -q -t ed25519 -N \"\" -C pi@pi-gateway -f ~/.ssh/id_ed25519; cp ~/.ssh/id_ed25519.pub ~/.ssh/authorized_keys"'
+tests/docker/run.sh:    gw 'rm -r /etc/pi-gateway'
+tests/docker/run.sh:    gw 'rm /etc/ssh/sshd_config.d/10-pi-gateway.conf'
 tests/docker/run.sh:    owner 'sed -i "/pi@pi-gateway/d" ~/.ssh/authorized_keys; rm ~/.ssh/id_ed25519 ~/.ssh/id_ed25519.pub'
 tests/docker/run.sh:    owner 'ssh-keygen -q -t ed25519 -N "" -C pi@pi-gateway -f ~/.ssh/id_ed25519 && { echo; cat ~/.ssh/id_ed25519.pub; } >> ~/.ssh/authorized_keys'
+tests/docker/run.sh:    refuses_old_install /etc/pi-gateway/setup.conf
+tests/docker/run.sh:    refuses_old_install /etc/ssh/sshd_config.d/10-pi-gateway.conf

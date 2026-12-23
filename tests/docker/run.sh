@@ -366,9 +366,36 @@ while True: s.sendto(b"answer", s.recvfrom(99)[1])'
     ok "port 2222 is allowed from the LAN only again" only_from_lan 2222
 }
 
+# Every script but the ones without a machine to change: the functions, the two that the timers run
+# as copies, and the one for a new clone of the repository.
+refuses_old_install() { # file an earlier install left
+    local before script command
+    gw "mkdir -p $(dirname "$1") && touch $1"
+    before="$(snapshot)"
+    for script in setup.sh $(cd "$ROOT" && printf '%s\n' scripts/*.sh | grep -vE '/(common|duckdns-update|health-ping|setup)\.sh$'); do
+        case "$script" in
+            setup.sh) set -- "$1" "$script --non-interactive" "$script --dry-run --non-interactive" ;;
+            *vpn-client-manager.sh) set -- "$1" "$script add x" "$script remove x" "$script show x" "$script list" "$script endpoint x" "$script dns google" ;;
+            *ssh-setup.sh) set -- "$1" "$script" "$script --finalize" ;;
+            *vpn-setup.sh) set -- "$1" "$script --endpoint x --dns google" ;;
+            *timers-setup.sh) set -- "$1" "$script --health-url http://health.example.test/" ;;
+            *) set -- "$1" "$script" ;;
+        esac
+        for command in "${@:2}"; do
+            refuses "beside $1, $command refuses" "start from a fresh system" owner "sudo ./$command </dev/null"
+        done
+    done
+    ok "it changed no file" same "$before" "$(snapshot)"
+    ok "and left none" gw '! find / /run /tmp -xdev -name "*wayhome*" ! -path "/home/*" | grep .'
+}
+
 scenario_nokey() {
     start nokey || return 1
     local before
+    refuses_old_install /etc/ssh/sshd_config.d/10-pi-gateway.conf
+    gw 'rm /etc/ssh/sshd_config.d/10-pi-gateway.conf'
+    refuses_old_install /etc/pi-gateway/setup.conf
+    gw 'rm -r /etc/pi-gateway'
     before="$(snapshot)"
     ok "a dry run finishes" owner 'sudo ./setup.sh --dry-run --non-interactive </dev/null'
     ok "a dry run without sudo finishes" owner './setup.sh --dry-run --non-interactive </dev/null'

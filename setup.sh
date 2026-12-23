@@ -232,7 +232,7 @@ show_next_steps() {
 main() {
     parse_arguments "$@"
     export DRY_RUN
-    check_root || exit 1
+    check_start || exit 1
     get_login_user >/dev/null || exit 1
 
     echo "Wayhome $WAYHOME_VERSION"

@@ -88,7 +88,7 @@ update_old_server() {
 
 main() {
     parse_arguments "$@"
-    check_root || exit 1
+    check_start || exit 1
     init_logging
 
     print_section "WireGuard"

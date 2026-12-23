@@ -47,7 +47,7 @@ main() {
     local login_user interface state=open
 
     parse_phase_arguments "$@"
-    check_root || exit 1
+    check_start || exit 1
     init_logging
     login_user="$(get_login_user)" || exit 1
     interface="$(get_default_interface)" || exit 1

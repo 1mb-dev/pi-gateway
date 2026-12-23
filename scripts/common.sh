@@ -138,6 +138,21 @@ check_root() {
     fi
 }
 
+# This project was called Pi Gateway. What it wrote under that name is not read here, so a run beside
+# it would add a second set of SSH settings, firewall rules and timers.
+check_no_old_install() {
+    local path
+    for path in /etc/ssh/sshd_config.d/10-pi-gateway.conf /etc/pi-gateway/setup.conf; do
+        if [[ -e "$path" ]]; then
+            error "$path is from Pi Gateway, the earlier name of Wayhome. Its installs and backups are not taken over: start from a fresh system"
+            return 1
+        fi
+    done
+}
+
+# Every script that changes or reads a gateway calls this first, before it writes even a log.
+check_start() { check_root && check_no_old_install; }
+
 # --- facts about the machine ------------------------------------------------------------------
 
 # The login account setup was started from. Root is not one: SSH refuses it after setup.
