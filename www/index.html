@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="format-detection" content="telephone=no">
+<title>Wayhome by 1mb: a WireGuard gateway on a Raspberry Pi</title>
+<meta name="description" content="Use your home internet and network from your phone or laptop, through a WireGuard gateway on a Raspberry Pi. Home needs a public address, static or changing.">
+<meta name="robots" content="max-image-preview:large">
+<link rel="canonical" href="https://wayhome.1mb.dev/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Wayhome">
+<meta property="og:url" content="https://wayhome.1mb.dev/">
+<meta property="og:title" content="Wayhome: your home internet and home network, from anywhere">
+<meta property="og:description" content="A Raspberry Pi on your home router that your phone and laptop connect back to over WireGuard. No relay: home needs a public address, static or changing.">
+<meta property="og:image" content="https://wayhome.1mb.dev/card.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Wayhome. A signpost with three yellow arms: home internet, home network, a shell.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#e9eeea">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1612">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="icon.svg" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="fonts/overpass-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://wayhome.1mb.dev/#site",
+      "name": "Wayhome",
+      "alternateName": "Wayhome by 1mb",
+      "url": "https://wayhome.1mb.dev/",
+      "inLanguage": "en",
+      "publisher": {
+        "@id": "https://1mb.dev/#org"
+      }
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://wayhome.1mb.dev/#page",
+      "name": "Wayhome by 1mb: a WireGuard gateway on a Raspberry Pi",
+      "url": "https://wayhome.1mb.dev/",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@id": "https://wayhome.1mb.dev/#site"
+      },
+      "about": {
+        "@id": "https://wayhome.1mb.dev/#code"
+      },
+      "primaryImageOfPage": {
+        "@type": "ImageObject",
+        "url": "https://wayhome.1mb.dev/card.png",
+        "width": 1200,
+        "height": 630
+      }
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "@id": "https://wayhome.1mb.dev/#code",
+      "name": "Wayhome",
+      "description": "Scripts that set up a Raspberry Pi, or another Debian 13 machine, as a WireGuard and SSH gateway to a home network.",
+      "url": "https://wayhome.1mb.dev/",
+      "codeRepository": "https://github.com/1mb-dev/wayhome",
+      "license": "https://github.com/1mb-dev/wayhome/blob/main/LICENSE",
+      "programmingLanguage": "Shell",
+      "runtimePlatform": "Debian 13",
+      "author": {
+        "@id": "https://1mb.dev/#org"
+      }
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://1mb.dev/#org",
+      "name": "1mb",
+      "url": "https://1mb.dev/"
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<!-- Cloudflare rewrites what looks like an email address, and the ssh commands do. -->
+<!--email_off-->
+<div class="sheet">
+
+<header class="top">
+<div class="name">
+<h1 translate="no">Wayhome</h1>
+<p class="tag">Your home internet and home network, from anywhere</p>
+<p>Wayhome by 1mb sets up a personal gateway: a Raspberry Pi, or another Debian 13 machine, on your home router. Your phone and laptop connect back to it over a WireGuard VPN.</p>
+<p>When you travel, you need a way back home, to the connection and the machines there. Wayhome was built for that. Early versions ran on a static address, then on a DuckDNS name. Getting a Pi to stay on and working is its own reward.</p>
+</div>
+<div class="sign">
+<p class="plate" id="gives">The gateway gives you</p>
+<ul aria-labelledby="gives">
+<li><strong>Home internet</strong> <span>Your devices use the home connection, so sites see your home address.</span></li>
+<li><strong>Home network</strong> <span>Machines at home answer at the addresses they have there.</span></li>
+<li><strong>A shell</strong> <span>SSH logs you in to the gateway itself.</span></li>
+</ul>
+</div>
+<div class="terms">
+<p>Wayhome needs a port you can forward and a public address at home, static or changing: a DuckDNS name follows one that changes. An address the provider shares between customers (CGNAT) does not work.</p>
+<p>Traffic goes straight home, with no relay in between. From outside, WireGuard and SSH both need a key, and setup opens nothing else.</p>
+<p><a href="#check">Check your home</a> first, then <a href="#setup">set up the gateway</a> from a computer in six steps.</p>
+</div>
+</header>
+
+<main>
+<section class="row" id="check" aria-labelledby="check-h">
+<div class="cell">
+<h2 id="check-h">Check first</h2>
+<p>At home, with any VPN off, compare two IPv4 addresses (the kind with four numbers): the internet (WAN) address on your router’s status page and the one a website reports as yours.</p>
+<dl class="test">
+<div><dt>They match</dt><dd>You have a public address, which is what Wayhome needs. It does not have to be static: if it changes, step 2 sets up a name that follows it.</dd></div>
+<div><dt>They differ</dt><dd>Another router stands between yours and the internet. If there is a second box at home, such as the provider’s modem in front of your router, set that box to bridge mode and compare again. If there is none, or they still differ, your home shares one address with other customers. A DuckDNS name does not help there, because it leads to the provider’s router and not to yours. Ask the provider for a public address. It can be one that changes.</dd></div>
+</dl>
+</div>
+<div class="cell">
+<h3>You also need</h3>
+<ul>
+<li>A Raspberry Pi, or another machine that can run Debian 13, with at least 1 GB of memory and 2 GB of free storage, its power supply and a network cable. A Pi also needs a memory card.</li>
+<li>A screen and a keyboard for it, the way back in if SSH shuts you out.</li>
+<li>A computer with an SSH key. <code translate="no">ssh-keygen -t ed25519</code> makes one.</li>
+</ul>
+</div>
+</section>
+
+<div class="row">
+<section class="cell" id="changes">
+<h2>What it changes</h2>
+<p>Setup wants a fresh system, and there is no uninstall. It upgrades all packages, installs more, changes SSH and system settings, and closes every incoming port except SSH and the VPN, to your home network too. Ports a Docker container publishes stay open.</p>
+<p>Only the account that runs setup can log in over SSH, never root, and repeated failed logins ban an address for an hour or longer. <code translate="no">raspberrypi.local</code> stops working, so use the address.</p>
+<p>Security updates install by themselves, and on a Raspberry Pi so does everything from its own archives. When an update asks for a restart, the machine restarts at 04:00.</p>
+<p>The <a href="https://1mb-dev.github.io/wayhome/quick-start/#what-setup-changes">full list</a> is in the docs, and the <a href="https://github.com/1mb-dev/wayhome/blob/main/setup.sh">scripts</a> are there to read before you run them.</p>
+</section>
+<section class="cell" id="limits">
+<h2>Limits</h2>
+<ul>
+<li>Away from home, a device is at most as fast as your home upload.</li>
+<li>A network that blocks VPNs blocks this one.</li>
+<li>If the network you are on uses the same addresses as home, machines at home may not answer. Mobile data avoids it.</li>
+<li>Names ending in <code translate="no">.local</code> do not cross the tunnel, and IPv6 stops in it.</li>
+<li>A VPN device reaches the whole home network.</li>
+<li>It is not a way to publish services to the internet, and it does not make you anonymous.</li>
+</ul>
+</section>
+</div>
+
+<section id="setup" aria-labelledby="setup-h">
+<div class="intro">
+<h2 id="setup-h">Set up the gateway</h2>
+<p>Work from a computer on the home network. In the commands, <code translate="no">you</code> is your account on the gateway, <code translate="no">192.168.1.100</code> its address at home, and <code translate="no">203.0.113.10</code> your home’s public address. Put your own in their place.</p>
+<nav aria-label="Setup steps">
+<ol class="index">
+<li><a href="#prepare">Prepare the machine</a></li>
+<li><a href="#run">Run setup</a></li>
+<li><a href="#finalize">End password login</a></li>
+<li><a href="#router">Set up the router</a></li>
+<li><a href="#phone">Add your phone</a></li>
+<li><a href="#try">Try it from outside</a></li>
+</ol>
+</nav>
+</div>
+
+<section class="step" id="prepare">
+<h3><span>1</span> Prepare the machine</h3>
+<figure class="fig"><svg viewBox="0 0 280 190" role="img" aria-label="A cable runs from a LAN socket of the router to the network socket of the Raspberry Pi. The WAN socket goes to the internet." fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><g transform="translate(12 14)"><path d="M14 30V0M96 30V0"/><rect y="30" width="110" height="38" rx="4"/><rect x="10" y="44" width="15" height="13"/><rect x="42" y="44" width="15" height="13"/><rect x="62" y="44" width="15" height="13"/><rect x="82" y="44" width="15" height="13"/></g><path d="M29 71v34" stroke-dasharray="4 6"/><text x="29" y="126" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor" stroke="none">WAN</text><text x="91" y="126" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor" stroke="none">LAN</text><path d="M69 71v68q0 18 18 18h165q14 0 14-14v-2q0-12-12-12h-4"/><g class="board" transform="translate(146 80)"><rect width="96" height="62" rx="5"/><path d="M10 9h54" stroke-dasharray="1 5.6" stroke-width="4"/><rect x="26" y="22" width="20" height="20"/><rect x="82" y="6" width="20" height="13" class="socket"/><rect x="82" y="23" width="20" height="13" class="socket"/><rect x="80" y="41" width="22" height="16" class="socket"/></g></svg></figure>
+<div class="do">
+<p><strong>A Raspberry Pi:</strong> in <a href="https://www.raspberrypi.com/software/">Raspberry Pi Imager</a>, choose Raspberry Pi OS Lite, the release based on Debian 13 (trixie). In its settings, set an account name and a password and switch on SSH with password login. Then write the card and put it in the Pi.</p>
+<p><strong>Another machine:</strong> install Debian 13 with the SSH server, and leave the root password empty in the installer so that your account can use <code translate="no">sudo</code>.</p>
+<p>Connect it to the router with a cable and power it on. In the router’s list of devices, find the new machine’s address and reserve it (DHCP reservation), so that it stays the same.</p>
+</div>
+</section>
+
+<section class="step" id="run">
+<h3><span>2</span> Run setup</h3>
+<figure class="fig"><svg viewBox="0 0 280 190" role="img" aria-label="The public key goes from your computer to the gateway." fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><rect x="16" y="52" width="96" height="62" rx="5"/><path d="M4 126h120l-8 10H12zM30 72l9 8-9 8M46 89h16"/><g class="board" transform="translate(168 66)"><rect width="96" height="62" rx="5"/><path d="M10 9h54" stroke-dasharray="1 5.6" stroke-width="4"/><rect x="26" y="22" width="20" height="20"/><rect x="82" y="6" width="20" height="13" class="socket"/><rect x="82" y="23" width="20" height="13" class="socket"/><rect x="80" y="41" width="22" height="16" class="socket"/></g><g transform="translate(118 22)"><circle cx="10" cy="10" r="8"/><path d="M18 10h26M38 10v8M31 10v6"/></g><path d="M118 50h42M152 43l8 7-8 7"/><text x="64" y="160" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor" stroke="none">your computer</text><text x="218" y="160" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor" stroke="none">gateway</text></svg></figure>
+<div class="do">
+<p>Copy your public key over. If yours has another name, use that here and in the setup command. You are asked whether to trust the machine: answer yes.</p>
+<figure class="cmd"><figcaption>On your computer</figcaption><pre translate="no">
+<code>scp <span>~/.ssh/id_ed25519.pub</span> <span>you@192.168.1.100:</span></code>
+</pre></figure>
+<p>Then log in.</p>
+<figure class="cmd"><figcaption>On your computer</figcaption><pre translate="no">
+<code>ssh <span>you@192.168.1.100</span></code>
+</pre></figure>
+<p>Once you are in, get the scripts.</p>
+<figure class="cmd gw"><figcaption>On the gateway</figcaption><pre translate="no">
+<code>sudo <span>apt-get</span> update</code>
+<code>sudo <span>apt-get</span> install <span>-y git</span></code>
+<code>git clone <span>https://github.com/</span><wbr><span>1mb-dev/wayhome.git</span></code>
+<code>cd wayhome</code>
+</pre></figure>
+<p>To see the changes first, do a dry run. It asks what setup asks, and may also want your public key and an address for VPN clients: press Enter to skip both. Say yes to the last question: it prints the changes and makes none.</p>
+<figure class="cmd gw"><figcaption>On the gateway</figcaption><pre translate="no">
+<code>./setup.sh <span>--dry-run</span></code>
+</pre></figure>
+<p><strong>Then run setup. Use the one case below that fits your address.</strong> It asks a few questions before it changes anything. Say yes to the VPN. For the DNS server, Enter takes Cloudflare, which then sees every name your devices look up. If setup stops, it says why: fix that and run it again.</p>
+<div class="case">
+<h4>Your address is static, or your router keeps a name up to date</h4>
+<p>Give the address or the name as the endpoint, the place your devices connect to.</p>
+<figure class="cmd gw"><figcaption>On the gateway</figcaption><pre translate="no">
+<code><span>sudo ./setup.sh</span> <span>--ssh-key-file</span> <span>~/id_ed25519.pub</span> <span>--endpoint 203.0.113.10</span></code>
+</pre></figure>
+</div>
+<div class="case">
+<h4>Your address changes, or you are not sure</h4>
+<p>First add a name at <a href="https://www.duckdns.org/">duckdns.org</a> and copy its token. Then run setup. When it asks what VPN clients connect to, press Enter: the next command takes care of that.</p>
+<figure class="cmd gw"><figcaption>On the gateway</figcaption><pre translate="no">
+<code><span>sudo ./setup.sh</span> <span>--ssh-key-file</span> <span>~/id_ed25519.pub</span></code>
+</pre></figure>
+<p>When setup has finished, store the name, with yours in place of <code translate="no">home</code>. This asks for the token and keeps <code translate="no">home.duckdns.org</code> pointed at your home.</p>
+<figure class="cmd gw"><figcaption>On the gateway</figcaption><pre translate="no">
+<code><span>sudo ./scripts/</span><wbr><span>timers-setup.sh</span> <span>--duckdns home</span></code>
+</pre></figure>
+<p>If it says that DuckDNS did not take the update, check the name and the token and run it again. Get this right before you add a phone, because a device keeps the name it was made with. <a href="https://1mb-dev.github.io/wayhome/dynamic-dns/#another-provider">Other providers</a> work too.</p>
+</div>
+<p class="hold"><strong>Leave this session open when setup is done.</strong> Step 3 needs it.</p>
+</div>
+</section>
+
+<section class="step" id="finalize">
+<h3><span>3</span> End password login</h3>
+<figure class="fig"><svg viewBox="0 0 280 190" role="img" aria-label="Port 22 and passwords are closed. Port 2222 opens with a key." fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="M4 160h272"/><rect x="34" y="42" width="72" height="118"/><path d="M34 42l72 118M106 42L34 160"/><rect x="172" y="42" width="72" height="118"/><circle cx="232" cy="102" r="4"/><path d="M232 108v9"/><g transform="translate(194 74)"><circle cx="8" cy="10" r="8"/><path d="M16 10h14"/></g><text x="70" y="30" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor" stroke="none">port 22</text><text x="208" y="30" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor" stroke="none">port 2222</text><text x="70" y="181" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor" stroke="none">passwords</text><text x="208" y="181" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor" stroke="none">keys only</text></svg></figure>
+<div class="do">
+<p><strong>Keep the session from step 2 open until the last check: it is your way back in.</strong> Setup added port 2222 for SSH, so open a second terminal and log in there with your key. If the key has another name, add <code translate="no">-i</code> and the path to the private key (the file without <code translate="no">.pub</code>) to every <code translate="no">ssh</code> and <code translate="no">scp</code> from here on.</p>
+<figure class="cmd"><figcaption>On your computer, second terminal</figcaption><pre translate="no">
+<code>ssh <span>-p 2222</span> <span>you@192.168.1.100</span></code>
+</pre></figure>
+<p>It may ask for the key’s own passphrase. If it asks for the account’s password instead, it is not using the key: see <a href="https://1mb-dev.github.io/wayhome/troubleshooting/#ssh">Troubleshooting</a>. Once you are in, end password login and close port 22.</p>
+<figure class="cmd gw"><figcaption>On the gateway, second terminal</figcaption><pre translate="no">
+<code>cd wayhome</code>
+<code><span>sudo ./scripts/</span><wbr><span>ssh-setup.sh</span> <span>--finalize</span></code>
+</pre></figure>
+<p>Then check, from a third terminal, that you can still get in.</p>
+<figure class="cmd"><figcaption>On your computer, third terminal</figcaption><pre translate="no">
+<code>ssh <span>-p 2222</span> <span>you@192.168.1.100</span></code>
+</pre></figure>
+<p>If that logs you in, you can close the first session. If it does not, leave that session open and see <a href="https://1mb-dev.github.io/wayhome/ssh/#locked-out">Locked out</a>. From here on, SSH takes keys only, on port 2222 alone, from any address that can reach the gateway.</p>
+</div>
+</section>
+
+<section class="step" id="router">
+<h3><span>4</span> Set up the router</h3>
+<figure class="fig"><svg viewBox="0 0 280 190" role="img" aria-label="The forward in the router: UDP, port 51820, to the address of the gateway, 192.168.1.100." fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><rect x="6" y="22" width="268" height="146" rx="4"/><path d="M6 56h268"/><text x="20" y="45" text-anchor="start" font-size="16" font-weight="700" fill="currentColor" stroke="none">Port forwarding</text><text x="20" y="87" text-anchor="start" font-size="15" font-weight="700" fill="currentColor" stroke="none">Protocol</text><text x="20" y="118" text-anchor="start" font-size="15" font-weight="700" fill="currentColor" stroke="none">Port</text><text x="20" y="149" text-anchor="start" font-size="15" font-weight="700" fill="currentColor" stroke="none">To</text><rect x="112" y="70" width="146" height="24"/><rect x="112" y="101" width="146" height="24"/><rect x="112" y="132" width="146" height="24"/><text x="122" y="87" text-anchor="start" font-size="15" font-weight="700" fill="currentColor" stroke="none">UDP</text><text x="122" y="118" text-anchor="start" font-size="15" font-weight="700" fill="currentColor" stroke="none">51820</text><text x="122" y="149" text-anchor="start" font-size="15" font-weight="700" fill="currentColor" stroke="none">192.168.1.100</text></svg></figure>
+<div class="do">
+<p>In the router’s settings, forward UDP port 51820 to the gateway’s address. It is the only forward the VPN needs.</p>
+</div>
+</section>
+
+<section class="step" id="phone">
+<h3><span>5</span> Add your phone</h3>
+<figure class="fig"><svg viewBox="0 0 280 190" role="img" aria-label="The phone scans the code the gateway prints." fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><rect x="10" y="30" width="142" height="118" rx="5"/><path d="M66 148v16M96 148v16M44 164h74"/><g transform="translate(43 51)"><rect x="1.5" y="1.5" width="18" height="18" stroke-width="3"/><rect x="7" y="7" width="7" height="7" fill="currentColor" stroke="none"/><rect x="55.5" y="1.5" width="18" height="18" stroke-width="3"/><rect x="61" y="7" width="7" height="7" fill="currentColor" stroke="none"/><rect x="1.5" y="55.5" width="18" height="18" stroke-width="3"/><rect x="7" y="61" width="7" height="7" fill="currentColor" stroke="none"/><path d="M26.25 1.90h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M33.75 1.90h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M41.25 1.90h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M45.00 1.90h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M30.00 5.85h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M33.75 5.85h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M45.00 5.85h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M26.25 9.80h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M37.50 9.80h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M45.00 9.80h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M26.25 13.75h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M30.00 13.75h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M37.50 13.75h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M30.00 17.70h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M37.50 17.70h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M41.25 17.70h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M45.00 17.70h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M26.25 21.65h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M33.75 21.65h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M45.00 21.65h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M0.00 29.55h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M3.75 29.55h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M11.25 29.55h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M15.00 29.55h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M22.50 29.55h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M33.75 29.55h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M37.50 29.55h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M45.00 29.55h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M52.50 29.55h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M56.25 29.55h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M63.75 29.55h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M71.25 29.55h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M3.75 33.50h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M11.25 33.50h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M18.75 33.50h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M22.50 33.50h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M26.25 33.50h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M33.75 33.50h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M41.25 33.50h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M45.00 33.50h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M56.25 33.50h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M60.00 33.50h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M67.50 33.50h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M71.25 33.50h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M0.00 37.45h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M3.75 37.45h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M7.50 37.45h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M18.75 37.45h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M26.25 37.45h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M30.00 37.45h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M41.25 37.45h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M48.75 37.45h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M56.25 37.45h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M63.75 37.45h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M67.50 37.45h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M0.00 41.40h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M11.25 41.40h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M15.00 41.40h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M22.50 41.40h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M33.75 41.40h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M37.50 41.40h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M45.00 41.40h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M48.75 41.40h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M52.50 41.40h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M63.75 41.40h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M71.25 41.40h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M3.75 45.35h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M7.50 45.35h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M15.00 45.35h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M22.50 45.35h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M26.25 45.35h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M30.00 45.35h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M37.50 45.35h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M48.75 45.35h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M56.25 45.35h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M60.00 45.35h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M67.50 45.35h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M71.25 45.35h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M30.00 49.30h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M37.50 49.30h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M41.25 49.30h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M48.75 49.30h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M52.50 49.30h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M63.75 49.30h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M71.25 49.30h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M26.25 53.25h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M30.00 53.25h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M41.25 53.25h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M48.75 53.25h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M56.25 53.25h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M60.00 53.25h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M63.75 53.25h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M26.25 57.20h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M33.75 57.20h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M37.50 57.20h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M45.00 57.20h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M48.75 57.20h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M52.50 57.20h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M63.75 57.20h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M71.25 57.20h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M30.00 61.15h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M33.75 61.15h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M41.25 61.15h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M52.50 61.15h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M60.00 61.15h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M63.75 61.15h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M71.25 61.15h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M26.25 65.10h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M37.50 65.10h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M41.25 65.10h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M45.00 65.10h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M52.50 65.10h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M56.25 65.10h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M67.50 65.10h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M71.25 65.10h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M26.25 69.05h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M30.00 69.05h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M37.50 69.05h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M48.75 69.05h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M52.50 69.05h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M60.00 69.05h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M63.75 69.05h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M30.00 73.00h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M37.50 73.00h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M41.25 73.00h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M48.75 73.00h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M60.00 73.00h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M63.75 73.00h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M67.50 73.00h3.75" stroke-width="3.9" stroke-linecap="butt"/><path d="M71.25 73.00h3.75" stroke-width="3.9" stroke-linecap="butt"/></g><path d="M158 62l46-10M158 116l46 10" stroke-dasharray="4 6"/><g transform="translate(208 36)"><rect width="58" height="106" rx="8"/><path d="M15 34v-8h8M43 34v-8h-8M15 62v8h8M43 62v8h-8M23 96h12"/></g></svg></figure>
+<div class="do">
+<p>Install the <a href="https://www.wireguard.com/install/">WireGuard app</a> on the phone. Then, on the gateway, add the phone from the <code translate="no">wayhome</code> directory. If you have logged out, step 3 has the login.</p>
+<figure class="cmd gw"><figcaption>On the gateway</figcaption><pre translate="no">
+<code><span>sudo ./scripts/</span><wbr><span>vpn-client-manager.sh</span> <span>add phone</span></code>
+</pre></figure>
+<p>Scan the QR code with the app. A laptop <a href="https://1mb-dev.github.io/wayhome/vpn-devices/#connect">takes its configuration as text</a>.</p>
+</div>
+</section>
+
+<section class="step" id="try">
+<h3><span>6</span> Try it from outside</h3>
+<figure class="fig"><svg viewBox="0 0 280 190" role="img" aria-label="Away from home, with Wi-Fi off, the phone reaches the gateway in the house through the tunnel." fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="M4 164h272"/><g transform="translate(170 76)"><path d="M0 40L46 4l46 36M10 33v55h72V33"/><g class="board"><rect x="21" y="50" width="42" height="28" rx="3"/><path d="M27 56h22" stroke-dasharray="1 5.6" stroke-width="4"/><rect x="33" y="62" width="10" height="10"/></g></g><g transform="translate(26 72)"><rect width="44" height="80" rx="7"/><path d="M17 72h10"/><path d="M0 10h44M0 64h44" stroke-width="1.5"/></g><g transform="translate(48 40)"><path d="M-18 -4a26 26 0 0 1 36 0M-10 5a15 15 0 0 1 20 0"/><circle cy="13" r="2"/><path d="M-20 16L20 -18"/></g><path d="M82 104h88M82 118h88"/><path d="M118 104l7 7-7 7M134 104l7 7-7 7"/><text x="126" y="92" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor" stroke="none">tunnel</text></svg></figure>
+<div class="do">
+<p>Turn the phone’s Wi-Fi off and switch the tunnel on. A website that shows your address should show your home’s, and the router’s own page should open by the address it has at home.</p>
+<p>On the gateway, in the <code translate="no">wayhome</code> directory, this lists the phone with its last handshake, the last time the two agreed on keys.</p>
+<figure class="cmd gw"><figcaption>On the gateway</figcaption><pre translate="no">
+<code><span>sudo ./scripts/</span><wbr><span>service-status.sh</span></code>
+</pre></figure>
+<p>If there is none, see <a href="https://1mb-dev.github.io/wayhome/troubleshooting/#vpn">Troubleshooting</a>. For a shell from the phone, <a href="https://1mb-dev.github.io/wayhome/ssh/#add-a-key">give it a key</a> and connect to <code translate="no">10.13.13.1</code>, port 2222.</p>
+</div>
+</section>
+</section>
+
+<div class="row">
+<section class="cell" id="travel">
+<h2>Before you travel</h2>
+<ul>
+<li>Run <code translate="no">sudo reboot</code> on the gateway once, so that updated software runs.</li>
+<li>Add a second device, such as a laptop, with its own VPN access and SSH key, and take it with you. From outside, check that it can log in with <code translate="no">ssh -p 2222 you@10.13.13.1</code>. Without a second device, a <a href="https://1mb-dev.github.io/wayhome/operations/#a-lost-device">lost phone</a> keeps its access until you are home.</li>
+<li><a href="https://1mb-dev.github.io/wayhome/operations/#back-up">Make a backup</a>. The file is not encrypted, so keep it where only you can read it.</li>
+</ul>
+</section>
+<section class="cell" id="later">
+<h2>Later</h2>
+<p>To end a device’s VPN access, in the <code translate="no">wayhome</code> directory:</p>
+<figure class="cmd gw"><figcaption>On the gateway</figcaption><pre translate="no">
+<code><span>sudo ./scripts/</span><wbr><span>vpn-client-manager.sh</span> <span>remove phone</span></code>
+</pre></figure>
+<p>An SSH key it had still works until you <a href="https://1mb-dev.github.io/wayhome/ssh/#remove-a-key">remove that too</a>. The docs cover <a href="https://1mb-dev.github.io/wayhome/operations/">status, updates and restore</a>.</p>
+</section>
+</div>
+</main>
+
+<footer>
+<nav aria-label="Project links">
+<ul>
+<li><a href="https://1mb-dev.github.io/wayhome/">Docs</a></li>
+<li><a href="https://github.com/1mb-dev/wayhome">Source</a></li>
+<li><a href="https://github.com/1mb-dev/wayhome/issues">Issues</a></li>
+<li><a rel="license" href="https://github.com/1mb-dev/wayhome/blob/main/LICENSE">MIT licence</a></li>
+<li><a href="https://1mb.dev">1mb</a></li>
+</ul>
+</nav>
+</footer>
+
+</div>
+<!--/email_off-->
+</body>
+</html>
