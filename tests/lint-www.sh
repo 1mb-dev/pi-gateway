@@ -66,7 +66,7 @@ while IFS= read -r file; do
     [[ -f "www/${file#https://wayhome.1mb.dev/}" ]] || refuse "no such file: $file"
 done <<<"$(grep -oE 'https://wayhome\.1mb\.dev/[a-z0-9-]+\.[a-z]+' "$page" | LC_ALL=C sort -u)"
 
-# The page loads its own files only, and runs no script. _headers refuses both in the browser too.
+# The page loads its own files only, and has no script. What the host adds is not in these files.
 if grep -nE '<[^>]* src="https?:| on[a-z]+="| srcset="|style="' www/*.html ||
     grep -nE '<script' www/*.html | grep -v '<script type="application/ld+json">' ||
     grep -E '<link [^>]*href="https?:' www/*.html | grep -v 'rel="canonical"' ||
