@@ -35,6 +35,9 @@ On your computer:
 
 ```bash
 scp ~/.ssh/id_ed25519.pub you@192.168.1.100:
+```
+
+```bash
 ssh you@192.168.1.100
 ```
 
@@ -49,16 +52,21 @@ cd wayhome
 
 Then run setup. VPN devices need an endpoint, the address or name your home is reached at. There are two ways.
 
-**A static public address, or a name you already have:** give either as the endpoint.
+**A static public address, or a name your router keeps up to date:** give either as the endpoint.
 
 ```bash
 sudo ./setup.sh --ssh-key-file ~/id_ed25519.pub --endpoint 203.0.113.10
 ```
 
-**An address that changes:** add a name at [duckdns.org](https://www.duckdns.org/), `home` in this example, and copy its token. Run setup and press Enter when it asks what VPN clients connect to. When it has finished, run the second command: it stores the name, asks for the token and keeps the name pointed at your home.
+**An address that changes:** add a name at [duckdns.org](https://www.duckdns.org/), `home` in this example, and copy its token. Run setup and press Enter when it asks what VPN clients connect to.
 
 ```bash
 sudo ./setup.sh --ssh-key-file ~/id_ed25519.pub
+```
+
+When setup has finished, run this. It stores the name, asks for the token and keeps the name pointed at your home.
+
+```bash
 sudo ./scripts/timers-setup.sh --duckdns home
 ```
 
