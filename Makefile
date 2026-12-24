@@ -20,11 +20,12 @@ test: ## Run lint and unit tests
 	@echo "$(BLUE)Running tests...$(RESET)"
 	@$(MAKE) lint test-unit
 
-lint: ## Check script formatting and best practices
+lint: ## Check the scripts, and www/ against the docs
 	@echo "$(BLUE)Linting scripts...$(RESET)"
 	@find . -name "*.sh" -not -path "./tests/bats-core/*" -not -path "./todos/*" -exec shellcheck {} +
 	@./tests/lint-counters.sh setup.sh scripts/*.sh
 	@./tests/lint-old-name.sh
+	@./tests/lint-www.sh
 
 test-unit: ## Run BATS unit tests
 	@echo "$(BLUE)Running BATS unit tests...$(RESET)"
