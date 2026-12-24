@@ -1,5 +1,5 @@
 # The Pages project for wayhome.1mb.dev, its source of truth: the dashboard cannot edit these fields.
 # www/ is served as it is. There is no build.
-name = "wayhome"
+name = "wayhome-1mb"
 pages_build_output_dir = "./www"
 compatibility_date = "2026-10-12"

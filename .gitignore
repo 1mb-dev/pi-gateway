@@ -79,3 +79,4 @@ wayhome-backup-*.tgz
 
 # Local previews of www/
 .wrangler/
+.github/deploy/node_modules/
