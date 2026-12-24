@@ -10,6 +10,8 @@ nav_order: 1
 
 Wayhome by 1mb sets up a personal gateway: a Raspberry Pi on your home router that your phone and laptop connect back to. While you are away they use your home internet connection, and reach your home network and the gateway itself.
 
+[wayhome.1mb.dev](https://wayhome.1mb.dev/) has it on one page: check your home, set up the gateway, add your phone.
+
 WireGuard carries their traffic straight home. SSH gives a shell on the gateway. From outside both need a key, and setup opens nothing else.
 
 ## Who it is for
