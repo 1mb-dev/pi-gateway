@@ -74,6 +74,9 @@ Then, on your computer, each of these commands shows a fingerprint and asks whet
 
 ```bash
 scp -o UserKnownHostsFile=/dev/null wayhome-backup-<date>.tgz you@192.168.1.100:
+```
+
+```bash
 ssh -o UserKnownHostsFile=/dev/null you@192.168.1.100
 ```
 
