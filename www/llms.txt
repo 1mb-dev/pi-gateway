@@ -1,0 +1,18 @@
+# Wayhome
+
+> Scripts that set up a Raspberry Pi, or another Debian 13 machine, as a personal WireGuard and SSH gateway. Away from home, a phone or laptop uses the home internet connection and reaches the home network.
+
+It needs a public address at home, static or changing, and a router that can forward UDP port 51820. Behind CGNAT it does not work, and there is no relay. It wants a fresh system, and there is no uninstall.
+
+## Docs
+
+- [Quick start](https://1mb-dev.github.io/wayhome/quick-start/): prepare the machine, run setup, connect a phone or laptop
+- [VPN devices](https://1mb-dev.github.io/wayhome/vpn-devices/): add and remove devices, open a port on the gateway
+- [SSH](https://1mb-dev.github.io/wayhome/ssh/): end password login, add a key, get back in
+- [Dynamic DNS](https://1mb-dev.github.io/wayhome/dynamic-dns/): check the address, a name that follows it
+- [Operations](https://1mb-dev.github.io/wayhome/operations/): status, updates, backup, restore, a lost device
+- [Troubleshooting](https://1mb-dev.github.io/wayhome/troubleshooting/): no connection, and what the messages mean
+
+## Source
+
+- [Repository](https://github.com/1mb-dev/wayhome): Shell, MIT licence

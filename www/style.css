@@ -1,0 +1,140 @@
+/* Wayhome. A signpost standing on a ruled sheet.
+   Yellow is the gateway: what it gives you, where it is drawn, and what you type on it. It is used
+   for nothing else, and what sits on it is always --on-paint.
+   --side is the sheet's one division. From 64rem the pole stands on that line. */
+@font-face { font-family: Overpass; src: url(fonts/overpass-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Overpass Mono"; src: url(fonts/overpass-mono-latin-wght-normal.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
+
+/* Arial with Overpass's height, so that the text does not move when the font arrives. */
+@font-face { font-family: "Overpass Fallback"; src: local("Arial"); ascent-override: 88%; descent-override: 38%; line-gap-override: 0%; }
+
+:root {
+  --sheet: #e9eeea; --ink: #17201b; --paint: #ffc800; --on-paint: #17201b;
+  --rule: 2px solid var(--ink); --pad: 1.25rem; --pole: .75rem;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) { :root { --sheet: #0e1612; --ink: #e5ece6; } }
+
+* { box-sizing: border-box; margin: 0; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { background: var(--sheet); color: var(--ink); font: 400 1.125rem/1.55 Overpass, "Overpass Fallback", sans-serif; }
+.sheet { max-width: 74rem; margin: 0 auto; }
+
+h1 { font-weight: 850; font-size: clamp(3.6rem, 17vw, 7.5rem); line-height: .86; letter-spacing: -.045em; margin-left: -.05em; }
+h2 { font-weight: 850; font-size: 2rem; line-height: 1.1; letter-spacing: -.02em; margin-bottom: 1rem; }
+h3 { font-weight: 850; font-size: 1.5rem; line-height: 1.15; letter-spacing: -.01em; }
+h4 { font-weight: 700; font-size: 1.125rem; margin-bottom: .5rem; }
+strong { font-weight: 700; }
+p, li, dd { max-width: 40rem; text-wrap: pretty; }
+p + p, .cmd + p, p + .cmd, ul + p, p + .case { margin-top: 1rem; }
+ul, ol { padding: 0; list-style: none; }
+a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: .18em; }
+a:hover { text-decoration-thickness: 4px; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+:target { scroll-margin-top: 1rem; }
+code { font-family: "Overpass Mono", ui-monospace, Menlo, Consolas, monospace; font-size: .9375rem; font-variant-ligatures: none; }
+p code, li code { white-space: nowrap; font-size: 1.0625rem; }
+
+/* The sign. Its pole is ink like every rule, and stands on the header's bottom rule. */
+.top { border-bottom: var(--rule); }
+.name, .terms { padding: var(--pad); }
+.name { padding-top: 2.5rem; }
+.terms { padding-bottom: 2rem; }
+.tag { font-weight: 700; font-size: clamp(1.45rem, 5.4vw, 2rem); line-height: 1.15; letter-spacing: -.015em; margin: 1rem 0 1.5rem; max-width: 17em; }
+.sign { --tip: 2.25rem; position: relative; margin-top: .5rem; padding: 1.5rem var(--pad) 2rem; border-bottom: var(--rule); }
+.sign::before { content: ""; position: absolute; left: calc(var(--pad) + 2rem); top: 0; bottom: 0; width: var(--pole); background: var(--ink); }
+.plate { position: relative; width: max-content; margin-left: .75rem; padding: .5rem .75rem .375rem; background: var(--sheet); border: var(--rule); font-weight: 700; line-height: 1.15; }
+.sign ul { position: relative; display: grid; gap: .5rem; margin-top: .5rem; }
+.sign li { position: relative; max-width: none; padding: .875rem calc(var(--tip) + .75rem) .75rem 1rem; background: var(--ink); color: var(--on-paint); clip-path: polygon(0 0, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, 0 100%); }
+.sign li::before { --in: calc(var(--tip) - 1.5px); content: ""; position: absolute; inset: 2px 2.5px 2px 2px; background: var(--paint); clip-path: polygon(0 0, calc(100% - var(--in)) 0, 100% 50%, calc(100% - var(--in)) 100%, 0 100%); }
+.sign li:nth-child(2) { margin-right: 1.25rem; }
+.sign li:nth-child(3) { margin-right: 3.5rem; }
+.sign strong, .sign span { position: relative; display: block; }
+.sign strong { font-weight: 850; font-size: 1.5rem; line-height: 1.15; letter-spacing: -.02em; }
+.sign span { font-size: 1.0625rem; line-height: 1.3; margin-top: .125rem; }
+
+/* The sheet. */
+.cell, .intro { padding: 2rem var(--pad); }
+.row, .intro, .step { border-bottom: var(--rule); }
+.cell + .cell { border-top: var(--rule); }
+.cell li + li { margin-top: .75rem; }
+.cell li { padding-left: 1.25rem; position: relative; }
+.cell li::before { content: ""; position: absolute; left: 0; top: .55em; width: .4375rem; height: .4375rem; background: var(--ink); }
+.cell > h3 { margin-bottom: 1rem; line-height: 2.2rem; }
+.test { margin-top: 1.5rem; }
+.test div { border-top: var(--rule); padding: .875rem 0 1rem; }
+.test div:last-child { padding-bottom: 0; }
+.test dt { font-weight: 850; font-size: 1.5rem; line-height: 1.15; letter-spacing: -.01em; margin-bottom: .25rem; }
+.test dd { margin: 0; }
+
+/* The steps: heading, figure, text. */
+.index { display: grid; margin-top: 1rem; counter-reset: n; }
+.index li { counter-increment: n; max-width: none; display: flex; align-items: center; gap: .75rem; }
+.index li::before { content: counter(n); font-weight: 850; min-width: .75rem; }
+.index a { display: flex; align-items: center; min-height: 2.75rem; }
+.step { padding: 2rem var(--pad) 2.5rem; }
+.step h3 { display: flex; align-items: baseline; gap: .75rem; }
+.step h3 span { font-size: 2.75rem; line-height: 1; letter-spacing: -.03em; min-width: 1.75rem; }
+.fig { max-width: 17rem; margin: .25rem 0 .75rem; }
+.fig svg { display: block; width: 100%; height: auto; }
+.fig .board { color: var(--on-paint); }
+.fig .board rect:first-child, .fig .socket { fill: var(--paint); }
+.case { border-top: var(--rule); padding: 1.25rem 0 1.75rem; }
+.hold { border-top: var(--rule); padding-top: 1.25rem; max-width: none; }
+
+/* A command. The label is filled for the gateway and ruled for the computer, so the two differ
+   without colour. A line breaks between arguments, or at a <wbr> after a slash, and hangs. */
+.cmd { border: var(--rule); }
+.cmd > figcaption { font-weight: 700; font-size: .9375rem; line-height: 1.2; padding: .5rem .75rem .375rem; border-bottom: var(--rule); max-width: none; }
+.gw > figcaption { background: var(--paint); color: var(--on-paint); }
+pre { padding: .75rem .75rem .5rem; font-size: .875rem; line-height: 1.6; white-space: normal; }
+pre code { display: block; font-size: inherit; padding-left: 1.5rem; text-indent: -1.5rem; }
+pre span { white-space: nowrap; }
+
+footer ul { display: flex; flex-wrap: wrap; gap: 0 1.75rem; padding: 1rem var(--pad) 1.5rem; }
+footer a { display: flex; align-items: center; min-width: 2.75rem; min-height: 2.75rem; }
+
+@media (min-width: 40rem) { pre { font-size: .9375rem; } }
+
+@media (min-width: 48rem) {
+  :root { --pad: 2rem; --side: 18rem; }
+  .cell, .intro { padding-top: 2.5rem; padding-bottom: 2.5rem; }
+  .index { grid-template: repeat(2, auto) / repeat(3, auto); justify-content: start; column-gap: 3rem; }
+  .step { display: grid; grid-template: auto 1fr / minmax(0, 1fr) var(--side); padding: 0; }
+  .step h3 { padding: 2rem var(--pad) 0; }
+  .do { padding: 1rem var(--pad) 2.5rem; }
+  .fig { grid-area: 1 / 2 / 3; max-width: none; margin: 0; padding: 2rem 1rem; border-left: var(--rule); }
+  .fig svg { position: sticky; top: 2rem; max-width: 17.5rem; }
+}
+
+@media (min-width: 64rem) {
+  :root { --side: 25rem; }
+  .top, .row { display: grid; grid-template-columns: minmax(0, 1fr) var(--side); }
+  .top { grid-template-rows: auto 1fr; }
+  .name { padding: 4rem 4rem 0 var(--pad); }
+  .terms { padding: 1rem 4rem 3rem var(--pad); }
+  .sign { --reach: 1.5rem; grid-area: 1 / 2 / 3; margin: 0 var(--pad) 0 calc(-1 * var(--reach)); padding: 5rem 0 2rem; border: 0; }
+  /* Centred on the 2px divider that goes on below the ground. */
+  .sign::before { left: calc(var(--reach) + 1px - var(--pole) / 2); top: 2.5rem; }
+  .sign ul { gap: .75rem; }
+  .sign li { padding-top: 1.125rem; padding-bottom: 1rem; }
+  .sign strong { font-size: 1.875rem; }
+  .fig { padding: 2rem; }
+  .cell + .cell { border-top: 0; border-left: var(--rule); }
+}
+
+/* Side rules only where there is a margin for the sheet to have an edge in. */
+@media (min-width: 76rem) { .sheet { border: solid var(--ink); border-width: 0 2px; } }
+
+@media print { .sheet { max-width: none; } .step, .cmd { break-inside: avoid; } }
+
+/* Forced colours and print drop backgrounds, and the sign and the bullets are drawn with them. */
+@media (forced-colors: active) {
+  .sign::before, .sign li, .cell li::before { background: CanvasText; }
+  .sign li::before { background: Canvas; }
+}
+@media print { .sign::before, .sign li, .sign li::before, .cell li::before, .gw > figcaption { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
+/* 404.html */
+.lost { padding: 4rem var(--pad); }
+.lost h1 { font-size: clamp(2.5rem, 9vw, 4.5rem); line-height: 1; margin-bottom: 1.5rem; }

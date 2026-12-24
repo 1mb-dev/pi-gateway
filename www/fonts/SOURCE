@@ -1,0 +1,3 @@
+Fonts: fontsource builds of the Google Fonts sources, from npm; license in OFL.txt (OFL-1.1).
+overpass-latin-wght-normal.woff2 @fontsource-variable/overpass@5.3.1 sha256 29217ef8adef5f6c059feb461bdb029348205fc233dc9b6ca8604b0d068ac086
+overpass-mono-latin-wght-normal.woff2 @fontsource-variable/overpass-mono@5.3.1 sha256 a7ed2af1f5da37980a753570bad1fd59ebf7f0da7b215c110ea3b3c9d5552f56

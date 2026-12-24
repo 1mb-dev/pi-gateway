@@ -76,3 +76,6 @@ tmp/
 # Backups hold private keys
 backups/
 wayhome-backup-*.tgz
+
+# Local previews of www/
+.wrangler/
