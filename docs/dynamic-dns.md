@@ -10,7 +10,9 @@ Many home connections change their public address from time to time. Your phone 
 
 ## Check the address
 
-Compare the public address on the router's status page with the one a website that shows your address reports at home. If they differ, another router stands between yours and the internet, often the provider's, which shares one address between customers (CGNAT). A port forward on your router is then not enough, and Wayhome does not work there. Ask the provider for a public address.
+At home, with any VPN off, compare two IPv4 addresses (the kind with four numbers): the one on the router's status page and the one a website reports as yours. If they match, you have a public address.
+
+If they differ, another router stands between yours and the internet. If it is in your home, set it to bridge mode and compare again. If it is the provider's, sharing one address between customers (CGNAT), a port forward on your router is not enough and Wayhome does not work there. A name does not help, because it leads to the provider's router and not to yours. Ask the provider for a public address, static or changing.
 
 ## DuckDNS
 
