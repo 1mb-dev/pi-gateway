@@ -52,7 +52,7 @@ cd wayhome
 
 Then run setup. VPN devices need an endpoint, the address or name your home is reached at. There are two ways.
 
-**A static public address, or a name you already have:** give either as the endpoint.
+**A static public address, or a name your router keeps up to date:** give either as the endpoint.
 
 ```bash
 sudo ./setup.sh --ssh-key-file ~/id_ed25519.pub --endpoint 203.0.113.10
